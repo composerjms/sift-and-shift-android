@@ -1813,7 +1813,7 @@ function signContract() {
   };
   S = Object.assign(newState(), keep); S.mapStart = S.gameTime; projMarks = [];   // a signed contract leaves its map unfinished: no samples from it
   freshRun(); officeRunStart();
-  { const O = officeS(); O.best = Math.max(O.best, S.contract.n); if (S.contract.n === promoAt()) setTimeout(() => toast(`Contract ${S.contract.n} complete: a promotion is available in the Office (+${promoPts()} points). That's this run's cap: maps past map ${contractMapNow()} add overtime points. Or keep going: further runs pay more.`), 4000); }
+  { const O = officeS(); O.best = Math.max(O.best, S.contract.n); if (BAL.contractCap && S.contract.n === promoAt() - 1) setTimeout(() => toast(`Contract ${promoAt()} is this run's cap and its last: it doesn't sign. Reach map ${contractMapNow()} to complete it, then promote in the Office.`), 4000); }
   logEv("contract", { done: sum.n, map: sum.map, len: sum.len, gain: +gain.toFixed(4), mult: +S.contract.dustMult.toPrecision(6), ach: achCount(), gspd: +achSpeed().toFixed(3), tgt: S.target ? tgtLabel(tgtRowFor(sum.n)) : "" });   // the mix the finished contract was played with
   showContractSummary(sum);
   report("start"); lotReport();
@@ -1834,8 +1834,9 @@ function signContract() {
 }
 // Nov 16: a save code file downloaded every N contracts signed, so a long test run needs no babysitting
 let mileEvery = 0; try { mileEvery = +(localStorage.getItem("siftshift-milestone") || 0); } catch (e) {}
-function milestoneSave() {
-  const done = contractsSigned(); if (!mileEvery || done % mileEvery) return;
+function milestoneSave(doneAt, end) {
+  const done = doneAt != null ? doneAt : contractsSigned(); if (!mileEvery || (!end && done % mileEvery)) return;
+  if (!end && BAL.contractCap && done >= promoAt()) return;   // the cap contract's save is made at promotion
   if (desk) {   // the Windows player: no download prompt, the code goes straight into the saves folder as a text file
     try { const name = `slot${curSlot}-${supSlug()}-p${logPromo()}-after-c${done}.txt`; const ok = desk.saveText ? desk.saveText(name, makeCode()) : desk.write(9000 + done, { milestone: true, slot: curSlot, after: done, code: makeCode() });
       if (ok !== false) toast(`Milestone save: contract ${done} done. It's in the saves folder (Menu → Open saves folder).`); } catch (e) {}
@@ -3784,6 +3785,7 @@ function advanceMap() {
   S.mapTimes = S.mapTimes.slice(0, 50);   // Nov 17: five pages of ten on the Stats tab
   const slotsBefore = perBase();
   S.map++; S.maxMap = Math.max(S.maxMap, S.map);
+  if (BAL.contractCap && !S.trial && atCap() && contractsSigned() < contractCap() && S.map === contractMapNow()) setTimeout(() => { try { toast(`Contract ${contractCap()} complete: a promotion is available in the Office (+${promoPts()} points). Maps past ${contractMapNow()} add overtime points.`); } catch (e) {} }, 1500);   // Nov 28: the cap contract completes at its sign map
   if (perBase() > slotsBefore) { report("slots"); needCrewRebuild = true; }
   if (S.boardW !== W || S.boardH !== H) {          // the site grows at the start of a map
     applyBoardSize(S.boardW, S.boardH, true);
@@ -3829,7 +3831,7 @@ const UPS = [
   { id: "contract", name: "Sign new contract", confirm: true, show: () => unlocked("contractOpen") || S.contract.n > 0,
     desc: () => `Start over on a fresh site at map 1, with one sweeper. Dirt sells ×${(1 + contractBonus()).toFixed(2)} better (total ×${fmtX(S.contract.dustMult * (1 + contractBonus()))}), crew base stats ×${BAL.contractStat} (total ×${(statMult() * BAL.contractStat).toFixed(2)}), and bases can grow to ${BAL.perBase + S.contract.n + 1} slots (+1 every ${BAL.slotEvery} maps). +${Math.round(BAL.contractPerMap * 100)}% dirt bonus for each map past ${contractMapNow()} when you sign.${autoplay && AP("contracts") !== "never" ? " Autoplay signs this for you mid-map, the moment its trigger is met; it doesn't wait for the current map to end." : ""}`,
     lvl: () => `Contract ${S.contract.n + 1}`, cost: () => 0, max: () => false,
-    can: () => contractReady() || (atCap() ? `Contract cap: ${contractCap()} contracts this run. Promote in the Office to raise it by ${BAL.capStep}; maps past ${contractMapNow()} count as overtime.` : `Reach map ${contractMapNow()} (now map ${S.map}).`), buy: () => signContract() },
+    can: () => contractReady() || (atCap() ? `Contract cap: contract ${contractCap()} is this run's last, so it doesn't sign. Reach map ${contractMapNow()} to complete it, then promote in the Office (the next cap is ${BAL.capStep} higher); maps past ${contractMapNow()} count as overtime.` : `Reach map ${contractMapNow()} (now map ${S.map}).`), buy: () => signContract() },
   { sec: "Crew" },
   { id: "single", name: "Hire sweeper", desc: () => `Adds a 1×1 tool. It works one cell all the way down, then moves on. At ${fuseReq()}★ with its attachment it can fuse: two sweepers make a super sweeper, a sweeper and a rake make a multi-tool. Price grows with base slots in use (${slotsUsed()}; a multi-tool counts as ${BAL.multiSlots}); a rake costs ×${BAL.hirePrice.rake} and a crossroad ×${BAL.hirePrice.cross} a sweeper's price.`,
     lvl: () => `${countType("single")} / ${ownCap()} owned`, cost: () => hireCost("single"),
@@ -7061,6 +7063,7 @@ function contractStatus() {
   if (!S.contract) return null;
   const at = contractMapNow(), mode = AP("contracts");
   if (S.trial) return { text: `Lunch in ${fmtHMS(Math.max(0, ttLim() - (S.gameTime - S.trial.start)))}`, fill: Math.min(1, (S.gameTime - S.trial.start) / ttLim()) };
+  if (atCap() && !capDone()) return { text: `Contract ${contractCap()} is this run's cap: complete it at map ${at} (map ${S.map} now), then promote or dig overtime`, fill: S.map / at };
   if (atCap()) { const ot = overtimeMaps(); return { text: ot > 0 ? `Contract cap (${contractCap()}) · overtime: ${ot} map${ot > 1 ? "s" : ""} past ${at}, +${Math.round(overtimeB() * 100)}% promotion points · promote in the Office` : `Contract cap (${contractCap()}) reached · overtime starts after map ${at} · promote in the Office`, fill: ot > 0 ? 1 : S.map / at, go: ot > 0 }; }
   if (!contractReady()) return S.contract.n > 0 || S.map >= at - 5 ? { text: `Contract ${S.contract.n + 2} opens at map ${at} · ${at - S.map} to go`, fill: 0 } : null;
   if (mode === "asap") return { text: `Contract ${S.contract.n + 2} ready · autoplay signs right away`, fill: 1, go: true };
@@ -7231,7 +7234,7 @@ function renderReadout() {
   const D = depth();
   document.getElementById("rDust").textContent = fmtMoney(S.money);
   document.getElementById("rCarry").textContent = fmt(S.tools.reduce((a, t) => a + t.carry, 0));
-  document.getElementById("rMap").textContent = S.map; { const rc = document.getElementById("rCon"); if (rc) { let cap = false; try { cap = atCap(); } catch (e) {} const t = `${(S.office && S.office.promos) || 0}-${cap ? contractsSigned() : S.contract ? S.contract.n + 1 : 1}-${S.map}${cap ? " OT" : ""}`; if (rc.textContent !== t) { rc.textContent = t; rc.title = cap ? `Contract ${contractsSigned()} was the cap: these maps are overtime` : ""; } } }
+  document.getElementById("rMap").textContent = S.map; { const rc = document.getElementById("rCon"); if (rc) { let cap = false; try { cap = atCap(); } catch (e) {} const ot = cap && capDone(), t = `${(S.office && S.office.promos) || 0}-${ot ? contractsDone() : S.contract ? S.contract.n + 1 : 1}-${S.map}${ot ? " OT" : ""}`; if (rc.textContent !== t) { rc.textContent = t; rc.title = ot ? `Contract ${contractsDone()} (the cap) is complete: these maps are overtime` : ""; } } }
   if (S.trial) document.getElementById("subLine").textContent = `Tech Testing · ${TT_BY[S.trial.id].name} on ${siteName(ttPlanet())} · crew ×${statMult().toFixed(2)} · no site conditions while testing · your contract ${S.contract.n + 1} is paused`;
   else if (S.contract.n > 0) document.getElementById("subLine").textContent = `Contract ${S.contract.n + 1} · ${capFirst(siteName(S.contract.n))} · dirt ×${fmtX(S.contract.dustMult)} · crew ×${statMult().toFixed(2)} · ${perBase()} slots per base${siteQuirk() ? ` · ${siteQuirk().name}: ${siteQuirk().desc}` : ""}`;
   else { const el = document.getElementById("subLine"), t = "Contract 1 · The Moon · Map n is n² layers deep, plus 2% more per map (map 50 is twice as deep). The board starts at 10×10 and can grow."; if (el.textContent !== t) el.textContent = t; }   // Nov 17: contract 1 after a promotion (or a new game) resets the line too
@@ -7590,7 +7593,7 @@ const ACH_SERIES = [   // V10: twenty steps a series, paced so a run at the fina
       ["It's Just Dirt", "Shovel Ready", "Dust Bunny", "Topsoil Tourist", "Wheelbarrow", "Dirt Cheap", "Mud Season", "Groundbreaker", "Backfill", "Earth Mover", "Landfill Legend", "Clod Hopper", "Mountain Mover", "Terraformer-ish", "Planetary Groomer", "Moon Maker", "Orbital Debris", "Asteroid Belt", "Accretion Disk", "Dirt Is Life"],
       "Dig {v} dirt, all contracts together") },
   { id: "flyer", name: "Frequent Flyer", boost: "research speed", per: 0.01, key: "res", metric: () => contractsSigned(),
-    list: steps([1, 2, 3, 4, 5, 6, 8, 10, 13, 18, 26, 36, 48, 65, 90, 94, 98, 102, 106, 110],
+    list: steps([1, 2, 3, 4, 5, 6, 8, 10, 13, 18, 26, 36, 48, 65, 89, 93, 97, 101, 105, 109],
       ["Signed, Sealed", "Passport Stamped", "Space Commuter", "Carry-On Only", "Mileage Club", "Seat Upgrade", "Long Haul", "Full Loop", "Breaking Ground", "Repeat Customer", "Halfway Home", "Platinum Status", "Jet Lag", "Red-Eye", "Move-In Ready", "Window Seat", "Lounge Access", "Diamond Medallion", "Lifetime Status", "Grand Tourer"],
       "Sign {v}", v => v === 1 ? "your first contract" : v + " contracts") },
   { id: "work", name: "Workforce", boost: "off hiring prices", per: 0.01, key: "hire", list: [
@@ -7646,7 +7649,7 @@ const ACH_SERIES = [   // V10: twenty steps a series, paced so a run at the fina
       ["Hypothesis", "Lab Notes", "Pilot Study", "Field Data", "Sample Size", "Control Group", "Double Blind", "Statistically Significant", "Replicated", "Meta-Analysis", "Grant Renewed", "Citation Needed", "Paradigm Shift", "Big Science", "Particle Accelerator", "Moonshot", "Space Program", "Cold Fusion", "Unified Theory", "Nobel Adjacent"],
       "Research towers pull {v} dirt/sec, even for a moment", v => v < 1000 ? String(v) : fmt(v)) },
   { id: "home", name: "Homeowners", boost: "contract bonus", per: 0.01, key: "contract", metric: () => housesDone(),
-    list: steps([1, 2, 3, 5, 7, 10, 13, 16, 20, 25, 30, 36, 48, 65, 90, 94, 98, 102, 106, 110],
+    list: steps([1, 2, 3, 5, 7, 10, 13, 16, 20, 25, 30, 36, 48, 65, 89, 93, 97, 101, 105, 109],
       ["Welcome Mat", "Neighbors", "Cul-de-sac", "Picket Fence", "Block Party", "Open House", "Subdivision", "Mortgage Approved", "Zoning Board", "Planned Community", "Commuter Town", "School District", "Suburb", "Strip Mall", "Sprawl", "Gated Community", "Master Plan", "New Town", "Metro Area", "Every Lot Sold"],
       "Finish {v}, across every site", v => v === 1 ? "your first house" : v + " houses") },
   { id: "deep", name: "Deep Dig", boost: "crew XP", per: 0.01, key: "xp", metric: () => achS().deep,
@@ -7700,7 +7703,7 @@ const ACH_SERIES = [   // V10: twenty steps a series, paced so a run at the fina
     { name: "Grain Elevator", how: "Have a Combine Harvester at 25★ on every base", test: () => S.bases > 0 && S.tools.filter(t => t.type === "combine" && t.star >= 25).length >= S.bases },
   ] },
   { id: "site", name: "Site Survey", boost: "research speed", per: 0.01, key: "res", metric: () => Math.max(0, contractsSigned() - (SITE_FROM - 1)),
-    list: steps([1, 2, 3, 4, 5, 6, 8, 10, 13, 16, 20, 26, 34, 46, 70, 75, 80, 84, 88, 91],
+    list: steps([1, 2, 3, 4, 5, 6, 8, 10, 13, 16, 20, 26, 34, 46, 70, 74, 78, 82, 86, 90],
       ["Site Visit", "Field Trip", "Survey Crew", "Hard Hat", "Weathered", "Seasoned", "Local Knowledge", "Grand Tour", "Frequent Visitor", "Old Hand", "Field Guide", "Seen It All", "Weather Report", "Climate Adjusted", "Planetary Regular", "Atlas", "Cartographer", "Almanac", "Every Forecast", "Solar System Native"],
       "Finish {v} under site conditions", v => v === 1 ? "a contract" : v + " contracts") },
   { id: "trials", name: "Tech Testing", boost: "contract bonus", per: 0.01, key: "contract",   // V10: each tier twice: any one trial, then all four
@@ -10629,16 +10632,19 @@ function piggyTick() {
 // ---- promotion ----
 const promoAt = () => Math.min(BAL.capMax, BAL.promoteAt + BAL.capStep * ((S && S.office && S.office.promos) || 0));   // this run's promotion contract (and its cap)
 const contractCap = () => BAL.contractCap ? promoAt() : Infinity;
-const atCap = () => !(S && S.trial) && contractsSigned() >= contractCap();
+const atCap = () => !(S && S.trial) && contractsSigned() >= contractCap() - 1;   // Nov 28: the cap contract is the run's last: you stay on it (it never signs); reaching its sign map completes it
 const overtimeMaps = () => atCap() ? Math.max(0, S.map - contractMapNow()) : 0;   // maps past the one that would have opened the next contract
 const overtimeB = () => Math.min(BAL.overtimeMax, 0.1 * Math.log(1 + overtimeMaps() / 10));   // +7% at 10 maps, +11% at 20, tapering to the +25% ceiling
-const promoBase = () => { const c = contractsSigned(); let h = 0; try { h = housesDone(); } catch (e) {} return c * (1 + h / 25); };
+const promoBase = () => { const c = contractsDone(); let h = 0; try { h = housesDone(); } catch (e) {} return c * (1 + h / 25); };
 const promoPts = () => Math.round(promoBase() * (1 + overtimeB()));
-const promoReady = () => !S.trial && contractsSigned() >= promoAt();
+const capDone = () => atCap() && (contractsSigned() >= contractCap() || S.map >= contractMapNow());   // the cap contract is complete (old saves already signed past it count too)
+const contractsDone = () => Math.min(contractsSigned() + (capDone() && contractsSigned() < contractCap() ? 1 : 0), BAL.contractCap ? promoAt() : Infinity);   // signed, plus the cap contract once it's complete
+const promoReady = () => !S.trial && (BAL.contractCap ? capDone() && contractsSigned() >= promoAt() - 1 : contractsSigned() >= promoAt());
 function promote() {
   if (!promoReady()) return false;
-  const O = officeS(), got = promoPts(), c = contractsSigned(); let h = 0; try { h = housesDone(); } catch (e) {}
+  const O = officeS(), got = promoPts(), c = contractsDone(); let h = 0; try { h = housesDone(); } catch (e) {}
   if (mgOpen) MG.close();
+  try { milestoneSave(c, true); } catch (e) {}   // Nov 28: the run's end, overtime included, as the cap contract's milestone save
   logEv("promo", { done: c, houses: h, pts: got, overtime: overtimeMaps(), promo: O.promos + 1, ach: achCount(), gspd: +achSpeed().toFixed(3) });
   { const A = autoLearned(); if (Object.keys(A).length) logEv("autolearn", { unit: "rate", maps: A }); }   // v9: what Auto speed had learned by this promotion, map by map
   O.pts += got; O.promos++; O.best = Math.max(O.best, c); O.respecs = 0; O.v++;
@@ -10834,12 +10840,12 @@ function renderOffice() {
       const one = roomRefund(r.id);   // Nov 23: or just this room (uses the same free redecorate)
       if (one && live && one < all) side += `<div class="of-buy"><button class="btn" data-act="redo1" data-room="${r.id}">Redecorate only this room (${r.name}): take its furniture out for ${one - Math.floor(one * respecFee())} pts</button><span class="sub">${respecFee() ? `${Math.round(BAL.respecFee * 100)}% fee` : "Uses this promotion's free redecorate"}</span></div>`; }
   }
-  const ready = promoReady(), c = contractsSigned();
+  const ready = promoReady(), c = contractsDone();
   const ch = O.between ? cheapestPiece() : null, chTxt = ch ? `<div class="of-cheapline">Cheapest now: <b>${ch.t ? ch.p.tiers[ch.t] : ch.p.tiers[0]}</b> (${ch.p.name}, ${ch.room.name}) · ${ch.cost} pts${ch.cost > O.pts ? " · not enough points yet" : ""}${keysLeft(O) > 0 ? " · you also have a room key to use" : ""} <button class="btn of-cheapbuy" data-buy="${ch.p.key}"${canBuy(ch.p) === true ? "" : " disabled"}>Buy it · ${ch.cost} pts</button></div>` : "";   // Nov 24: testing aid
   const head = O.between ? `${chTxt}<div class="of-promo of-start"><b>Between runs.</b> You're now ${RANKS[Math.min(RANKS.length - 1, O.promos)]}. Spend points, use any room key and rearrange, then start the new run. The game waits until you do.${(() => { const G = gameTotals(); return G.runs ? ` <span class="sub">Whole game so far: ${fmtTime(G.game)} game time, ${fmtTime(G.play)} played, over ${G.runs} run${G.runs > 1 ? "s" : ""}.</span>` : ""; })()}<button class="btn" data-act="start">Start the new run</button></div>
       <div class="of-copy sub">Try it more than one way: copy this moment to another slot first. <select id="ofCopyTo" aria-label="Slot to copy to">${SLOTS.filter(k => k !== curSlot).map(k => { const r = slotInfo(k); return `<option value="${k}" title="${r ? "Replaces " + escHtml(slotLine(r)) : "Empty slot"}">Slot ${k}${r ? " (replace)" : " (empty)"}</option>`; }).join("")}</select><button class="btn" data-act="copy">Copy</button><button class="btn" data-act="title" title="Saves here, in the Office. Loading this slot again brings you back to this screen.">Save &amp; return to title</button></div>`
     : `<div class="of-promo">${ready ? `<b>Promotion available:</b> +${promoPts()} points (${c} contracts × (1 + ${(() => { try { return housesDone(); } catch (e) { return 0; } })()} houses ÷ 25)${overtimeB() > 0 ? `, +${Math.round(overtimeB() * 100)}% for ${overtimeMaps()} overtime maps` : ""}). The next run's cap and promotion: contract ${Math.min(BAL.capMax, promoAt() + BAL.capStep)}. The run starts over at contract 1: crew, research, contracts, the Break room, achievements and story all reset. You keep the office, its points, furniture and prototypes, and your Tech Testing records, and you arrange the office before the new run starts. <button class="btn danger" data-act="promote">Take the promotion</button>`
-      : S.trial ? "Promotions wait until the trial is over." : `Promotion opens once contract ${promoAt()} is complete (${c} so far)${BAL.contractCap ? `, and that's also this run's cap: no signing past it` : ""}. Points = contracts completed × (1 + houses ÷ 25), plus overtime: maps past the cap add up to +${Math.round(BAL.overtimeMax * 100)}%. Each promotion moves the next one ${BAL.capStep} contracts further.`} Furniture is bought and moved between runs; this is a look only.</div>`;
+      : S.trial ? "Promotions wait until the trial is over." : `Promotion opens once contract ${promoAt()} is complete (${c} so far)${BAL.contractCap ? `, and that's also this run's cap: it's the run's last contract, so it completes at its sign map instead of signing` : ""}. Points = contracts completed × (1 + houses ÷ 25), plus overtime: maps past the cap add up to +${Math.round(BAL.overtimeMax * 100)}%. Each promotion moves the next one ${BAL.capStep} contracts further.`} Furniture is bought and moved between runs; this is a look only.</div>`;
   box.innerHTML = `<div class="of-top"><div><b>${RANKS[Math.min(RANKS.length - 1, O.promos)]}</b><span>promotion ${O.promos}</span></div>
       <div><b>${O.pts}</b><span>promotion points</span></div><div><b>${kl}</b><span>room key${kl === 1 ? "" : "s"} to use${nextKey ? ` · next at promotion ${nextKey}` : ""}</span></div><div><b>${O.best}</b><span>best contract</span></div><div><b>${BAL.contractCap ? promoAt() : "—"}</b><span>contract cap this run</span></div></div>
     ${head}
@@ -10883,7 +10889,7 @@ function wireOffice() {
 }
 function officeUiTick() {
   const b = document.getElementById("officeBtn"); if (!b) return;
-  const O = S.office, show = !!(O && (O.promos || O.pts)) || contractsSigned() >= promoAt();
+  const O = S.office, show = !!(O && (O.promos || O.pts)) || promoReady();
   b.hidden = !show; b.classList.toggle("glow", promoReady() && !(O && O.promos));
   if (show) b.textContent = O && O.pts ? `Office · ${O.pts} pts` : "Office";
 }
