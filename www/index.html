@@ -1161,7 +1161,7 @@ THE SOFTWARE.</pre></details>
     <div class="ph-only ph-pcm"><span class="lbl" title="Promotion – contract – map">Prom-Cont-Map</span><span class="val" id="rCon">0-1-1</span></div>
     <div><span class="lbl">Money</span><span class="val big" id="rDust">0</span></div>
     <div><span class="lbl">Dirt carried</span><span class="val" id="rCarry">0</span></div>
-    <div><span class="lbl">Map</span><span class="val" id="rMap">1</span></div>
+    <div><span class="lbl" title="Promotion – contract – map">Prom-Cont-Map</span><span class="val" id="rMap">0-1-1</span></div>
     <div><span class="lbl" title="Layers of dirt still on the board, across every cell">Layers remaining</span><span class="val" id="rDepth">—</span></div>
     <div><span class="lbl">Cleared</span><span class="val" id="rProg">0%</span></div>
     <div><span class="lbl">Dirt / sec</span><span class="val" id="rRate">0</span></div>
@@ -7234,7 +7234,8 @@ function renderReadout() {
   const D = depth();
   document.getElementById("rDust").textContent = fmtMoney(S.money);
   document.getElementById("rCarry").textContent = fmt(S.tools.reduce((a, t) => a + t.carry, 0));
-  document.getElementById("rMap").textContent = S.map; { const rc = document.getElementById("rCon"); if (rc) { let cap = false; try { cap = atCap(); } catch (e) {} const ot = cap && capDone(), t = `${(S.office && S.office.promos) || 0}-${ot ? contractsDone() : S.contract ? S.contract.n + 1 : 1}-${S.map}${ot ? " OT" : ""}`; if (rc.textContent !== t) { rc.textContent = t; rc.title = ot ? `Contract ${contractsDone()} (the cap) is complete: these maps are overtime` : ""; } } }
+  { const rc = document.getElementById("rCon"), rm = document.getElementById("rMap"); let cap = false; try { cap = atCap(); } catch (e) {} const ot = cap && capDone(), t = `${(S.office && S.office.promos) || 0}-${ot ? contractsDone() : S.contract ? S.contract.n + 1 : 1}-${S.map}${ot ? " OT" : ""}`, tip = ot ? `Contract ${contractsDone()} (the cap) is complete: these maps are overtime` : "";   // Nov 28: Prom-Cont-Map on the PC too
+    for (const el of [rc, rm]) if (el && el.textContent !== t) { el.textContent = t; el.title = tip; } }
   if (S.trial) document.getElementById("subLine").textContent = `Tech Testing · ${TT_BY[S.trial.id].name} on ${siteName(ttPlanet())} · crew ×${statMult().toFixed(2)} · no site conditions while testing · your contract ${S.contract.n + 1} is paused`;
   else if (S.contract.n > 0) document.getElementById("subLine").textContent = `Contract ${S.contract.n + 1} · ${capFirst(siteName(S.contract.n))} · dirt ×${fmtX(S.contract.dustMult)} · crew ×${statMult().toFixed(2)} · ${perBase()} slots per base${siteQuirk() ? ` · ${siteQuirk().name}: ${siteQuirk().desc}` : ""}`;
   else { const el = document.getElementById("subLine"), t = "Contract 1 · The Moon · Map n is n² layers deep, plus 2% more per map (map 50 is twice as deep). The board starts at 10×10 and can grow."; if (el.textContent !== t) el.textContent = t; }   // Nov 17: contract 1 after a promotion (or a new game) resets the line too
@@ -8037,7 +8038,7 @@ function wire() {
     si.addEventListener("change", () => { if (!S) return; logFlush(); S.sup = si.value.trim().slice(0, 24); try { if (S.sup) localStorage.setItem("siftshift-sup", S.sup); } catch (e) {} save(); buildLogBox(); toast(`Supervisor: ${supName()}. New log lines go to ${logFile()}.`); }); }
   { const cb = document.getElementById("quietRepCb"); cb.checked = quietReports;
     cb.addEventListener("change", () => { quietReports = cb.checked; try { localStorage.setItem("siftshift-quietrep", quietReports ? "1" : "0"); } catch (e) {} try { showReports(); } catch (e) {} }); }
-  { const cb = document.getElementById("rdLeftCb"); let on = false; try { on = localStorage.getItem("siftshift-rdleft") === "1"; } catch (e) {}
+  { const cb = document.getElementById("rdLeftCb"); let on = false; try { on = localStorage.getItem("siftshift-rdleft") !== "0"; /* Nov 28: the status column on the left is the default now */ } catch (e) {}
     cb.checked = on; setReadoutLeft(on);
     cb.addEventListener("change", () => { try { localStorage.setItem("siftshift-rdleft", cb.checked ? "1" : "0"); } catch (e) {} setReadoutLeft(cb.checked); }); }
   { const b = document.getElementById("autoLearnReset"), n = document.getElementById("autoLearnNote");
@@ -8048,7 +8049,7 @@ function wire() {
     document.getElementById("tutReset").addEventListener("click", () => { if (!S || !S.seen) return; for (const k of Object.keys(S.seen)) if (k.startsWith("tut:") && k !== "tut:init") delete S.seen[k]; toast("Tutorials will show again as their moments come up."); }); }
   { const cb = document.getElementById("drawOffCb"); cb.checked = drawOff;   // Nov 23: admin visual toggle
     cb.addEventListener("change", () => { drawOff = cb.checked; let n = document.getElementById("drawOffNote");
-      if (drawOff && !n) { n = document.createElement("div"); n.id = "drawOffNote"; n.className = "drawoff"; n.textContent = "Board drawing is off (Menu → Settings)"; document.body.appendChild(n); }
+      if (false && drawOff && !n) { n = document.createElement("div"); n.id = "drawOffNote"; n.className = "drawoff"; n.textContent = "Board drawing is off (Menu → Settings)"; document.body.appendChild(n); }
       if (n) n.hidden = !drawOff; }); }
   { const cb = document.getElementById("silentAchCb"); cb.checked = silentAchPref();
     cb.addEventListener("change", () => { try { localStorage.setItem("siftshift-silentach", cb.checked ? "1" : "0"); } catch (e) {} }); }
