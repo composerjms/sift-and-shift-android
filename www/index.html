@@ -1537,7 +1537,7 @@ let autoDelta = null;   // Nov 22: how much each map's learned rate moved the la
 function autoDeltas() { if (autoDelta) return autoDelta; try { autoDelta = JSON.parse(localStorage.getItem("siftshift-autorate-d") || "{}") || {}; } catch (e) { autoDelta = {}; } return autoDelta; }
 function autoSpeedStart(m) {   // the starting speed for map m: its learned rate turned into a button speed now, or the old rule for a map it hasn't seen
   const L = autoLearned()[m];
-  speed = L ? Math.max(1, Math.min(BAL.autoSpeedMax, Math.round(L / achSpeed()))) : autoCarry ? Math.max(1, Math.min(BAL.autoSpeedMax, Math.round(autoCarry / achSpeed()))) : Math.max(speed, 100);   // Nov 28: a map it hasn't learned yet starts where the last map finished (only the very first starts at 100×)   // a map it hasn't seen starts at 100× or the speed it carried in, whichever is higher, and climbs from there
+  speed = L ? Math.max(1, Math.min(BAL.autoSpeedMax, Math.round(L / achSpeed()))) : autoCarry ? Math.max(1, Math.min(BAL.autoSpeedMax, Math.round(autoCarry / achSpeed()))) : (autoSearch = true, 1);   // Nov 28: a map it hasn't learned yet starts where the last map finished; with nothing learned at all, it starts at 1× and searches upward   // a map it hasn't seen starts at 100× or the speed it carried in, whichever is higher, and climbs from there
   frameEMA = BAL.autoSpeedFrame; autoSlowFor = 0; autoFastFor = 0; autoDigSpeed = 0; autoMapStart = speed; autoMapCuts = 0; autoMapAll = true; autoMapFt = 0; autoMapFr = 0;
 }
 function autoSpeedLearn(m) {   // a map is finished: clean run → one notch faster next time; slowed → start where it ended
@@ -1550,7 +1550,7 @@ function autoSpeedLearn(m) {   // a map is finished: clean run → one notch fas
   const L = autoLearned(), old = L[m], v = +(Math.min(BAL.autoSpeedMax, s) * a).toFixed(1); autoCarry = v;
   autoDeltas()[m] = old == null ? 0 : +(v - old).toFixed(1); L[m] = v; autoLearnSave();
 }
-let autoDigSpeed = 0, autoCarry = 0;   // autoCarry: the total rate the last finished map learned, for a map not learned yet
+let autoDigSpeed = 0, autoCarry = 0, autoSearch = false, autoSearchFor = 0;   // autoCarry: the total rate the last finished map learned, for a map not learned yet
 function autoSpeedMap() { if (!autoSpeed) return; autoSpeedStart(S.map); }
 function autoSpeedReset() { if (!autoSpeed) return; autoSpeedStart(1); }   // a new contract (or run) starts at map 1's speed
 let drawOff = false, tutT = 0;   // Nov 23: admin: skip drawing the board entirely (session only)
@@ -8959,12 +8959,17 @@ function frame(now) {
     if (autoSlowFor > 1.5 && now - autoCutAt > 500) {   // slow for 1.5 s: ease down 1×, or, when frames are far too slow, in proportion
       const far = frameEMA > BAL.autoSpeedFrame * 3;
       speed = Math.max(1, far ? Math.floor(speed * Math.max(0.5, BAL.autoSpeedFrame / frameEMA)) : speed - 1);
-      autoCutAt = now; autoSlowFor = 1; autoMapCuts++; autoMapFt = 0; autoMapFr = 0; if (far) frameEMA = BAL.autoSpeedFrame * 1.5;
+      autoCutAt = now; autoSlowFor = 1; autoMapCuts++; autoMapFt = 0; autoMapFr = 0; autoSearch = false; if (far) frameEMA = BAL.autoSpeedFrame * 1.5;
       if (autoDigSpeed) autoDigSpeed = Math.min(autoDigSpeed, speed);
     }
     // v9 (Nov 21): with plenty of headroom (close to 60 frames a second) for 2 s, and no cut in the last 5 s, go up about 2%
     autoFastFor = digNow && (fpsCap ? workEMA < BAL.autoSpeedFrame * BAL.autoSpeedRoom * 0.5 && frameEMA < (1 / fpsCap) * 1.15 : frameEMA < BAL.autoSpeedFrame * BAL.autoSpeedRoom) ? autoFastFor + Math.min(rawDt, 0.5) : 0;   // capped: judge headroom by the frame's own work time
-    if (autoFastFor > 2 && now - autoCutAt > 5000 && speed < BAL.autoSpeedMax) { speed = Math.min(BAL.autoSpeedMax, speed + Math.max(1, Math.round(speed * 0.02))); autoFastFor = 0; }   // 2% a step (2× at 100×)
+    // Nov 28: a fresh start (nothing learned, from 1×) searches upward fast, a quarter every second while frames hold above ~35 a
+    // second, until its first cut; after that it's the usual slow climb
+    const roomy = autoSearch && digNow && frameEMA < BAL.autoSpeedFrame * 0.85;
+    if (roomy) autoSearchFor += Math.min(rawDt, 0.5); else autoSearchFor = 0;
+    if (roomy && autoSearchFor > 1 && now - autoCutAt > 3000 && speed < BAL.autoSpeedMax) { speed = Math.min(BAL.autoSpeedMax, speed + Math.max(1, Math.round(speed * 0.25))); autoSearchFor = 0; autoFastFor = 0; }
+    else if (autoFastFor > 2 && now - autoCutAt > 5000 && speed < BAL.autoSpeedMax) { speed = Math.min(BAL.autoSpeedMax, speed + Math.max(1, Math.round(speed * 0.02))); autoFastFor = 0; }   // 2% a step (2× at 100×)
   }
   if (mgOpen && !paused) MG.frame(dt);   // break room: its own clock; the main game waits
   if (!paused && inGame && !summaryOpen && !mgOpen && !officeBreak) {
