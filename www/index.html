@@ -1537,7 +1537,7 @@ let autoDelta = null;   // Nov 22: how much each map's learned rate moved the la
 function autoDeltas() { if (autoDelta) return autoDelta; try { autoDelta = JSON.parse(localStorage.getItem("siftshift-autorate-d") || "{}") || {}; } catch (e) { autoDelta = {}; } return autoDelta; }
 function autoSpeedStart(m) {   // the starting speed for map m: its learned rate turned into a button speed now, or the old rule for a map it hasn't seen
   const L = autoLearned()[m];
-  speed = L ? Math.max(1, Math.min(BAL.autoSpeedMax, Math.round(L / achSpeed()))) : Math.max(speed, 100);   // a map it hasn't seen starts at 100× or the speed it carried in, whichever is higher, and climbs from there
+  speed = L ? Math.max(1, Math.min(BAL.autoSpeedMax, Math.round(L / achSpeed()))) : autoCarry ? Math.max(1, Math.min(BAL.autoSpeedMax, Math.round(autoCarry / achSpeed()))) : Math.max(speed, 100);   // Nov 28: a map it hasn't learned yet starts where the last map finished (only the very first starts at 100×)   // a map it hasn't seen starts at 100× or the speed it carried in, whichever is higher, and climbs from there
   frameEMA = BAL.autoSpeedFrame; autoSlowFor = 0; autoFastFor = 0; autoDigSpeed = 0; autoMapStart = speed; autoMapCuts = 0; autoMapAll = true; autoMapFt = 0; autoMapFr = 0;
 }
 function autoSpeedLearn(m) {   // a map is finished: clean run → one notch faster next time; slowed → start where it ended
@@ -1545,12 +1545,12 @@ function autoSpeedLearn(m) {   // a map is finished: clean run → one notch fas
   // Nov 22: judge the map as a whole too. Short maps can end before a cut has time to happen, so a map whose
   // average frame (since its last cut) ran slow saves a lower speed in proportion, and only an on-target map counts as clean
   const a = achSpeed(), T = BAL.autoSpeedFrame, avg = autoMapFr >= 2 ? autoMapFt / autoMapFr : autoMapCuts ? frameEMA : T,   /* too few frames since the last cut: go by the running average */ slow = avg > T * 1.25;
-  const sp = autoDigSpeed || speed, clean = !slow && autoMapCuts === 0 && sp >= autoMapStart;
+  const sp = autoDigSpeed ? Math.min(autoDigSpeed, speed) : speed, clean = !slow && autoMapCuts === 0 && sp >= autoMapStart;
   const s = slow ? Math.max(1, Math.floor(sp * Math.max(0.25, Math.sqrt(T / avg)))) : clean ? sp + 1 : sp;
-  const L = autoLearned(), old = L[m], v = +(Math.min(BAL.autoSpeedMax, s) * a).toFixed(1);
+  const L = autoLearned(), old = L[m], v = +(Math.min(BAL.autoSpeedMax, s) * a).toFixed(1); autoCarry = v;
   autoDeltas()[m] = old == null ? 0 : +(v - old).toFixed(1); L[m] = v; autoLearnSave();
 }
-let autoDigSpeed = 0;
+let autoDigSpeed = 0, autoCarry = 0;   // autoCarry: the total rate the last finished map learned, for a map not learned yet
 function autoSpeedMap() { if (!autoSpeed) return; autoSpeedStart(S.map); }
 function autoSpeedReset() { if (!autoSpeed) return; autoSpeedStart(1); }   // a new contract (or run) starts at map 1's speed
 let drawOff = false, tutT = 0;   // Nov 23: admin: skip drawing the board entirely (session only)
@@ -8946,16 +8946,25 @@ function frame(now) {
   const workT0 = performance.now();
   lastFrameWall = Date.now();
   const rawDt = Math.max(0, (now - last) / 1000), dt = Math.min(0.25, rawDt); last = now;
-  const mainLive = !paused && inGame && !summaryOpen && !mgOpen && !officeBreak && S.phase === "dig" && !S.mopOn && !S.tailOn;   // Nov 20: Auto speed only judges frames while the main game is actually running; Nov 28: and only in the main dig (mop-up and the last stretch are lighter, so they'd push it up only for the next dig to pull it back down)
+  // Auto speed: it judges every frame while the main game runs. Nov 28: it eases down in any phase (a frame that's too slow is too
+  // slow), but only climbs during the main dig: the last stretch, mop-up and recall are lighter, so climbing there would only
+  // be undone by the next dig. A map learns the lower of its main dig's speed and wherever it ended.
+  const mainLive = !paused && inGame && !summaryOpen && !mgOpen && !officeBreak;
+  const digNow = mainLive && S.phase === "dig" && !S.mopOn && !S.tailOn;
   if (autoSpeed && !mainLive) { frameEMA = BAL.autoSpeedFrame; autoSlowFor = 0; autoFastFor = 0; autoCutAt = now + 1000; }   // Break room, cards, the Office: no cuts, and a second's grace after
-  if (autoSpeed && mainLive) autoDigSpeed = speed;   // Nov 28: what the main dig ran at: this is what a map learns
-  if (autoSpeed && mainLive) {   // Nov 17: each contract starts at 100× and only ever eases down: once slower, it stays slower until the next contract
+  if (autoSpeed && digNow) autoDigSpeed = speed;
+  if (autoSpeed && mainLive) {
     const fdt = Math.min(rawDt, 0.5); frameEMA = frameEMA * 0.9 + fdt * 0.1; autoMapFt += fdt; autoMapFr++;   // Nov 22: slow frames count (capped at half a second) instead of being skipped
     autoSlowFor = frameEMA > BAL.autoSpeedFrame * 1.25 ? autoSlowFor + Math.min(rawDt, 0.5) : 0;
-    if (autoSlowFor > 1.5 && now - autoCutAt > 500) { speed = Math.max(1, speed - 1); autoCutAt = now; autoSlowFor = 1; autoMapCuts++; autoMapFt = 0; autoMapFr = 0; }
+    if (autoSlowFor > 1.5 && now - autoCutAt > 500) {   // slow for 1.5 s: ease down 1×, or, when frames are far too slow, in proportion
+      const far = frameEMA > BAL.autoSpeedFrame * 3;
+      speed = Math.max(1, far ? Math.floor(speed * Math.max(0.5, BAL.autoSpeedFrame / frameEMA)) : speed - 1);
+      autoCutAt = now; autoSlowFor = 1; autoMapCuts++; autoMapFt = 0; autoMapFr = 0; if (far) frameEMA = BAL.autoSpeedFrame * 1.5;
+      if (autoDigSpeed) autoDigSpeed = Math.min(autoDigSpeed, speed);
+    }
     // v9 (Nov 21): with plenty of headroom (close to 60 frames a second) for 2 s, and no cut in the last 5 s, go up about 2%
-    autoFastFor = (fpsCap ? workEMA < BAL.autoSpeedFrame * BAL.autoSpeedRoom * 0.5 && frameEMA < (1 / fpsCap) * 1.15 : frameEMA < BAL.autoSpeedFrame * BAL.autoSpeedRoom) ? autoFastFor + Math.min(rawDt, 0.5) : 0;   // capped: judge headroom by the frame's own work time
-    if (autoFastFor > 2 && now - autoCutAt > 5000 && speed < BAL.autoSpeedMax) { speed = Math.min(BAL.autoSpeedMax, speed + Math.max(1, Math.round(speed * 0.02))); autoFastFor = 0; }   // 2% a step (2× at 100×)   // Nov 18: slow for 1.5 s straight: 1× less, then another 1× every half second it stays slow
+    autoFastFor = digNow && (fpsCap ? workEMA < BAL.autoSpeedFrame * BAL.autoSpeedRoom * 0.5 && frameEMA < (1 / fpsCap) * 1.15 : frameEMA < BAL.autoSpeedFrame * BAL.autoSpeedRoom) ? autoFastFor + Math.min(rawDt, 0.5) : 0;   // capped: judge headroom by the frame's own work time
+    if (autoFastFor > 2 && now - autoCutAt > 5000 && speed < BAL.autoSpeedMax) { speed = Math.min(BAL.autoSpeedMax, speed + Math.max(1, Math.round(speed * 0.02))); autoFastFor = 0; }   // 2% a step (2× at 100×)
   }
   if (mgOpen && !paused) MG.frame(dt);   // break room: its own clock; the main game waits
   if (!paused && inGame && !summaryOpen && !mgOpen && !officeBreak) {
