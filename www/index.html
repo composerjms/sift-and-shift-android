@@ -1080,6 +1080,7 @@ table.kvt td.n { text-align: left; }
     <div class="zoomrow"><label><input type="checkbox" id="rdLeftCb"> Status column on the left</label> <span class="note">test layout: Money, Map, Layers and the rest as a column beside the board instead of a bar across the top.</span></div>
     <div class="zoomrow"><button class="btn" type="button" id="autoLearnReset">Forget learned auto speeds</button> <span class="note" id="autoLearnNote"></span></div>
     <div class="zoomrow"><label><input type="checkbox" id="tutOnCb"> Show tutorials</label> <button class="btn" type="button" id="tutReset">Show them all again</button> <span class="note">a short note and Steve's explanation the first time something new turns up, once per save. Turning them off still marks them seen; "show them all again" clears this save's list.</span></div>
+    <div class="zoomrow"><label>Frame rate <select id="fpsSel"><option value="60">60 a second</option><option value="30">30 a second</option></select></label> <span class="note">30 halves the drawing work (lower power use); the game itself runs the same, and game time is unaffected.</span></div>
     <div class="zoomrow"><label><input type="checkbox" id="drawOffCb"> Don't draw the board</label> <span class="note">admin speed test: the game keeps running and the numbers keep updating, but the board (2D or 3D) isn't drawn. Not saved: it's back on next time the game opens.</span></div>
     <div class="zoomrow"><label><input type="checkbox" id="silentAchCb"> Silent repeat achievements</label> <span class="note">no pop-up for an achievement this save has earned in an earlier run. It still counts, and new ones still show.</span></div>
     <div class="zoomrow"><label><input type="checkbox" id="startPausedCb"> Start paused</label> <span class="note">a save you load (or a new game) opens paused, so you can set things up first. Space bar pauses and resumes any time.</span></div>
@@ -1437,6 +1438,7 @@ const BAL = {
   officeGrow: 2, respecFee: 0.2, offlineRate: 0.5, offlineSpeed: 10, canDiv: 3, roomSet: [0.03, 0.06, 0.15], roomNb: 0.03, roomFloor: 0.05, deskGate: false,   // v8 the Office: promotions from contract 25; furniture tier k costs base × 2^k; redecorating past the free one keeps 80%; offline time plays at half speed; Front desk gating off while we test           // Gleanless Gauntlet: share of a cell's spill the crew vacuum up as they leave it
   ttLimit: 4 * 3600,          // Tech Testing: every trial run ends at lunch, four game hours after it starts
   hireMaps: 400,              // autoplay's hire scores: every map of this contract so far, dig phase only (Nov 16; was the last 3 maps, dig and mop-up)
+  hudEvery: 100,             // Nov 28: the status numbers and the dig-rate chart redraw every 100 ms (10 a second), not every frame
   autoSpeedFrame: 1 / 30,     // Auto speed aims for about 30 frames a second
   autoSpeedMapFloor: 50,
   autoSpeedMax: 400, autoSpeedRoom: 0.6,   // v9: Auto climbs 1× at a time while frames stay under 60% of its target (about 50+ frames a second)   // v9: how much a map's latest ending speed moves what it has learned; how far a smooth map creeps up      // Nov 18: each new map climbs back to at least this, so one wall map doesn't drag the rest of the contract down
@@ -5254,7 +5256,8 @@ function buildDpsSeg() {
     dpsAt = 0; renderDps();
   };
 }
-function renderDps() {
+function renderDps(force) {
+  { const t = performance.now(); if (!force && renderDps.t && t - renderDps.t < BAL.hudEvery) return; renderDps.t = t; }   // Nov 28: ten times a second is plenty for numbers
   const barD = document.getElementById("dpsBarDig"); if (!barD) return;
   const now = performance.now(); if (now - dpsAt < 250) return; dpsAt = now;   // 4 updates a second is plenty
   if (!document.getElementById("dpsSeg").children.length) buildDpsSeg();
@@ -7230,7 +7233,8 @@ function renderToolBox(now, force) {
   box.querySelector("#toolBoxX").onclick = () => toggleToolInfo(null);
 }
 function closeContractSummary() { const box = document.getElementById("cSum"); if (box) box.hidden = true; summaryOpen = false; GameMusic.unfeature(); }
-function renderReadout() {
+function renderReadout(force) {
+  { const t = performance.now(); if (!force && renderReadout.t && t - renderReadout.t < BAL.hudEvery) return; renderReadout.t = t; }
   const D = depth();
   document.getElementById("rDust").textContent = fmtMoney(S.money);
   document.getElementById("rCarry").textContent = fmt(S.tools.reduce((a, t) => a + t.carry, 0));
@@ -8047,6 +8051,8 @@ function wire() {
   { const cb = document.getElementById("tutOnCb"); cb.checked = !tutOff;   // Nov 23: tutorials on or off (this computer)
     cb.addEventListener("change", () => { tutOff = !cb.checked; try { localStorage.setItem("ss_tutOff", tutOff ? "1" : "0"); } catch (e) {} if (tutOff) { tutQueue.length = 0; tutRender(); } });
     document.getElementById("tutReset").addEventListener("click", () => { if (!S || !S.seen) return; for (const k of Object.keys(S.seen)) if (k.startsWith("tut:") && k !== "tut:init") delete S.seen[k]; toast("Tutorials will show again as their moments come up."); }); }
+  { const fs = document.getElementById("fpsSel"); fs.value = fpsCap === 30 ? "30" : "60";   // Nov 28: frame-rate cap
+    fs.addEventListener("change", () => { fpsCap = fs.value === "30" ? 30 : 0; try { localStorage.setItem("siftshift-fps", fs.value); } catch (e) {} }); }
   { const cb = document.getElementById("drawOffCb"); cb.checked = drawOff;   // Nov 23: admin visual toggle
     cb.addEventListener("change", () => { drawOff = cb.checked; let n = document.getElementById("drawOffNote");
       if (false && drawOff && !n) { n = document.createElement("div"); n.id = "drawOffNote"; n.className = "drawoff"; n.textContent = "Board drawing is off (Menu → Settings)"; document.body.appendChild(n); }
@@ -8930,6 +8936,13 @@ document.addEventListener("visibilitychange", () => {
 });
 function frame(now) {
   if (bgAway) { last = now; requestAnimationFrame(frame); return; }   // Nov 26: in the background on a phone: nothing runs; the time away is credited on return
+  // Nov 28: frame-rate cap (Menu → Frame rate): skip this screen refresh if the last frame was too recent; the next one makes up the time
+  if (fpsCap && now - lastDrawT < 1000 / fpsCap - 3) { requestAnimationFrame(frame); return; }
+  // Nov 28: nothing moving (paused, the Office between runs, a contract card up): draw once, then wait for input or a change
+  const idleNow = inGame && (paused || officeBreak || summaryOpen) && !(mgOpen && !paused);
+  if (idleNow && idleDrawn && !idleKick) { last = now; lastFrameWall = Date.now(); setTimeout(() => requestAnimationFrame(frame), 250); return; }
+  idleDrawn = idleNow; idleKick = false; lastDrawT = now;
+  const workT0 = performance.now();
   lastFrameWall = Date.now();
   const rawDt = Math.max(0, (now - last) / 1000), dt = Math.min(0.25, rawDt); last = now;
   const mainLive = !paused && inGame && !summaryOpen && !mgOpen && !officeBreak;   // Nov 20: Auto speed only judges frames while the main game is actually running
@@ -8939,7 +8952,7 @@ function frame(now) {
     autoSlowFor = frameEMA > BAL.autoSpeedFrame * 1.25 ? autoSlowFor + Math.min(rawDt, 0.5) : 0;
     if (autoSlowFor > 1.5 && now - autoCutAt > 500) { speed = Math.max(1, speed - 1); autoCutAt = now; autoSlowFor = 1; autoMapCuts++; autoMapFt = 0; autoMapFr = 0; }
     // v9 (Nov 21): with plenty of headroom (close to 60 frames a second) for 2 s, and no cut in the last 5 s, go up about 2%
-    autoFastFor = frameEMA < BAL.autoSpeedFrame * BAL.autoSpeedRoom ? autoFastFor + Math.min(rawDt, 0.5) : 0;
+    autoFastFor = (fpsCap ? workEMA < BAL.autoSpeedFrame * BAL.autoSpeedRoom * 0.5 && frameEMA < (1 / fpsCap) * 1.15 : frameEMA < BAL.autoSpeedFrame * BAL.autoSpeedRoom) ? autoFastFor + Math.min(rawDt, 0.5) : 0;   // capped: judge headroom by the frame's own work time
     if (autoFastFor > 2 && now - autoCutAt > 5000 && speed < BAL.autoSpeedMax) { speed = Math.min(BAL.autoSpeedMax, speed + Math.max(1, Math.round(speed * 0.02))); autoFastFor = 0; }   // 2% a step (2× at 100×)   // Nov 18: slow for 1.5 s straight: 1× less, then another 1× every half second it stays slow
   }
   if (mgOpen && !paused) MG.frame(dt);   // break room: its own clock; the main game waits
@@ -8976,8 +8989,12 @@ function frame(now) {
   }
   if (saveTimer > 5) { saveTimer = 0; save(); }
   perfTick(now);
+  workEMA = workEMA * 0.9 + (performance.now() - workT0) / 1000 * 0.1;
   requestAnimationFrame(frame);
 }
+let fpsCap = 0, lastDrawT = 0, idleDrawn = false, idleKick = false, workEMA = 0;
+try { fpsCap = localStorage.getItem("siftshift-fps") === "30" ? 30 : 0; } catch (e) {}
+for (const ev of ["pointerdown", "pointermove", "keydown", "wheel", "input", "change", "touchstart"]) document.addEventListener(ev, () => { idleKick = true; }, { capture: true, passive: true });   // any input wakes an idle screen for a frame
 
 function bootLog() {
   buildLogBox();
