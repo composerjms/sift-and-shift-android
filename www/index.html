@@ -1538,18 +1538,19 @@ function autoDeltas() { if (autoDelta) return autoDelta; try { autoDelta = JSON.
 function autoSpeedStart(m) {   // the starting speed for map m: its learned rate turned into a button speed now, or the old rule for a map it hasn't seen
   const L = autoLearned()[m];
   speed = L ? Math.max(1, Math.min(BAL.autoSpeedMax, Math.round(L / achSpeed()))) : Math.max(speed, 100);   // a map it hasn't seen starts at 100× or the speed it carried in, whichever is higher, and climbs from there
-  frameEMA = BAL.autoSpeedFrame; autoSlowFor = 0; autoFastFor = 0; autoMapStart = speed; autoMapCuts = 0; autoMapAll = true; autoMapFt = 0; autoMapFr = 0;
+  frameEMA = BAL.autoSpeedFrame; autoSlowFor = 0; autoFastFor = 0; autoDigSpeed = 0; autoMapStart = speed; autoMapCuts = 0; autoMapAll = true; autoMapFt = 0; autoMapFr = 0;
 }
 function autoSpeedLearn(m) {   // a map is finished: clean run → one notch faster next time; slowed → start where it ended
   if (!autoSpeed || !autoMapAll || S.trial) return;
   // Nov 22: judge the map as a whole too. Short maps can end before a cut has time to happen, so a map whose
   // average frame (since its last cut) ran slow saves a lower speed in proportion, and only an on-target map counts as clean
   const a = achSpeed(), T = BAL.autoSpeedFrame, avg = autoMapFr >= 2 ? autoMapFt / autoMapFr : autoMapCuts ? frameEMA : T,   /* too few frames since the last cut: go by the running average */ slow = avg > T * 1.25;
-  const clean = !slow && autoMapCuts === 0 && speed >= autoMapStart;
-  const s = slow ? Math.max(1, Math.floor(speed * Math.max(0.25, Math.sqrt(T / avg)))) : clean ? speed + 1 : speed;
+  const sp = autoDigSpeed || speed, clean = !slow && autoMapCuts === 0 && sp >= autoMapStart;
+  const s = slow ? Math.max(1, Math.floor(sp * Math.max(0.25, Math.sqrt(T / avg)))) : clean ? sp + 1 : sp;
   const L = autoLearned(), old = L[m], v = +(Math.min(BAL.autoSpeedMax, s) * a).toFixed(1);
   autoDeltas()[m] = old == null ? 0 : +(v - old).toFixed(1); L[m] = v; autoLearnSave();
 }
+let autoDigSpeed = 0;
 function autoSpeedMap() { if (!autoSpeed) return; autoSpeedStart(S.map); }
 function autoSpeedReset() { if (!autoSpeed) return; autoSpeedStart(1); }   // a new contract (or run) starts at map 1's speed
 let drawOff = false, tutT = 0;   // Nov 23: admin: skip drawing the board entirely (session only)
@@ -8945,8 +8946,9 @@ function frame(now) {
   const workT0 = performance.now();
   lastFrameWall = Date.now();
   const rawDt = Math.max(0, (now - last) / 1000), dt = Math.min(0.25, rawDt); last = now;
-  const mainLive = !paused && inGame && !summaryOpen && !mgOpen && !officeBreak;   // Nov 20: Auto speed only judges frames while the main game is actually running
+  const mainLive = !paused && inGame && !summaryOpen && !mgOpen && !officeBreak && S.phase === "dig" && !S.mopOn && !S.tailOn;   // Nov 20: Auto speed only judges frames while the main game is actually running; Nov 28: and only in the main dig (mop-up and the last stretch are lighter, so they'd push it up only for the next dig to pull it back down)
   if (autoSpeed && !mainLive) { frameEMA = BAL.autoSpeedFrame; autoSlowFor = 0; autoFastFor = 0; autoCutAt = now + 1000; }   // Break room, cards, the Office: no cuts, and a second's grace after
+  if (autoSpeed && mainLive) autoDigSpeed = speed;   // Nov 28: what the main dig ran at: this is what a map learns
   if (autoSpeed && mainLive) {   // Nov 17: each contract starts at 100× and only ever eases down: once slower, it stays slower until the next contract
     const fdt = Math.min(rawDt, 0.5); frameEMA = frameEMA * 0.9 + fdt * 0.1; autoMapFt += fdt; autoMapFr++;   // Nov 22: slow frames count (capped at half a second) instead of being skipped
     autoSlowFor = frameEMA > BAL.autoSpeedFrame * 1.25 ? autoSlowFor + Math.min(rawDt, 0.5) : 0;
