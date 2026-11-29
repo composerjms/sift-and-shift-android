@@ -1546,7 +1546,7 @@ function autoSpeedLearn(m) {   // a map is finished: clean run → one notch fas
   // average frame (since its last cut) ran slow saves a lower speed in proportion, and only an on-target map counts as clean
   const a = achSpeed(), T = BAL.autoSpeedFrame, avg = autoMapFr >= 2 ? autoMapFt / autoMapFr : autoMapCuts ? frameEMA : T,   /* too few frames since the last cut: go by the running average */ slow = avg > T * 1.25;
   const sp = autoDigSpeed ? Math.min(autoDigSpeed, speed) : speed, clean = !slow && autoMapCuts === 0 && sp >= autoMapStart;
-  const s = slow ? Math.max(1, Math.floor(sp * Math.max(0.25, Math.sqrt(T / avg)))) : clean ? sp + 1 : sp;
+  const s = slow ? Math.max(1, Math.floor(sp * Math.max(0.25, Math.sqrt(T / avg)))) : clean ? sp + Math.max(1, Math.round(sp * 0.03)) : sp;   // Nov 29: a clean map starts 3% faster next time (was +1×)
   const L = autoLearned(), old = L[m], v = +(Math.min(BAL.autoSpeedMax, s) * a).toFixed(1); autoCarry = v;
   autoDeltas()[m] = old == null ? 0 : +(v - old).toFixed(1); L[m] = v; autoLearnSave();
 }
@@ -8954,8 +8954,8 @@ function frame(now) {
   if (autoSpeed && !mainLive) { frameEMA = BAL.autoSpeedFrame; autoSlowFor = 0; autoFastFor = 0; autoCutAt = now + 1000; }   // Break room, cards, the Office: no cuts, and a second's grace after
   if (autoSpeed && digNow) autoDigSpeed = speed;
   if (autoSpeed && mainLive) {
-    const fdt = Math.min(rawDt, 0.5); frameEMA = frameEMA * 0.9 + fdt * 0.1; autoMapFt += fdt; autoMapFr++;   // Nov 22: slow frames count (capped at half a second) instead of being skipped
-    autoSlowFor = frameEMA > BAL.autoSpeedFrame * 1.25 ? autoSlowFor + Math.min(rawDt, 0.5) : 0;
+    const fdt = Math.min(rawDt, 0.5); frameEMA = frameEMA * 0.9 + fdt * 0.1; if (digNow) { autoMapFt += fdt; autoMapFr++; }   // Nov 29: a map is judged on its main dig's frames   // Nov 22: slow frames count (capped at half a second) instead of being skipped
+    autoSlowFor = frameEMA > BAL.autoSpeedFrame * (digNow ? 1.25 : 3) ? autoSlowFor + Math.min(rawDt, 0.5) : digNow ? 0 : autoSlowFor;   // Nov 29: outside the main dig (map changes, mop-up, recall) only frames far too slow count, so the bursts around a map change don't ratchet it down
     if (autoSlowFor > 1.5 && now - autoCutAt > 500) {   // slow for 1.5 s: ease down 1×, or, when frames are far too slow, in proportion
       const far = frameEMA > BAL.autoSpeedFrame * 3;
       speed = Math.max(1, far ? Math.floor(speed * Math.max(0.5, BAL.autoSpeedFrame / frameEMA)) : speed - 1);
@@ -8963,7 +8963,7 @@ function frame(now) {
       if (autoDigSpeed) autoDigSpeed = Math.min(autoDigSpeed, speed);
     }
     // v9 (Nov 21): with plenty of headroom (close to 60 frames a second) for 2 s, and no cut in the last 5 s, go up about 2%
-    autoFastFor = digNow && (fpsCap ? workEMA < BAL.autoSpeedFrame * BAL.autoSpeedRoom * 0.5 && frameEMA < (1 / fpsCap) * 1.15 : frameEMA < BAL.autoSpeedFrame * BAL.autoSpeedRoom) ? autoFastFor + Math.min(rawDt, 0.5) : 0;   // capped: judge headroom by the frame's own work time
+    autoFastFor = !digNow ? autoFastFor : (fpsCap ? workEMA < BAL.autoSpeedFrame * BAL.autoSpeedRoom * 0.5 && frameEMA < (1 / fpsCap) * 1.15 : frameEMA < BAL.autoSpeedFrame * BAL.autoSpeedRoom) ? autoFastFor + Math.min(rawDt, 0.5) : 0;   // capped: judge headroom by the frame's own work time. Nov 29: outside the main dig it holds (a short dig still adds up across maps)
     // Nov 28: a fresh start (nothing learned, from 1×) searches upward fast, a quarter every second while frames hold above ~35 a
     // second, until its first cut; after that it's the usual slow climb
     const roomy = autoSearch && digNow && frameEMA < BAL.autoSpeedFrame * 0.85;
