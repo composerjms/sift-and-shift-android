@@ -1450,7 +1450,7 @@ const BAL = {
   hudEvery: 100,             // Nov 28: the status numbers and the dig-rate chart redraw every 100 ms (10 a second), not every frame
   autoSpeedFrame: 1 / 30,     // Auto speed aims for about 30 frames a second
   autoSpeedMapFloor: 50,
-  autoSpeedMax: 400, autoSpeedRoom: 0.6,   // v9: Auto climbs 1× at a time while frames stay under 60% of its target (about 50+ frames a second)   // v9: how much a map's latest ending speed moves what it has learned; how far a smooth map creeps up      // Nov 18: each new map climbs back to at least this, so one wall map doesn't drag the rest of the contract down
+  autoSpeedMax: 400, autoSpeedRoom: 0.6, autoSpeedBudget: 0.6,   /* Nov 30: anticipated Auto keeps each frame work to 60 percent of a 30 fps frame */   // v9: Auto climbs 1× at a time while frames stay under 60% of its target (about 50+ frames a second)   // v9: how much a map's latest ending speed moves what it has learned; how far a smooth map creeps up      // Nov 18: each new map climbs back to at least this, so one wall map doesn't drag the rest of the contract down
   starXPCurve: 0.017, starXPFrom: 10,   // star XP ramp: past 10★, levels at star s cost ×e^(curve·(s−from)²) more (×1.5 at 15★, ×4.6 at 20★, ×46 at 25★)
 };
 // ===================================================================
@@ -1555,12 +1555,12 @@ const autoCurveAt = (m) => { const C = autoCurve(); if (C[m] != null) return C[m
 function autoLearnSave() { try { localStorage.setItem("siftshift-autorate", JSON.stringify(autoLearn || {})); localStorage.setItem("siftshift-autorate-d", JSON.stringify(autoDelta || {})); } catch (e) {} }
 let autoDelta = null;   // Nov 22: how much each map's learned rate moved the last time it was learned (green up, red down in Stats)
 function autoDeltas() { if (autoDelta) return autoDelta; try { autoDelta = JSON.parse(localStorage.getItem("siftshift-autorate-d") || "{}") || {}; } catch (e) { autoDelta = {}; } return autoDelta; }
-function autoSpeedStart(m) {   // the starting speed for map m: its learned rate turned into a button speed now, or the old rule for a map it hasn't seen
-  const L = autoCurveAt(m);   /* Nov 30: the smoothed, always-falling curve, not the map's own bouncy number */
-  speed = L ? Math.max(1, Math.min(BAL.autoSpeedMax, Math.round(L / achSpeed()))) : autoCarry ? Math.max(1, Math.min(BAL.autoSpeedMax, Math.round(autoCarry / achSpeed()))) : (autoSearch = true, 1);   // Nov 28: a map it hasn't learned yet starts where the last map finished; with nothing learned at all, it starts at 1× and searches upward   // a map it hasn't seen starts at 100× or the speed it carried in, whichever is higher, and climbs from there
-  frameEMA = BAL.autoSpeedFrame; autoSlowFor = 0; autoFastFor = 0; autoDigSpeed = 0; autoMapStart = speed; autoGrace = performance.now() + 1500; /* Nov 29: a new map (often a new contract: rebuilding the crew and the shop) gets a moment before it's judged */ autoMapCuts = 0; autoMapAll = true; autoMapFt = 0; autoMapFr = 0;
+function autoSpeedStart(m) {   // Nov 30: anticipated Auto: the speed this map's crew and board can afford on this computer, worked out before it starts
+  const p = autoPredict(); speed = p || 1; autoSearch = false; autoCeil = Infinity; autoNextAt = 0; autoHoldUp = 0; autoSlowMild = 0;
+  frameEMA = BAL.autoSpeedFrame; autoSlowFor = 0; autoFastFor = 0; autoDigSpeed = 0; autoMapStart = speed; autoGrace = performance.now() + 1500; autoMapCuts = 0; autoMapAll = true; autoMapFt = 0; autoMapFr = 0;
 }
-function autoSpeedLearn(m) {   // a map is finished: clean run → one notch faster next time; slowed → start where it ended
+function autoSpeedLearn(m) {   // Nov 30: the old per-map table is no longer used; a finished map just saves what's been measured
+  autoSave(); return;
   if (!autoSpeed || !autoMapAll || S.trial) return;
   // Nov 22: judge the map as a whole too. Short maps can end before a cut has time to happen, so a map whose
   // average frame (since its last cut) ran slow saves a lower speed in proportion, and only an on-target map counts as clean
@@ -1575,6 +1575,21 @@ function autoSpeedLearn(m) {   // a map is finished: clean run → one notch fas
 }
 let autoGrace = 0, autoDigSpeed = 0, autoCarry = 0, autoSearch = false, autoSearchFor = 0;   // autoCarry: the total rate the last finished map learned, for a map not learned yet
 function autoSpeedMap() { if (!autoSpeed) return; autoSpeedStart(S.map); }
+// Nov 30: anticipated Auto. It learns one thing about this computer, autoK: real seconds of simulation per game second per unit of
+// load (load = 4 + crew × cells ÷ 1000, from profiling Pertwee saves: tick cost tracks crew × board size). It also tracks the rest of
+// each frame's work (drawing, the panels), autoOther. From those it works out the speed that keeps the frame inside its budget,
+// before a map starts and every half second as the crew grows. It measures at any speed, Auto or not.
+let autoK = 0, autoOther = 0.004, autoNextAt = 0, autoHoldUp = 0, autoCeil = Infinity, autoSlowMild = 0, lastSimT = 0;
+try { const o = JSON.parse(localStorage.getItem("siftshift-autocost") || "null"); if (o && o.k > 0) { autoK = o.k; autoOther = o.o > 0 ? o.o : autoOther; } } catch (e) {}
+const autoLoad = () => 4 + (S && S.tools ? S.tools.length : 0) * W * H / 1000;
+function autoMeasure(simT, simG) { if (!(simG >= 0.02) || !(simT > 0)) return; const k = simT / (simG * autoLoad()); autoK = autoK ? autoK * 0.97 + k * 0.03 : k; }
+function autoPredict() {
+  if (!autoK) return 0;
+  const T = BAL.autoSpeedFrame, budget = Math.max(T * 0.1, T * BAL.autoSpeedBudget - autoOther);   /* real seconds of simulation each frame can afford */
+  const s = budget / (autoK * autoLoad()) / (achSpeed() * T) - (S.offBank > 0 ? BAL.offlineSpeed - 1 : 0);   /* banked offline time plays on top */
+  return Math.max(1, Math.min(BAL.autoSpeedMax, autoCeil, Math.floor(s)));
+}
+function autoSave() { try { localStorage.setItem("siftshift-autocost", JSON.stringify({ k: autoK, o: autoOther })); } catch (e) {} }
 function autoSpeedReset() { if (!autoSpeed) return; autoSpeedStart(1); }   // a new contract (or run) starts at map 1's speed
 let drawOff = false, map0on = false, tutT = 0;   // Nov 23: admin: skip drawing the board entirely (session only)
 let hideCrew = false; try { hideCrew = localStorage.getItem("ss_hideCrew") === "1"; } catch (e) {}   // 2D: just the board, no crew drawn (also saves a little time)   // mgOpen: the Meaner Gleaner break room is up, and the main game waits
@@ -5068,7 +5083,11 @@ function multRows() {
     { label: "Game speed", c: [cell(null), cell(null), cell(null), cell(achPart, `${achEverN()} achievements ever earned × 1%${gagDone("coffee") ? " · coffee ×1.1" : ""}`), cell(achSpeed() / achPart, "waiting-room chairs, the gym and the lobby"), cell(null)] },
   ];
 }
-function autoSpeedTable() {
+function autoSpeedTable() {   // Nov 30: anticipated Auto: what it has measured about this computer and what it works out for this map
+  { const a = achSpeed(), p = autoPredict(), L = autoLoad(), simMs = autoK ? autoK * L * 1000 : 0;
+    const row = (k, v, t) => `<tr><th scope="row" title="${t}">${k}</th><td class="n">${v}</td></tr>`;
+    return `<p class="note">Auto works out its speed ahead of time. It measures how long this computer takes to simulate the crew, and picks the speed that keeps each frame's work to ${Math.round(BAL.autoSpeedBudget * 100)}% of a 30-frames-a-second frame. It checks again every half second as the crew grows, and only cuts on its own if frames still run slow.</p>
+<table class="mt"><tbody>${row("Simulation cost", autoK ? (simMs).toFixed(2) + " ms per game second" : "not measured yet", "Real time to simulate one game second of this map's crew and board (" + (S.tools ? S.tools.length : 0) + " crew on " + W + "×" + H + ")")}${row("Rest of each frame", (autoOther * 1000).toFixed(1) + " ms", "Drawing and the panels, each frame")}${row("Speed for this map", p ? p + "× (total rate " + (p * a).toFixed(0) + ")" : "—", "At achievement speed ×" + a.toFixed(2) + (S.offBank > 0 ? ", with banked offline time playing on top" : ""))}${autoCeil < Infinity ? row("Capped this map at", autoCeil + "×", "Frames ran slow even so, so this map won't go above this") : ""}</tbody></table>`; }
   // v9: what Auto speed has learned on this computer, map by map, and the button that means right now
   const asCols = document.body.classList.contains("phone") ? 5 : 10;   // Nov 26: five to a row on a phone
   const raw = autoLearned(), A = autoCurve(), D = autoDeltas(), a = achSpeed(), maps = Object.keys(A).map(Number).sort((x, y) => x - y);   /* Nov 30: shows the smoothed curve Auto starts from; each map own learned number is in its tooltip */
@@ -8071,8 +8090,8 @@ function wire() {
     cb.checked = on; setReadoutLeft(on);
     cb.addEventListener("change", () => { try { localStorage.setItem("siftshift-rdleft", cb.checked ? "1" : "0"); } catch (e) {} setReadoutLeft(cb.checked); }); }
   { const b = document.getElementById("autoLearnReset"), n = document.getElementById("autoLearnNote");
-    const show = () => { const k = Object.keys(autoLearned()).length; n.textContent = k ? `Auto speed has learned ${k} map${k > 1 ? "s" : ""} on this computer.` : "Auto speed hasn't learned any maps yet."; };
-    show(); b.addEventListener("click", () => { autoLearn = {}; autoDelta = {}; autoLearnSave(); show(); toast("Auto speed will relearn each map from scratch."); }); }
+    const show = () => { n.textContent = autoK ? `Auto speed has measured this computer: ${(autoK * 1000).toFixed(3)} ms per game second per load unit.` : "Auto speed hasn't measured this computer yet."; };
+    show(); b.addEventListener("click", () => { autoLearn = {}; autoDelta = {}; autoLearnSave(); autoK = 0; autoOther = 0.004; autoSave(); show(); toast("Auto speed will measure this computer again from scratch."); }); }
   { const cb = document.getElementById("tutOnCb"); cb.checked = !tutOff;   // Nov 23: tutorials on or off (this computer)
     cb.addEventListener("change", () => { tutOff = !cb.checked; try { localStorage.setItem("ss_tutOff", tutOff ? "1" : "0"); } catch (e) {} if (tutOff) { tutQueue.length = 0; tutRender(); } });
     document.getElementById("tutReset").addEventListener("click", () => { if (!S || !S.seen) return; for (const k of Object.keys(S.seen)) if (k.startsWith("tut:") && k !== "tut:init") delete S.seen[k]; toast("Tutorials will show again as their moments come up."); }); }
@@ -8990,23 +9009,22 @@ function frame(now) {
   const digNow = mainLive && S.phase === "dig" && !S.mopOn && !S.tailOn;
   if (autoSpeed && !mainLive) { frameEMA = BAL.autoSpeedFrame; autoSlowFor = 0; autoFastFor = 0; autoCutAt = now + 1000; }   // Break room, cards, the Office: no cuts, and a second's grace after
   if (autoSpeed && digNow) autoDigSpeed = speed;
-  if (autoSpeed && mainLive) {
-    const hitch = rawDt > 0.25, fdt = Math.min(rawDt, 0.5); if (!hitch) frameEMA = frameEMA * 0.9 + fdt * 0.1; if (digNow && !hitch) { autoMapFt += fdt; autoMapFr++; }   // Nov 29: a map is judged on its main dig's frames   // Nov 22: slow frames count (capped at half a second) instead of being skipped
-    autoSlowFor = frameEMA > BAL.autoSpeedFrame * (digNow ? 1.25 : 3) ? autoSlowFor + Math.min(rawDt, 0.5) : digNow ? 0 : autoSlowFor;   // Nov 29: outside the main dig (map changes, mop-up, recall) only frames far too slow count, so the bursts around a map change don't ratchet it down
-    if (autoSlowFor > 1.5 && now - autoCutAt > 500 && now > autoGrace) {   // slow for 1.5 s: ease down 1×, or, when frames are far too slow, in proportion
-      const far = frameEMA > BAL.autoSpeedFrame * 3;
-      speed = Math.max(1, far ? Math.floor(speed * Math.max(0.5, BAL.autoSpeedFrame / frameEMA)) : speed - 1);
-      autoCutAt = now; autoSlowFor = 1; autoMapCuts++; autoMapFt = 0; autoMapFr = 0; autoSearch = false; if (far) frameEMA = BAL.autoSpeedFrame * 1.5;
+  if (autoSpeed && mainLive) {   // Nov 30: anticipated Auto: the speed comes from autoPredict(); the frame checks below are only a safety net
+    const hitch = rawDt > 0.25, fdt = Math.min(rawDt, 0.5); if (!hitch) frameEMA = frameEMA * 0.9 + fdt * 0.1; if (digNow && !hitch) { autoMapFt += fdt; autoMapFr++; }
+    const T = BAL.autoSpeedFrame;
+    autoSlowFor = frameEMA > T * 3 ? autoSlowFor + fdt : 0;   /* far too slow for 1.5 s: cut in proportion, and cap this map there */
+    autoSlowMild = frameEMA > T * 1.4 ? autoSlowMild + fdt : 0;   /* a bit slow for 4 s (what the model can't see, like a busy graphics card): 10% off, capped */
+    if (now > autoGrace && now - autoCutAt > 500 && (autoSlowFor > 1.5 || autoSlowMild > 4)) {
+      const far = autoSlowFor > 1.5; speed = Math.max(1, far ? Math.floor(speed * Math.max(0.5, T / frameEMA)) : Math.floor(speed * 0.9));
+      autoCeil = speed; autoCutAt = now; autoSlowFor = 0; autoSlowMild = 0; autoMapCuts++; autoHoldUp = now + 3000; if (far) frameEMA = T * 1.5;
       if (autoDigSpeed) autoDigSpeed = Math.min(autoDigSpeed, speed);
     }
-    // v9 (Nov 21): with plenty of headroom (close to 60 frames a second) for 2 s, and no cut in the last 5 s, go up about 2%
-    autoFastFor = !digNow ? autoFastFor : (fpsCap ? workEMA < BAL.autoSpeedFrame * BAL.autoSpeedRoom * 0.5 && frameEMA < (1 / fpsCap) * 1.15 : frameEMA < BAL.autoSpeedFrame * BAL.autoSpeedRoom) ? autoFastFor + Math.min(rawDt, 0.5) : 0;   // capped: judge headroom by the frame's own work time. Nov 29: outside the main dig it holds (a short dig still adds up across maps)
-    // Nov 28: a fresh start (nothing learned, from 1×) searches upward fast, a quarter every second while frames hold above ~35 a
-    // second, until its first cut; after that it's the usual slow climb
-    const roomy = autoSearch && digNow && frameEMA < BAL.autoSpeedFrame * 0.85;
-    if (roomy) autoSearchFor += Math.min(rawDt, 0.5); else autoSearchFor = 0;
-    if (roomy && autoSearchFor > 1 && now - autoCutAt > 3000 && speed < BAL.autoSpeedMax) { speed = Math.min(BAL.autoSpeedMax, speed + Math.max(1, Math.round(speed * 0.25))); autoSearchFor = 0; autoFastFor = 0; }
-    else if (autoFastFor > 2 && now - autoCutAt > 5000 && speed < BAL.autoSpeedMax) { speed = Math.min(BAL.autoSpeedMax, speed + Math.max(1, Math.round(speed * 0.02))); autoFastFor = 0; }   // 2% a step (2× at 100×)
+    if (now >= autoNextAt) { autoNextAt = now + 500;
+      const p = autoPredict();
+      if (!p) { if (now > autoHoldUp && frameEMA < T && speed < BAL.autoSpeedMax) speed = Math.min(BAL.autoSpeedMax, speed + Math.max(1, Math.round(speed * 0.25))); }   /* nothing measured yet (first moments ever) */
+      else if (p < speed * 0.9) speed = p;   /* the crew grew: down straight away */
+      else if (p > speed * 1.1 && now > autoHoldUp) speed = Math.min(p, Math.max(speed + 1, Math.round(speed * 1.25)));   /* up a quarter at a time */
+    }
   }
   if (mgOpen && !paused) MG.frame(dt);   // break room: its own clock; the main game waits
   if (!paused && inGame && !summaryOpen && !mgOpen && !officeBreak) {
@@ -9016,8 +9034,10 @@ function frame(now) {
     let lv = 0; for (const t of S.tools) lv += t.level; avgLevel = S.tools.length ? lv / S.tools.length : 1;
     const g0 = dt * gameRate(), ex = S.offBank > 0 ? Math.min(S.offBank, dt * achSpeed() * (BAL.offlineSpeed - 1)) : 0;   // Nov 18: banked offline time adds 9× on top
     let g = g0 + ex;   // speed button × achievement speed
+    const simT0 = performance.now(), gAll = g, simDig = S.phase === "dig" && !S.mopOn && !S.tailOn;   /* Nov 30: timed for anticipated Auto (main dig only: the heaviest phase, so the lighter ones don't talk it up) */
     while (g > 1e-9) { const s = Math.min(g, 0.05); tick(s); g -= s; if (autoplay && (apAcc += s) >= 1) { apAcc = 0; runAutoplay(); if (officeBreak || summaryOpen || mgOpen) break; } }   // Nov 16: once per game second at any speed; Nov 18: stop the frame's leftover time once autoplay opens the Office (a promotion), a contract card or the Break room
     if (autoplay && apAcc > 0 && !officeBreak && !summaryOpen && !mgOpen) runAutoplay();
+    lastSimT = (performance.now() - simT0) / 1000; if (simDig) autoMeasure(lastSimT, gAll - Math.max(0, g));
     if (ex > 0 && S.offBank) S.offBank = Math.max(0, S.offBank - ex * (g0 + ex - Math.max(0, g)) / (g0 + ex));   // only the part actually played
   }
   if (needCrewRebuild) buildCrew();
@@ -9043,6 +9063,7 @@ function frame(now) {
   if (saveTimer > 5) { saveTimer = 0; save(); }
   perfTick(now);
   workEMA = workEMA * 0.9 + (performance.now() - workT0) / 1000 * 0.1;
+  { const oth = (performance.now() - workT0) / 1000 - lastSimT; if (oth >= 0 && oth < 0.5) autoOther = autoOther * 0.95 + oth * 0.05; lastSimT = 0; }   /* Nov 30: the rest of the frame (drawing, panels) */
   requestAnimationFrame(frame);
 }
 let fpsCap = 0, lastDrawT = 0, idleDrawn = false, idleKick = false, workEMA = 0;
