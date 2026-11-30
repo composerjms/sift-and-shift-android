@@ -1089,6 +1089,7 @@ table.kvt td.n { text-align: left; }
     <div class="zoomrow"><label><input type="checkbox" id="rdLeftCb"> Status column on the left</label> <span class="note">test layout: Money, Map, Layers and the rest as a column beside the board instead of a bar across the top.</span></div>
     <div class="zoomrow"><button class="btn" type="button" id="autoLearnReset">Forget learned auto speeds</button> <span class="note" id="autoLearnNote"></span></div>
     <div class="zoomrow"><label><input type="checkbox" id="tutOnCb"> Show tutorials</label> <button class="btn" type="button" id="tutReset">Show them all again</button> <span class="note">a short note and Steve's explanation the first time something new turns up, once per save. Turning them off still marks them seen; "show them all again" clears this save's list.</span></div>
+    <div class="zoomrow"><label>Auto speed may use <select id="autoAimSel"><option value="60">Light: 60% of the computer</option><option value="80">Balanced: 80%</option><option value="95">Full: 95%</option></select></label> <span class="note">How much of the computer Auto lets the game take. Higher runs faster; the screen updates less smoothly and power use goes up.</span></div>
     <div class="zoomrow"><label>Frame rate <select id="fpsSel"><option value="60">60 a second</option><option value="30">30 a second</option></select></label> <span class="note">30 halves the drawing work (lower power use); the game itself runs the same, and game time is unaffected.</span></div>
     <div class="zoomrow"><label><input type="checkbox" id="drawOffCb"> Don't draw the board</label> <span class="note">admin speed test: the game keeps running and the numbers keep updating, but the board (2D or 3D) isn't drawn. Not saved: it's back on next time the game opens.</span></div>
     <div class="zoomrow"><label><input type="checkbox" id="silentAchCb"> Silent repeat achievements</label> <span class="note">no pop-up for an achievement this save has earned in an earlier run. It still counts, and new ones still show.</span></div>
@@ -1557,7 +1558,7 @@ let autoDelta = null;   // Nov 22: how much each map's learned rate moved the la
 function autoDeltas() { if (autoDelta) return autoDelta; try { autoDelta = JSON.parse(localStorage.getItem("siftshift-autorate-d") || "{}") || {}; } catch (e) { autoDelta = {}; } return autoDelta; }
 function autoSpeedStart(m) {   // Nov 30: anticipated Auto: the speed this map's crew and board can afford on this computer, worked out before it starts
   const p = autoPredict(); speed = p || 1; autoSearch = false; autoCeil = Infinity; autoNextAt = 0; autoHoldUp = 0; autoSlowMild = 0;
-  frameEMA = BAL.autoSpeedFrame; autoSlowFor = 0; autoFastFor = 0; autoDigSpeed = 0; autoMapStart = speed; autoGrace = performance.now() + 1500; autoMapCuts = 0; autoMapAll = true; autoMapFt = 0; autoMapFr = 0;
+  frameEMA = autoT(); autoSlowFor = 0; autoFastFor = 0; autoDigSpeed = 0; autoMapStart = speed; autoGrace = performance.now() + 1500; autoMapCuts = 0; autoMapAll = true; autoMapFt = 0; autoMapFr = 0;
 }
 function autoSpeedLearn(m) {   // Nov 30: the old per-map table is no longer used; a finished map just saves what's been measured
   autoSave(); return;
@@ -1581,11 +1582,14 @@ function autoSpeedMap() { if (!autoSpeed) return; autoSpeedStart(S.map); }
 // before a map starts and every half second as the crew grows. It measures at any speed, Auto or not.
 let autoK = 0, autoOther = 0.004, autoNextAt = 0, autoHoldUp = 0, autoCeil = Infinity, autoSlowMild = 0, lastSimT = 0;
 try { const o = JSON.parse(localStorage.getItem("siftshift-autocost") || "null"); if (o && o.k > 0) { autoK = o.k; autoOther = o.o > 0 ? o.o : autoOther; } } catch (e) {}
+let autoAim = 80; try { const v = +localStorage.getItem("siftshift-autoaim"); if ([60, 80, 95].includes(v)) autoAim = v; } catch (e) {}
+const autoT = () => BAL.autoSpeedFrame;   /* the frame Auto measures against (30 a second) */
+const autoUse = () => autoAim / 100;   /* Nov 30: Menu: how much of the computer Auto may use (Light 60% / Balanced 80% / Full 95%) */
 const autoLoad = () => 4 + (S && S.tools ? S.tools.length : 0) * W * H / 1000;
 function autoMeasure(simT, simG) { if (!(simG >= 0.02) || !(simT > 0)) return; const k = simT / (simG * autoLoad()); autoK = autoK ? autoK * 0.97 + k * 0.03 : k; }
 function autoPredict() {
   if (!autoK) return 0;
-  const T = BAL.autoSpeedFrame, budget = Math.max(T * 0.1, T * BAL.autoSpeedBudget - autoOther);   /* real seconds of simulation each frame can afford */
+  const T = autoT(), budget = Math.max(T * 0.1, T * autoUse() - autoOther);   /* real seconds of simulation each frame can afford */
   const s = budget / (autoK * autoLoad()) / (achSpeed() * T) - (S.offBank > 0 ? BAL.offlineSpeed - 1 : 0);   /* banked offline time plays on top */
   return Math.max(1, Math.min(BAL.autoSpeedMax, autoCeil, Math.floor(s)));
 }
@@ -5086,7 +5090,7 @@ function multRows() {
 function autoSpeedTable() {   // Nov 30: anticipated Auto: what it has measured about this computer and what it works out for this map
   { const a = achSpeed(), p = autoPredict(), L = autoLoad(), simMs = autoK ? autoK * L * 1000 : 0;
     const row = (k, v, t) => `<tr><th scope="row" title="${t}">${k}</th><td class="n">${v}</td></tr>`;
-    return `<p class="note">Auto works out its speed ahead of time. It measures how long this computer takes to simulate the crew, and picks the speed that keeps each frame's work to ${Math.round(BAL.autoSpeedBudget * 100)}% of a 30-frames-a-second frame. It checks again every half second as the crew grows, and only cuts on its own if frames still run slow.</p>
+    return `<p class="note">Auto works out its speed ahead of time. It measures how long this computer takes to simulate the crew, and picks the speed that lets the game use ${autoAim}% of the computer (Menu: Auto speed may use). It checks again every half second as the crew grows, and only cuts on its own if frames still run slow.</p>
 <table class="mt"><tbody>${row("Simulation cost", autoK ? (simMs).toFixed(2) + " ms per game second" : "not measured yet", "Real time to simulate one game second of this map's crew and board (" + (S.tools ? S.tools.length : 0) + " crew on " + W + "×" + H + ")")}${row("Rest of each frame", (autoOther * 1000).toFixed(1) + " ms", "Drawing and the panels, each frame")}${row("Speed for this map", p ? p + "× (total rate " + (p * a).toFixed(0) + ")" : "—", "At achievement speed ×" + a.toFixed(2) + (S.offBank > 0 ? ", with banked offline time playing on top" : ""))}${autoCeil < Infinity ? row("Capped this map at", autoCeil + "×", "Frames ran slow even so, so this map won't go above this") : ""}</tbody></table>`; }
   // v9: what Auto speed has learned on this computer, map by map, and the button that means right now
   const asCols = document.body.classList.contains("phone") ? 5 : 10;   // Nov 26: five to a row on a phone
@@ -8095,6 +8099,8 @@ function wire() {
   { const cb = document.getElementById("tutOnCb"); cb.checked = !tutOff;   // Nov 23: tutorials on or off (this computer)
     cb.addEventListener("change", () => { tutOff = !cb.checked; try { localStorage.setItem("ss_tutOff", tutOff ? "1" : "0"); } catch (e) {} if (tutOff) { tutQueue.length = 0; tutRender(); } });
     document.getElementById("tutReset").addEventListener("click", () => { if (!S || !S.seen) return; for (const k of Object.keys(S.seen)) if (k.startsWith("tut:") && k !== "tut:init") delete S.seen[k]; toast("Tutorials will show again as their moments come up."); }); }
+  { const as = document.getElementById("autoAimSel"); as.value = String(autoAim);
+    as.addEventListener("change", () => { autoAim = +as.value; try { localStorage.setItem("siftshift-autoaim", as.value); } catch (e) {} autoCeil = Infinity; autoHoldUp = 0; frameEMA = autoT(); autoNextAt = 0; }); }
   { const fs = document.getElementById("fpsSel"); fs.value = fpsCap === 30 ? "30" : "60";   // Nov 28: frame-rate cap
     fs.addEventListener("change", () => { fpsCap = fs.value === "30" ? 30 : 0; try { localStorage.setItem("siftshift-fps", fs.value); } catch (e) {} }); }
   { const cb = document.getElementById("drawOffCb"); cb.checked = drawOff;   // Nov 23: admin visual toggle
@@ -9007,16 +9013,17 @@ function frame(now) {
   // be undone by the next dig. A map learns the lower of its main dig's speed and wherever it ended.
   const mainLive = !paused && inGame && !summaryOpen && !mgOpen && !officeBreak;
   const digNow = mainLive && S.phase === "dig" && !S.mopOn && !S.tailOn;
-  if (autoSpeed && !mainLive) { frameEMA = BAL.autoSpeedFrame; autoSlowFor = 0; autoFastFor = 0; autoCutAt = now + 1000; }   // Break room, cards, the Office: no cuts, and a second's grace after
+  if (autoSpeed && !mainLive) { frameEMA = autoT(); autoSlowFor = 0; autoFastFor = 0; autoCutAt = now + 1000; }   // Break room, cards, the Office: no cuts, and a second's grace after
   if (autoSpeed && digNow) autoDigSpeed = speed;
   if (autoSpeed && mainLive) {   // Nov 30: anticipated Auto: the speed comes from autoPredict(); the frame checks below are only a safety net
     const hitch = rawDt > 0.25, fdt = Math.min(rawDt, 0.5); if (!hitch) frameEMA = frameEMA * 0.9 + fdt * 0.1; if (digNow && !hitch) { autoMapFt += fdt; autoMapFr++; }
-    const T = BAL.autoSpeedFrame;
-    autoSlowFor = frameEMA > T * 3 ? autoSlowFor + fdt : 0;   /* far too slow for 1.5 s: cut in proportion, and cap this map there */
-    autoSlowMild = frameEMA > T * 1.4 ? autoSlowMild + fdt : 0;   /* a bit slow for 4 s (what the model can't see, like a busy graphics card): 10% off, capped */
+    const T = autoT();
+    const Fx = Math.max(T, autoOther / Math.max(0.05, 1 - autoUse()));   /* the frame time this setting expects (higher use: longer frames on purpose) */
+    autoSlowFor = frameEMA > Fx * 3 ? autoSlowFor + fdt : 0;   /* far too slow for 1.5 s: cut in proportion, and cap this map there */
+    autoSlowMild = frameEMA > Fx * 1.4 ? autoSlowMild + fdt : 0;   /* a bit slow for 4 s (what the model can't see, like a busy graphics card): 10% off, capped */
     if (now > autoGrace && now - autoCutAt > 500 && (autoSlowFor > 1.5 || autoSlowMild > 4)) {
-      const far = autoSlowFor > 1.5; speed = Math.max(1, far ? Math.floor(speed * Math.max(0.5, T / frameEMA)) : Math.floor(speed * 0.9));
-      autoCeil = speed; autoCutAt = now; autoSlowFor = 0; autoSlowMild = 0; autoMapCuts++; autoHoldUp = now + 3000; if (far) frameEMA = T * 1.5;
+      const far = autoSlowFor > 1.5; speed = Math.max(1, far ? Math.floor(speed * Math.max(0.5, Fx / frameEMA)) : Math.floor(speed * 0.9));
+      autoCeil = speed; autoCutAt = now; autoSlowFor = 0; autoSlowMild = 0; autoMapCuts++; autoHoldUp = now + 3000; if (far) frameEMA = Fx * 1.5;
       if (autoDigSpeed) autoDigSpeed = Math.min(autoDigSpeed, speed);
     }
     if (now >= autoNextAt) { autoNextAt = now + 500;
