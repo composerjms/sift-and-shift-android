@@ -1531,7 +1531,9 @@ let autoLearn = null, autoMapStart = 0, autoMapCuts = 0, autoMapAll = false, aut
 // kept per computer. A map starts at its learned rate, whatever the achievements are worth right now. If it gets through the
 // map without slowing, next time it starts one notch faster; if it had to slow, next time it starts where it ended.
 // The button can go above 100× while Auto is on (up to BAL.autoSpeedMax).
-function autoLearned() { if (autoLearn) return autoLearn; try { autoLearn = JSON.parse(localStorage.getItem("siftshift-autorate") || "{}") || {}; } catch (e) { autoLearn = {}; } return autoLearn; }
+function autoLearned() { if (autoLearn) return autoLearn; try { autoLearn = JSON.parse(localStorage.getItem("siftshift-autorate") || "{}") || {}; } catch (e) { autoLearn = {}; }
+  { const L = autoLearn; for (const k in L) { const n = [L[+k - 1], L[+k + 1]].filter(x => x != null); if (n.length && L[k] > 2 * Math.max(...n)) L[k] = Math.max(...n); } }   // Nov 29: tidy up a map that ran away from its neighbours
+  return autoLearn; }
 function autoLearnSave() { try { localStorage.setItem("siftshift-autorate", JSON.stringify(autoLearn || {})); localStorage.setItem("siftshift-autorate-d", JSON.stringify(autoDelta || {})); } catch (e) {} }
 let autoDelta = null;   // Nov 22: how much each map's learned rate moved the last time it was learned (green up, red down in Stats)
 function autoDeltas() { if (autoDelta) return autoDelta; try { autoDelta = JSON.parse(localStorage.getItem("siftshift-autorate-d") || "{}") || {}; } catch (e) { autoDelta = {}; } return autoDelta; }
@@ -1546,6 +1548,9 @@ function autoSpeedLearn(m) {   // a map is finished: clean run → one notch fas
   // average frame (since its last cut) ran slow saves a lower speed in proportion, and only an on-target map counts as clean
   const a = achSpeed(), T = BAL.autoSpeedFrame, avg = autoMapFr >= 2 ? autoMapFt / autoMapFr : autoMapCuts ? frameEMA : T,   /* too few frames since the last cut: go by the running average */ slow = avg > T * 1.25;
   const sp = autoDigSpeed ? Math.min(autoDigSpeed, speed) : speed, clean = !slow && autoMapCuts === 0 && sp >= autoMapStart;
+  // Nov 29: a map whose main dig was over in a few frames (tiny early maps at high speed) proves nothing: it doesn't move what's learned.
+  // Before this, such maps counted as clean every time and kept climbing (map 2 reached a total rate of 1211 beside 174 and 139).
+  if (!slow && autoMapCuts === 0 && autoMapFr < 20) { const o = autoLearned()[m]; if (o != null) autoCarry = o; return; }
   const s = slow ? Math.max(1, Math.floor(sp * Math.max(0.25, Math.sqrt(T / avg)))) : clean ? sp + Math.max(1, Math.round(sp * 0.03)) : sp;   // Nov 29: a clean map starts 3% faster next time (was +1×)
   const L = autoLearned(), old = L[m], now1 = Math.min(BAL.autoSpeedMax, s) * a, v = +(old == null ? now1 : old * 0.65 + now1 * 0.35).toFixed(1); autoCarry = v;   // Nov 29: a running average (35% on the latest), so one bad map can't pin a map number low
   autoDeltas()[m] = old == null ? 0 : +(v - old).toFixed(1); L[m] = v; autoLearnSave();
