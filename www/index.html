@@ -635,6 +635,7 @@ html { overflow-x: clip; }   /* Nov 26: no sideways wobble on phones */
 html:has(#titleScreen:not([hidden])), html:has(#tapeWrap), html:has(#mgRoom:not([hidden])) { overflow: hidden; }   /* a full-screen card: the page behind it doesn't scroll */
 /* ===== Nov 26: portrait phone layout (body.phone): one view at a time, picked from the bottom bar ===== */
 body:not(.phone) .ph-only { display: none !important; }
+body.map0:not(.phone) .board-col .boardrow, body.map0:not(.phone) #view3dBtn, body.map0:not(.phone) #watchBtn, body.map0:not(.phone) #camSeg, body.map0:not(.phone) #camInfo, body.map0:not(.phone) #view3dNote, body.map0:not(.phone) #view2dNote { display: none !important; }
 body.phone { padding: 0; margin: 0; overflow: hidden; }
 body.phone .main > *, body.phone .board-col > *, body.phone .boardrow { min-width: 0; max-width: 100%; }
 body.phone .bulkbar .note { display: none; }
@@ -1198,7 +1199,7 @@ THE SOFTWARE.</pre></details>
           <div class="lab-box tool-box" id="toolBox" hidden aria-live="off"></div>
         </div>
       </div>
-      <div class="foot-btns"><button class="btn" id="view3dBtn" aria-pressed="false">3D view</button><button class="btn" id="watchBtn" title="Just the board, full screen. The game keeps running. Esc to leave.">Full screen</button><span class="seg cam-seg" id="camSeg" hidden role="group" aria-label="Camera"><button data-cam="orbit" aria-pressed="true" title="Orbit view: drag to circle the board, scroll to zoom">Orbit</button><button data-cam="0" title="Tower view from the top-left base, looking across to the bottom-right. Drag to look around, scroll to raise or lower your seat">TL</button><button data-cam="1" title="Tower view from the top-right base">TR</button><button data-cam="2" title="Tower view from the bottom-left base">BL</button><button data-cam="3" title="Tower view from the bottom-right base">BR</button><button data-cam="tour" aria-pressed="false" title="Circle the board nonstop, one turn every 2 minutes. Click again to stop.">Tour</button></span><span class="note cam-info" id="camInfo" hidden></span><span class="note" id="view3dNote" hidden>Drag to look around · scroll to zoom (in a tower: raise or lower your seat) · double-click for the default orbit view</span><span class="note" id="view2dNote" title="The lots, houses and signs around the site only show in the 3D view.">The lots, houses and signs around the site only show in the 3D view.</span></div>
+      <div class="foot-btns"><button class="btn ph-hide" id="map0Btn" aria-pressed="false" title="Take the board off the screen. The game keeps running and everything else stays.">Map off</button><button class="btn" id="view3dBtn" aria-pressed="false">3D view</button><button class="btn" id="watchBtn" title="Just the board, full screen. The game keeps running. Esc to leave.">Full screen</button><span class="seg cam-seg" id="camSeg" hidden role="group" aria-label="Camera"><button data-cam="orbit" aria-pressed="true" title="Orbit view: drag to circle the board, scroll to zoom">Orbit</button><button data-cam="0" title="Tower view from the top-left base, looking across to the bottom-right. Drag to look around, scroll to raise or lower your seat">TL</button><button data-cam="1" title="Tower view from the top-right base">TR</button><button data-cam="2" title="Tower view from the bottom-left base">BL</button><button data-cam="3" title="Tower view from the bottom-right base">BR</button><button data-cam="tour" aria-pressed="false" title="Circle the board nonstop, one turn every 2 minutes. Click again to stop.">Tour</button></span><span class="note cam-info" id="camInfo" hidden></span><span class="note" id="view3dNote" hidden>Drag to look around · scroll to zoom (in a tower: raise or lower your seat) · double-click for the default orbit view</span><span class="note" id="view2dNote" title="The lots, houses and signs around the site only show in the 3D view.">The lots, houses and signs around the site only show in the 3D view.</span></div>
       <div class="ph-only ph-mapinfo" id="phMapInfo"></div>
       <div class="watch-hud" id="watchHud" hidden><div class="wh-top"><b id="watchMap">Map 1</b><span class="wh-tabs" id="watchTabs" role="tablist" aria-label="Stats"></span></div><div class="wh-body" id="watchStats"></div><span id="watchContract"></span><span id="watchPerf"></span><span id="watchCam" hidden></span></div>
       <button class="btn watch-exit" id="watchExit" type="button" hidden>Exit full screen (Esc)</button>
@@ -1558,7 +1559,7 @@ function autoSpeedLearn(m) {   // a map is finished: clean run → one notch fas
 let autoGrace = 0, autoDigSpeed = 0, autoCarry = 0, autoSearch = false, autoSearchFor = 0;   // autoCarry: the total rate the last finished map learned, for a map not learned yet
 function autoSpeedMap() { if (!autoSpeed) return; autoSpeedStart(S.map); }
 function autoSpeedReset() { if (!autoSpeed) return; autoSpeedStart(1); }   // a new contract (or run) starts at map 1's speed
-let drawOff = false, tutT = 0;   // Nov 23: admin: skip drawing the board entirely (session only)
+let drawOff = false, map0on = false, tutT = 0;   // Nov 23: admin: skip drawing the board entirely (session only)
 let hideCrew = false; try { hideCrew = localStorage.getItem("ss_hideCrew") === "1"; } catch (e) {}   // 2D: just the board, no crew drawn (also saves a little time)   // mgOpen: the Meaner Gleaner break room is up, and the main game waits
 let rateWin = 0, rateAcc = 0, totalRate = 0;
 // dig-per-second breakdown: dirt dug from cells (not gleaned spill) by tool type, one bucket per game second, last 60 kept
@@ -5337,6 +5338,7 @@ function fitLayout() {   // one-screen layout: size the board to the space it ha
     fr.style.width = Math.floor(w) + "px"; fr.style.height = Math.floor(h) + "px"; fitLayout.key = null; return;
   }
   if (!APP_MQ || !APP_MQ.matches) { main.style.removeProperty("--bcol"); fr.style.width = ""; fr.style.height = ""; return; }
+  if (map0on) { fitLayout.key = null; main.style.setProperty("--bcol", "100px"); return; }   /* Nov 30: Map off: a narrow column for the buttons */
   const gap = 20, side = (dc ? dc.offsetWidth : 46) + 10 + (document.body.classList.contains("rd-left") ? 150 + gap : 0), panelMin = 360;
   const availH = Math.max(120, row.clientHeight - 22);            // leave room for the performance line under the board
   const availW = Math.max(160, main.clientWidth - panelMin - gap - side);
@@ -8128,6 +8130,10 @@ function wire() {
     else if (b.dataset.cam === "orbit") camOrbit(1200);
     else { V3.tour = false; camTo(+b.dataset.cam, 1400); }
   });
+  { const m0 = document.getElementById("map0Btn");   /* Nov 30: Map off (PC only): the board leaves the screen, the rest stays */
+    const setMap0 = (on) => { map0on = on; document.body.classList.toggle("map0", on); m0.setAttribute("aria-pressed", String(on)); m0.textContent = on ? "Map on" : "Map off"; try { localStorage.setItem("siftshift-map0", on ? "1" : "0"); } catch (e) {} fitLayout.key = null; try { fitLayout(); } catch (e) {} boardVer++; };
+    let on0 = false; try { on0 = localStorage.getItem("siftshift-map0") === "1"; } catch (e) {}
+    m0.addEventListener("click", () => setMap0(!map0on)); if (on0) setMap0(true); }
   const v3b = document.getElementById("view3dBtn");
   v3b.addEventListener("click", () => { setView3D(!V3.on, true); S.view = V3.on ? "3d" : "2d"; });
   const asb = document.getElementById("autoSetBtn"), abox = document.getElementById("autoBox");
@@ -8990,7 +8996,7 @@ function frame(now) {
   }
   if (needCrewRebuild) buildCrew();
   if (PADX !== sidePad()) applyPadX();
-  if (mgOpen) {} else if (drawOff) { renderDps(); renderReadout(); } else if (V3.on) { update3D(); renderDps(); renderReadout(); } else render();   // nothing to draw under the break room
+  if (mgOpen) {} else if (drawOff || (map0on && !document.body.classList.contains("phone"))) { renderDps(); renderReadout(); } else if (V3.on) { update3D(); renderDps(); renderReadout(); } else render();   // nothing to draw under the break room
   renderLabBox(now); renderToolBox(now);
   uiTimer += dt; saveTimer += dt; if ((tutT += rawDt) > 1) { tutT = 0; try { tutCheck(); } catch (e) {} }
   if (!paused && inGame) stepChatter(dt);
