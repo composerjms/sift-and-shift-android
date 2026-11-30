@@ -1543,11 +1543,20 @@ let autoLearn = null, autoMapStart = 0, autoMapCuts = 0, autoMapAll = false, aut
 function autoLearned() { if (autoLearn) return autoLearn; try { autoLearn = JSON.parse(localStorage.getItem("siftshift-autorate") || "{}") || {}; } catch (e) { autoLearn = {}; }
   { const L = autoLearn; for (const k in L) { const n = [L[+k - 1], L[+k + 1]].filter(x => x != null); if (n.length && L[k] > 2 * Math.max(...n)) L[k] = Math.max(...n); } }   // Nov 29: tidy up a map that ran away from its neighbours
   return autoLearn; }
+let autoCurveK = "", autoCurveV = null;
+function autoCurve() {   // Nov 30: the learned rates smoothed into a curve that only goes down as the maps go on (pooled averages), so starting speeds don't bounce map to map
+  const L = autoLearned(), k = JSON.stringify(L); if (k === autoCurveK && autoCurveV) return autoCurveV;
+  const ms = Object.keys(L).map(Number).sort((x, y) => x - y), bl = [];   /* blocks of [sum, count] */
+  for (const m of ms) { bl.push([L[m], 1]); while (bl.length > 1) { const b = bl[bl.length - 1], a = bl[bl.length - 2]; if (a[0] / a[1] >= b[0] / b[1]) break; a[0] += b[0]; a[1] += b[1]; bl.pop(); } }
+  const out = {}; let i = 0; for (const b of bl) { const v = +(b[0] / b[1]).toFixed(1); for (let j = 0; j < b[1]; j++) out[ms[i++]] = v; }
+  autoCurveK = k; autoCurveV = out; return out;
+}
+const autoCurveAt = (m) => { const C = autoCurve(); if (C[m] != null) return C[m]; let best = null, bm = -1; for (const k in C) { const n = +k; if (n < m && n > bm) { bm = n; best = C[k]; } } return best; };
 function autoLearnSave() { try { localStorage.setItem("siftshift-autorate", JSON.stringify(autoLearn || {})); localStorage.setItem("siftshift-autorate-d", JSON.stringify(autoDelta || {})); } catch (e) {} }
 let autoDelta = null;   // Nov 22: how much each map's learned rate moved the last time it was learned (green up, red down in Stats)
 function autoDeltas() { if (autoDelta) return autoDelta; try { autoDelta = JSON.parse(localStorage.getItem("siftshift-autorate-d") || "{}") || {}; } catch (e) { autoDelta = {}; } return autoDelta; }
 function autoSpeedStart(m) {   // the starting speed for map m: its learned rate turned into a button speed now, or the old rule for a map it hasn't seen
-  const L = autoLearned()[m];
+  const L = autoCurveAt(m);   /* Nov 30: the smoothed, always-falling curve, not the map's own bouncy number */
   speed = L ? Math.max(1, Math.min(BAL.autoSpeedMax, Math.round(L / achSpeed()))) : autoCarry ? Math.max(1, Math.min(BAL.autoSpeedMax, Math.round(autoCarry / achSpeed()))) : (autoSearch = true, 1);   // Nov 28: a map it hasn't learned yet starts where the last map finished; with nothing learned at all, it starts at 1× and searches upward   // a map it hasn't seen starts at 100× or the speed it carried in, whichever is higher, and climbs from there
   frameEMA = BAL.autoSpeedFrame; autoSlowFor = 0; autoFastFor = 0; autoDigSpeed = 0; autoMapStart = speed; autoGrace = performance.now() + 1500; /* Nov 29: a new map (often a new contract: rebuilding the crew and the shop) gets a moment before it's judged */ autoMapCuts = 0; autoMapAll = true; autoMapFt = 0; autoMapFr = 0;
 }
@@ -5062,11 +5071,11 @@ function multRows() {
 function autoSpeedTable() {
   // v9: what Auto speed has learned on this computer, map by map, and the button that means right now
   const asCols = document.body.classList.contains("phone") ? 5 : 10;   // Nov 26: five to a row on a phone
-  const A = autoLearned(), D = autoDeltas(), a = achSpeed(), maps = Object.keys(A).map(Number).sort((x, y) => x - y);
+  const raw = autoLearned(), A = autoCurve(), D = autoDeltas(), a = achSpeed(), maps = Object.keys(A).map(Number).sort((x, y) => x - y);   /* Nov 30: shows the smoothed curve Auto starts from; each map own learned number is in its tooltip */
   const head = `<p class="note">What Auto speed has learned on this computer: for each map number, the total rate it starts at (speed button × achievement game speed), and the button that comes to right now at game speed ×${a.toFixed(2)}. A map climbs during play when there's room and eases down when frames fall behind; a map that finishes without slowing starts one notch faster next time. ${autoSpeed ? `Auto is on: <b>map ${S.map}, ${speed}×</b> right now.` : "Auto is off."}</p>`;
   if (!maps.length) return head + `<p class="note">Nothing learned yet. Turn on Auto and play a few maps.</p>`;
   const cells = maps.map((m) => { const r = A[m], btn = Math.max(1, Math.min(BAL.autoSpeedMax, Math.round(r / a))), now = m === S.map, d = D[m] || 0, dir = d >= 0.5 ? " as-up" : d <= -0.5 ? " as-down" : "";
-    return `<div class="as-cell${now ? " now" : ""}${dir}" style="grid-column:${(m - 1) % asCols + 1};grid-row:${Math.floor((m - 1) / asCols) + 1}" title="Map ${m}: learned total rate ${r}${d ? ` (${d > 0 ? "+" : ""}${d} last time)` : ""}, button ${btn}× at game speed ×${a.toFixed(2)}"><b>${m}</b><span>${Math.round(r)}</span><small>${btn}×</small></div>`; }).join("");
+    return `<div class="as-cell${now ? " now" : ""}${dir}" style="grid-column:${(m - 1) % asCols + 1};grid-row:${Math.floor((m - 1) / asCols) + 1}" title="Map ${m}: starts at total rate ${r} (its own learned rate ${raw[m]})${d ? ` (${d > 0 ? "+" : ""}${d} last time)` : ""}, button ${btn}× at game speed ×${a.toFixed(2)}"><b>${m}</b><span>${Math.round(r)}</span><small>${btn}×</small></div>`; }).join("");
   return head + `<div class="as-grid" style="grid-template-columns:repeat(${asCols},minmax(0,1fr))">${cells}</div><p class="note">Big number: the learned total rate (game seconds per real second). Small number: the speed button that comes to right now. Green went up the last time that map was played, red came down. ${asCols === 5 ? "Five" : "Ten"} maps to a row. ${maps.length} map${maps.length > 1 ? "s" : ""} learned. Settings has a button to forget them.</p>`;
 }
 function fmtX(v) { return "×" + (v < 10 ? v.toFixed(2) : v < 1000 ? v.toFixed(v < 100 ? 1 : 0) : fmt(v)); }
