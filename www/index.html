@@ -422,6 +422,7 @@ body.watching.still .cam-seg { opacity: 0; pointer-events: none; }   /* 3D: a wi
 .tgttable tr.on th, .tgttable tr.on td { border-color: var(--gold); background-color: rgba(232,193,90,0.06); } .tgttable tr.on th:first-child { border-left: 1px solid var(--gold); } .tgttable tr.on td:last-child { border-right: 1px solid var(--gold); }
 .tgtplan .tgtrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 8px; margin: 4px 0; border: 1px solid var(--line); border-radius: 6px; }
 .tgtplan .tgtrow.on { border-color: var(--gold); } .tgtplan label.later { opacity: 0.55; } .tgtplan .tgtrow > b { min-width: 13em; font-weight: 600; } .tgtplan .tgtrow > b input { width: 4.5em; }
+body:not(.phone) .as-scroll { max-height: 290px; overflow-y: auto; max-width: 780px; }
 .as-grid { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; margin: 8px 0; max-width: 760px; }
 .as-cell { display: flex; flex-direction: column; min-width: 0; overflow: hidden; padding: 3px 5px; border: 1px solid var(--line); border-radius: 4px; font-variant-numeric: tabular-nums; line-height: 1.2; }
 .as-cell b { color: var(--muted); font-weight: 500; font-size: 0.64rem; } .as-cell span { text-align: right; color: var(--fg); font-size: 0.86rem; font-weight: 600; } .as-cell small { text-align: right; color: var(--muted); font-size: 0.64rem; }
@@ -1561,7 +1562,11 @@ function autoSpeedStart(m) {   // Nov 30: anticipated Auto: the speed this map's
   frameEMA = autoT(); autoSlowFor = 0; autoFastFor = 0; autoDigSpeed = 0; autoMapStart = speed; autoGrace = performance.now() + 1500; autoMapCuts = 0; autoMapAll = true; autoMapFt = 0; autoMapFr = 0;
 }
 function autoSpeedLearn(m) {   // Nov 30: the old per-map table is no longer used; a finished map just saves what's been measured
-  autoSave(); return;
+  autoSave();
+  if (autoSpeed && autoMapAll && !S.trial) {   /* still kept map by map, for the MapSpd grid: the total rate each map ran its main dig at (a running average) */
+    const sp = autoDigSpeed ? Math.min(autoDigSpeed, speed) : speed, now1 = sp * achSpeed(), L = autoLearned(), old = L[m], v = +(old == null ? now1 : old * 0.65 + now1 * 0.35).toFixed(1);
+    autoDeltas()[m] = old == null ? 0 : +(v - old).toFixed(1); L[m] = v; autoLearnSave(); }
+  return;
   if (!autoSpeed || !autoMapAll || S.trial) return;
   // Nov 22: judge the map as a whole too. Short maps can end before a cut has time to happen, so a map whose
   // average frame (since its last cut) ran slow saves a lower speed in proportion, and only an on-target map counts as clean
@@ -5090,16 +5095,16 @@ function multRows() {
 function autoSpeedTable() {   // Nov 30: anticipated Auto: what it has measured about this computer and what it works out for this map
   { const a = achSpeed(), p = autoPredict(), L = autoLoad(), simMs = autoK ? autoK * L * 1000 : 0;
     const row = (k, v, t) => `<tr><th scope="row" title="${t}">${k}</th><td class="n">${v}</td></tr>`;
-    return `<p class="note">Auto works out its speed ahead of time. It measures how long this computer takes to simulate the crew, and picks the speed that lets the game use ${autoAim}% of the computer (Menu: Auto speed may use). It checks again every half second as the crew grows, and only cuts on its own if frames still run slow.</p>
+    var R = `<p class="note">Auto works out its speed ahead of time. It measures how long this computer takes to simulate the crew, and picks the speed that lets the game use ${autoAim}% of the computer (Menu: Auto speed may use). It checks again every half second as the crew grows, and only cuts on its own if frames still run slow.</p>
 <table class="mt"><tbody>${row("Simulation cost", autoK ? (simMs).toFixed(2) + " ms per game second" : "not measured yet", "Real time to simulate one game second of this map's crew and board (" + (S.tools ? S.tools.length : 0) + " crew on " + W + "×" + H + ")")}${row("Rest of each frame", (autoOther * 1000).toFixed(1) + " ms", "Drawing and the panels, each frame")}${row("Speed for this map", p ? p + "× (total rate " + (p * a).toFixed(0) + ")" : "—", "At achievement speed ×" + a.toFixed(2) + (S.offBank > 0 ? ", with banked offline time playing on top" : ""))}${autoCeil < Infinity ? row("Capped this map at", autoCeil + "×", "Frames ran slow even so, so this map won't go above this") : ""}</tbody></table>`; }
   // v9: what Auto speed has learned on this computer, map by map, and the button that means right now
   const asCols = document.body.classList.contains("phone") ? 5 : 10;   // Nov 26: five to a row on a phone
-  const raw = autoLearned(), A = autoCurve(), D = autoDeltas(), a = achSpeed(), maps = Object.keys(A).map(Number).sort((x, y) => x - y);   /* Nov 30: shows the smoothed curve Auto starts from; each map own learned number is in its tooltip */
-  const head = `<p class="note">What Auto speed has learned on this computer: for each map number, the total rate it starts at (speed button × achievement game speed), and the button that comes to right now at game speed ×${a.toFixed(2)}. A map climbs during play when there's room and eases down when frames fall behind; a map that finishes without slowing starts one notch faster next time. ${autoSpeed ? `Auto is on: <b>map ${S.map}, ${speed}×</b> right now.` : "Auto is off."}</p>`;
+  const A = autoLearned(), D = autoDeltas(), a = achSpeed(), maps = Object.keys(A).map(Number).sort((x, y) => x - y);   /* Nov 30: what each map actually ran at */
+  const head = R + `<p class="note">Map by map: the total rate (speed button × achievement game speed) each map's main dig ran at, averaged over the contracts that reached it, and the button that comes to right now at game speed ×${a.toFixed(2)}. ${autoSpeed ? `Auto is on: <b>map ${S.map}, ${speed}×</b> right now.` : "Auto is off."}</p>`;
   if (!maps.length) return head + `<p class="note">Nothing learned yet. Turn on Auto and play a few maps.</p>`;
   const cells = maps.map((m) => { const r = A[m], btn = Math.max(1, Math.min(BAL.autoSpeedMax, Math.round(r / a))), now = m === S.map, d = D[m] || 0, dir = d >= 0.5 ? " as-up" : d <= -0.5 ? " as-down" : "";
-    return `<div class="as-cell${now ? " now" : ""}${dir}" style="grid-column:${(m - 1) % asCols + 1};grid-row:${Math.floor((m - 1) / asCols) + 1}" title="Map ${m}: starts at total rate ${r} (its own learned rate ${raw[m]})${d ? ` (${d > 0 ? "+" : ""}${d} last time)` : ""}, button ${btn}× at game speed ×${a.toFixed(2)}"><b>${m}</b><span>${Math.round(r)}</span><small>${btn}×</small></div>`; }).join("");
-  return head + `<div class="as-grid" style="grid-template-columns:repeat(${asCols},minmax(0,1fr))">${cells}</div><p class="note">Big number: the learned total rate (game seconds per real second). Small number: the speed button that comes to right now. Green went up the last time that map was played, red came down. ${asCols === 5 ? "Five" : "Ten"} maps to a row. ${maps.length} map${maps.length > 1 ? "s" : ""} learned. Settings has a button to forget them.</p>`;
+    return `<div class="as-cell${now ? " now" : ""}${dir}" style="grid-column:${(m - 1) % asCols + 1};grid-row:${Math.floor((m - 1) / asCols) + 1}" title="Map ${m}: ran at total rate ${r}${d ? ` (${d > 0 ? "+" : ""}${d} last time)` : ""}, button ${btn}× at game speed ×${a.toFixed(2)}"><b>${m}</b><span>${Math.round(r)}</span><small>${btn}×</small></div>`; }).join("");
+  return head + `<div class="tblwrap as-scroll"><div class="as-grid" style="grid-template-columns:repeat(${asCols},minmax(0,1fr))">${cells}</div></div><p class="note">Big number: the total rate that map ran at (game seconds per real second). Small number: the speed button that comes to right now. Green went up the last time that map was played, red came down. ${asCols === 5 ? "Five" : "Ten"} maps to a row. ${maps.length} map${maps.length > 1 ? "s" : ""} learned. Settings has a button to forget them.</p>`;
 }
 function fmtX(v) { return "×" + (v < 10 ? v.toFixed(2) : v < 1000 ? v.toFixed(v < 100 ? 1 : 0) : fmt(v)); }
 function multTable(share) {
