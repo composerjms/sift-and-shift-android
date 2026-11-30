@@ -635,7 +635,15 @@ html { overflow-x: clip; }   /* Nov 26: no sideways wobble on phones */
 html:has(#titleScreen:not([hidden])), html:has(#tapeWrap), html:has(#mgRoom:not([hidden])) { overflow: hidden; }   /* a full-screen card: the page behind it doesn't scroll */
 /* ===== Nov 26: portrait phone layout (body.phone): one view at a time, picked from the bottom bar ===== */
 body:not(.phone) .ph-only { display: none !important; }
-body.map0:not(.phone) .board-col .boardrow, body.map0:not(.phone) #view3dBtn, body.map0:not(.phone) #watchBtn, body.map0:not(.phone) #camSeg, body.map0:not(.phone) #camInfo, body.map0:not(.phone) #view3dNote, body.map0:not(.phone) #view2dNote { display: none !important; }
+.viewctl { display: none; }
+body.rd-left:not(.phone) .readout > .viewctl { display: flex; flex-direction: column; gap: 8px; padding: 8px 10px 10px; }
+.viewctl .seg { display: flex; } .viewctl .seg button { flex: 1 1 0; padding-inline: 0; }
+.viewctl #watchBtn { width: 100%; }
+body.rd-left:not(.phone) #map0Btn, body.rd-left:not(.phone) #view3dBtn { display: none !important; }
+body.rd-left.map0:not(.phone) .main { grid-template-columns: 150px minmax(360px, 1fr) !important; }
+body.rd-left.map0:not(.phone) .main > .board-col { display: none; }
+body.rd-left.map0:not(.phone) .main > .panel { grid-column: 2; }
+body.map0:not(.phone) .board-col .boardrow, body.map0:not(.phone) #view3dBtn, body.map0:not(.phone):not(.rd-left) #watchBtn, body.map0:not(.phone) #camSeg, body.map0:not(.phone) #camInfo, body.map0:not(.phone) #view3dNote, body.map0:not(.phone) #view2dNote { display: none !important; }
 body.phone { padding: 0; margin: 0; overflow: hidden; }
 body.phone .main > *, body.phone .board-col > *, body.phone .boardrow { min-width: 0; max-width: 100%; }
 body.phone .bulkbar .note { display: none; }
@@ -8133,7 +8141,16 @@ function wire() {
   { const m0 = document.getElementById("map0Btn");   /* Nov 30: Map off (PC only): the board leaves the screen, the rest stays */
     const setMap0 = (on) => { map0on = on; document.body.classList.toggle("map0", on); m0.setAttribute("aria-pressed", String(on)); m0.textContent = on ? "Map on" : "Map off"; try { localStorage.setItem("siftshift-map0", on ? "1" : "0"); } catch (e) {} fitLayout.key = null; try { fitLayout(); } catch (e) {} boardVer++; };
     let on0 = false; try { on0 = localStorage.getItem("siftshift-map0") === "1"; } catch (e) {}
-    m0.addEventListener("click", () => setMap0(!map0on)); if (on0) setMap0(true); }
+    m0.addEventListener("click", () => setMap0(!map0on)); if (on0) setMap0(true);
+    /* Nov 30: with the status column on the left, the view choices sit under it: Map Off | 2D | 3D, then Full screen */
+    const vc = document.createElement("div"); vc.className = "viewctl"; vc.id = "viewCtl";
+    vc.innerHTML = `<span class="lbl">Map</span><div class="seg" role="group" aria-label="Map view"><button type="button" data-mv="off">Off</button><button type="button" data-mv="2d">2D</button><button type="button" data-mv="3d">3D</button></div>`;
+    vc.addEventListener("click", (e) => { const b = e.target.closest("[data-mv]"); if (!b) return; const v = b.dataset.mv;
+      if (v === "off") { if (!map0on) setMap0(true); }
+      else { if (map0on) setMap0(false); if ((v === "3d") !== !!V3.on) document.getElementById("view3dBtn").click(); }
+      syncViewSeg(); });
+    viewCtlEl = vc; placeViewCtl(); setTimeout(syncViewSeg, 1500);
+    document.getElementById("view3dBtn").addEventListener("click", () => setTimeout(syncViewSeg, 0)); m0.addEventListener("click", syncViewSeg); }
   const v3b = document.getElementById("view3dBtn");
   v3b.addEventListener("click", () => { setView3D(!V3.on, true); S.view = V3.on ? "3d" : "2d"; });
   const asb = document.getElementById("autoSetBtn"), abox = document.getElementById("autoBox");
@@ -9033,11 +9050,21 @@ function bootLog() {
   renderReportPane();   // Reports is the opening tab
 }
 function syncAutoBtn() { const ab = document.getElementById("autoBtn"); if (ab) { ab.setAttribute("aria-pressed", autoplay); ab.textContent = autoplay ? "Autoplay on" : "Autoplay off"; } }
+let viewCtlEl = null, watchHome = null;
+function syncViewSeg() { if (!viewCtlEl) return; const cur = map0on ? "off" : (typeof V3 !== "undefined" && V3.on ? "3d" : "2d"); for (const b of viewCtlEl.querySelectorAll("[data-mv]")) b.setAttribute("aria-pressed", String(b.dataset.mv === cur)); }
+function placeViewCtl() {   // Nov 30: the view choices live under the status column when it's on the left, and under the board otherwise
+  const vc = viewCtlEl, rd = document.querySelector(".readout"), wb = document.getElementById("watchBtn"); if (!vc || !rd || !wb) return;
+  if (!watchHome) watchHome = { parent: wb.parentNode, next: wb.nextSibling };
+  if (document.body.classList.contains("rd-left")) { rd.appendChild(vc); vc.appendChild(wb); }
+  else { if (vc.parentNode) vc.parentNode.removeChild(vc); watchHome.parent.insertBefore(wb, watchHome.next); }
+  syncViewSeg();
+}
 function setReadoutLeft(on) {   // Nov 20 side test: move the status tiles into the main grid, left of the board, or back above it
   const rd = document.querySelector(".readout"), main = document.querySelector(".main"); if (!rd || !main) return;
   if (!setReadoutLeft.home) setReadoutLeft.home = { parent: rd.parentNode, next: rd.nextSibling };
   document.body.classList.toggle("rd-left", !!on);
   if (on) main.insertBefore(rd, main.firstChild); else setReadoutLeft.home.parent.insertBefore(rd, setReadoutLeft.home.next);
+  try { placeViewCtl(); } catch (e) {}
   fitLayout.key = ""; try { fitLayout(); } catch (e) {}
 }
 function silentAchPref() { try { return localStorage.getItem("siftshift-silentach") === "1"; } catch (e) { return false; } }
