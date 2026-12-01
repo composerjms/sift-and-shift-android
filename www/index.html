@@ -97,6 +97,18 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
 .readout > div { text-align: center; }
 /* dig-per-second breakdown by tool type, last 60 seconds */
 .dps { display: grid; gap: 4px; margin-top: 6px; }
+body:not(.phone) section.dps { display: none; }   /* Nov 30: on PC the dig-per-type numbers are a table at the top of the right column */
+.dps-tbl { margin-bottom: 8px; }
+.dps-th { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.09em; color: var(--muted); margin-bottom: 4px; }
+.dps-th .seg button { padding: 2px 8px; font-size: 0.7rem; white-space: nowrap; }
+.dps-t { width: 100%; border-collapse: collapse; font-size: 0.78rem; table-layout: fixed; }
+.dps-t th, .dps-t td { padding: 3px 4px; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; }
+.dps-t thead th { font-weight: 400; color: var(--muted); font-size: 0.68rem; line-height: 1.15; vertical-align: bottom; text-align: right; }
+.dps-t thead th i { display: inline-block; width: 7px; height: 7px; border-radius: 2px; margin-right: 3px; vertical-align: 1px; }
+.dps-t tbody th { text-align: left; font-weight: 400; color: var(--muted); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; white-space: nowrap; }
+.dps-t td { font-family: var(--f-mono); color: var(--muted); }
+.dps-t td.best { color: var(--gold); font-weight: 600; }
+.dps-t td.tot { color: var(--fg); }
 .dps-h { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.09em; color: var(--muted); }
 .dps-h b { font-family: var(--f-mono); font-weight: 400; color: var(--fg); letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; }
 .dps-h { flex-wrap: wrap; row-gap: 4px; }
@@ -1090,6 +1102,8 @@ table.kvt td.n { text-align: left; }
     <div class="zoomrow"><label><input type="checkbox" id="rdLeftCb"> Status column on the left</label> <span class="note">test layout: Money, Map, Layers and the rest as a column beside the board instead of a bar across the top.</span></div>
     <div class="zoomrow"><button class="btn" type="button" id="autoLearnReset">Forget learned auto speeds</button> <span class="note" id="autoLearnNote"></span></div>
     <div class="zoomrow"><label><input type="checkbox" id="tutOnCb"> Show tutorials</label> <button class="btn" type="button" id="tutReset">Show them all again</button> <span class="note">a short note and Steve's explanation the first time something new turns up, once per save. Turning them off still marks them seen; "show them all again" clears this save's list.</span></div>
+    <div class="zoomrow"><label>Depth colours <select id="depthPalSel"><option value="rainbow">Rainbow</option><option value="safe">Colour-safe: dark to bright</option></select></label> <span class="note">Colour-safe runs from dark purple at full depth through red and orange to pale yellow near clean, so depth reads by brightness alone. Easier with colour blindness or a colour filter.</span></div>
+    <div class="zoomrow"><label><input type="checkbox" id="rampMarksChk"> Cell arrows on the depth scale</label> <span class="note">Little arrows beside the depth scale for every part-dug cell. Off saves redrawing; the board already shows each cell.</span></div>
     <div class="zoomrow"><label>Auto speed may use <select id="autoAimSel"><option value="60">Light: 60% of the computer</option><option value="80">Balanced: 80%</option><option value="95">Full: 95%</option></select></label> <span class="note">How much of the computer Auto lets the game take. Higher runs faster; the screen updates less smoothly and power use goes up.</span></div>
     <div class="zoomrow"><label>Frame rate <select id="fpsSel"><option value="60">60 a second</option><option value="30">30 a second</option></select></label> <span class="note">30 halves the drawing work (lower power use); the game itself runs the same, and game time is unaffected.</span></div>
     <div class="zoomrow"><label><input type="checkbox" id="drawOffCb"> Don't draw the board</label> <span class="note">admin speed test: the game keeps running and the numbers keep updating, but the board (2D or 3D) isn't drawn. Not saved: it's back on next time the game opens.</span></div>
@@ -1221,6 +1235,7 @@ THE SOFTWARE.</pre></details>
     </div>
 
     <section class="panel">
+      <div class="dps-tbl ph-hide" id="dpsTblBox" aria-label="Dig per second by crew type"><div class="dps-th"><span id="dpsTitle2">Dig / sec by type</span><span id="dpsSegHome"></span></div><table class="dps-t" id="dpsT"></table></div>
       <div class="ph-only ph-sub" id="phStatsSub" role="group" aria-label="Stats views"><button type="button" data-ph="stats">Stats</button><button type="button" data-ph="load">Loadout</button></div>
       <div class="report-card in-panel" id="repCard" hidden role="status" aria-live="polite">
         <div class="rep-h"><span id="repHead">Daily report</span><button class="btn" id="repClose" type="button">Dismiss</button></div>
@@ -5238,7 +5253,18 @@ function resStatsHTML() {   // research: every track's multiplier, the towers, a
 
 // ---------- rendering ----------
 // whether a depth color is dark enough to need white text (by perceived brightness)
+let depthPal = "rainbow"; try { if (localStorage.getItem("siftshift-depthpal") === "safe") depthPal = "safe"; } catch (e) {}
+const SAFE_STOPS = [[0x42,0x0a,0x68],[0x6a,0x17,0x6e],[0x93,0x26,0x67],[0xbc,0x37,0x54],[0xdd,0x51,0x3a],[0xf3,0x78,0x19],[0xfc,0xa5,0x0a],[0xf6,0xd7,0x46],[0xfc,0xff,0xa4]];   /* Nov 30: inferno-style, brightness rising as the cell empties */
+function safeRGB(f) { const t = Math.max(0, Math.min(1, 1 - f)) * (SAFE_STOPS.length - 1), i = Math.min(SAFE_STOPS.length - 2, Math.floor(t)), u = t - i, a = SAFE_STOPS[i], b = SAFE_STOPS[i + 1]; return [0, 1, 2].map(j => Math.round(a[j] + (b[j] - a[j]) * u)); }
+const _safe3 = [];   /* THREE colours for the 3D view, 200 steps */
+function depthCol3(c, f, bump) {   // set a THREE.Color to the depth colour (3D view and motes)
+  if (depthPal !== "safe") { const p = hslParts(f); c.setHSL(p.h, p.s, bump ? Math.min(0.75, p.l + 0.08) : p.l); return; }
+  const k = Math.max(0, Math.min(200, Math.round(f * 200))); let q = _safe3[k]; if (!q) { q = _safe3[k] = new THREE.Color(); const r = safeRGB(k / 200); q.setStyle(`rgb(${r[0]},${r[1]},${r[2]})`); }
+  c.copy(q); if (bump) c.lerp(_white3 || (_white3 = new THREE.Color(1, 1, 1)), 0.1);
+}
+let _white3 = null;
 function cellIsDark(f) {
+  if (depthPal === "safe") { const r = safeRGB(f).map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * r[0] + 0.7152 * r[1] + 0.0722 * r[2] < 0.18; }
   const h = 275 * f, sat = (f < 0.18 ? 70 : 72) / 100, l = (f < 0.18 ? 26 + (f / 0.18) * 22 : 48) / 100;
   const k = (n) => (n + h / 30) % 12, a = sat * Math.min(l, 1 - l);
   const ch = (n) => { const v = l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)); return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
@@ -5246,6 +5272,7 @@ function cellIsDark(f) {
 }
 function colorFor(f) {
   if (f <= 0) return null;
+  if (depthPal === "safe") { const r = safeRGB(f); return `rgb(${r[0]},${r[1]},${r[2]})`; }
   const h = 275 * f;
   const l = f < 0.18 ? 26 + (f / 0.18) * 22 : 48;
   const s = f < 0.18 ? 70 : 72;
@@ -5283,6 +5310,11 @@ function positionPads() {
     el.style.left = gxp(bs === LAB || bs.side === "north" ? bs.x - 1 : bs.x) + "%"; el.style.top = (side ? bs.y : bs.y + 1) * (100 / (H + 2)) + "%";
   });
 }
+function paintRamp() {
+  const stops = [];
+  for (let k = 0; k <= 20; k++) { const f = 1 - k / 20; stops.push(colorFor(Math.max(f, 0.005))); }
+  const r = document.getElementById("ramp"); if (r) r.style.background = `linear-gradient(180deg, ${stops.join(",")}, var(--clean) 96%)`;
+}
 function buildBoard() {
   applyBoardSize(W, H, false);
   buildCells();
@@ -5295,9 +5327,7 @@ function buildBoard() {
     if (isLab) el.addEventListener("click", () => toggleLabInfo(k));
     ov.appendChild(el); baseEls.push(el);
   });
-  const stops = [];
-  for (let k = 0; k <= 20; k++) { const f = 1 - k / 20; stops.push(colorFor(Math.max(f, 0.005))); }
-  document.getElementById("ramp").style.background = `linear-gradient(180deg, ${stops.join(",")}, var(--clean) 96%)`;
+  paintRamp();
   positionPads();
 }
 const pctLeft = (i) => Math.ceil(S.cells[i] / depth() * 100);
@@ -5349,6 +5379,16 @@ function renderDps(force) {
     }
   }
   for (const r of rows) document.querySelector(`#dpsKey b[data-k="${r.k}"]`).textContent = `${pcts[r.k].dig} → ${pcts[r.k].tail}`;
+  { const T = document.getElementById("dpsT"); if (T) {   /* Nov 30: PC table: rows are the phases, columns the crew types; the top type in each row in gold */
+    const home = document.getElementById("dpsSegHome"), seg = document.getElementById("dpsSeg"); if (home && seg && seg.parentNode !== home) home.appendChild(seg);
+    const t2 = document.getElementById("dpsTitle2"); if (t2) t2.textContent = document.getElementById("dpsTitle").textContent;
+    const tailLab = mopMaps || S.up.mop ? "Mop-up" : "Last 25%";
+    const line = (ph, lab) => { const { t, d } = P[ph], tot = rows.reduce((a, r) => a + (d[r.k] || 0), 0); let best = null;
+      for (const r of rows) if ((d[r.k] || 0) > 0 && (!best || d[r.k] > d[best])) best = r.k;
+      return `<tr><th scope="row">${lab}</th>${rows.map(r => { const v = d[r.k] || 0, pc = tot > 0 ? Math.round(v / tot * 100) + "%" : "—";
+        return `<td class="${r.k === best ? "best" : ""}" title="${r.name}, ${lab.toLowerCase()}: ${tot > 0 ? (v / tot * 100).toFixed(1) : 0}% · ${t > 0 ? fmt(v / t) : 0} dirt/s">${pc}</td>`; }).join("")}<td class="tot">${t > 0 && tot > 0 ? fmt(tot / t) + "/s" : "—"}</td></tr>`; };
+    const html = `<colgroup><col style="width:68px">${rows.map(() => "<col>").join("")}<col style="width:64px"></colgroup><thead><tr><th></th>${rows.map(r => `<th scope="col"><i style="background:${r.col}"></i>${r.name}</th>`).join("")}<th scope="col">Total</th></tr></thead><tbody>${line("dig", "Dig")}${line("tail", tailLab)}</tbody>`;
+    if (T.dataset.html !== html) { T.innerHTML = html; T.dataset.html = html; } } }
 }
 // ---------- 3D view (v2 test): columns sink in 100 visual steps (rounded up), same colors as the 2D board ----------
 const V3 = { on: false, ready: false };
@@ -5674,7 +5714,7 @@ let _mc = null;
 function moteColor(i, arr, k, spill) {
   if (!_mc) { if (typeof THREE === "undefined") return; _mc = new THREE.Color(); }
   if (spill) _mc.setHex(0x8a5a2e);   // spill: the brown stuff that leaked out of a tank
-  else { const p = hslParts(Math.max(0.01, Math.min(1, S.cells[i] / depth()))); _mc.setHSL(p.h, p.s, Math.min(0.75, p.l + 0.08)); }
+  else depthCol3(_mc, Math.max(0.01, Math.min(1, S.cells[i] / depth())), true);
   arr[k * 3] = _mc.r; arr[k * 3 + 1] = _mc.g; arr[k * 3 + 2] = _mc.b;
 }
 // the crew's motes: dirt rising off the cells a tool is digging (and spill into a collecting Gleaner), coloured by depth
@@ -6660,7 +6700,7 @@ function update3D() {
         // colored by height, like strata: any point shows the layer at that height, so every slope runs through
         // the layers between its two cells (down to the clean floor too); grey only as it meets a clean plateau
         if (clean > 0.98) c.copy(FLOOR3);
-        else { const p = hslParts(Math.min(1, hh / COL_H)); c.setHSL(p.h, p.s, p.l); if (clean > 0) c.lerp(FLOOR3, clean * clean * clean); }
+        else { depthCol3(c, Math.min(1, hh / COL_H), false); if (clean > 0) c.lerp(FLOOR3, clean * clean * clean); }
         col.array[v * 3] = c.r; col.array[v * 3 + 1] = c.g; col.array[v * 3 + 2] = c.b;
       }
     }
@@ -7408,6 +7448,7 @@ function fitWatchShop() {
 window.addEventListener("resize", () => { if (watching) { hudAt = 0; } });
 // markers under the depth gradient for cells that are partly dug (not full, not clean)
 let rampKey = "";
+let rampMarksOn = false; try { rampMarksOn = localStorage.getItem("siftshift-rampmarks") === "1"; } catch (e) {}
 function updateRampMarks() {
   const box = document.getElementById("rampMarks"); if (!box) return;
   const D = depth(), bins = {};
@@ -7417,6 +7458,7 @@ function updateRampMarks() {
     mapArrow.style.top = (Math.round((1 - f) * 20 / 21 * 96 * 2) / 2) + "%";
     mapArrow.title = `Whole map: ${(f * 100).toFixed(1)}% of the layers left`;
   }
+  if (!rampMarksOn) { if (rampKey !== "off") { rampKey = "off"; box.innerHTML = ""; } return; }   /* Nov 30: off by default */
   for (const v of S.cells) {
     const f = v / D;
     if (f <= epsU() / D || f >= 1 - 1e-9) continue;
@@ -8109,6 +8151,10 @@ function wire() {
   { const cb = document.getElementById("tutOnCb"); cb.checked = !tutOff;   // Nov 23: tutorials on or off (this computer)
     cb.addEventListener("change", () => { tutOff = !cb.checked; try { localStorage.setItem("ss_tutOff", tutOff ? "1" : "0"); } catch (e) {} if (tutOff) { tutQueue.length = 0; tutRender(); } });
     document.getElementById("tutReset").addEventListener("click", () => { if (!S || !S.seen) return; for (const k of Object.keys(S.seen)) if (k.startsWith("tut:") && k !== "tut:init") delete S.seen[k]; toast("Tutorials will show again as their moments come up."); }); }
+  { const dp = document.getElementById("depthPalSel"); dp.value = depthPal;
+    dp.addEventListener("change", () => { depthPal = dp.value === "safe" ? "safe" : "rainbow"; try { localStorage.setItem("siftshift-depthpal", depthPal); } catch (e) {} paintRamp(); cellKey.fill(""); boardVer++; try { if (V3.ready) V3.dirtyAll = true; } catch (e) {} });
+    const rm = document.getElementById("rampMarksChk"); rm.checked = rampMarksOn;
+    rm.addEventListener("change", () => { rampMarksOn = rm.checked; try { localStorage.setItem("siftshift-rampmarks", rampMarksOn ? "1" : "0"); } catch (e) {} rampKey = ""; updateRampMarks(); }); }
   { const as = document.getElementById("autoAimSel"); as.value = String(autoAim);
     as.addEventListener("change", () => { autoAim = +as.value; try { localStorage.setItem("siftshift-autoaim", as.value); } catch (e) {} autoCeil = Infinity; autoHoldUp = 0; frameEMA = autoT(); autoNextAt = 0; }); }
   { const fs = document.getElementById("fpsSel"); fs.value = fpsCap === 30 ? "30" : "60";   // Nov 28: frame-rate cap
