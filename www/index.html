@@ -763,6 +763,10 @@ body.phone #mgRoom .mg-top p { display: none; }
 body.phone #mgRoom .mg-top h2 { font-size: 1.05rem; flex: 1 1 auto; order: 0; }
 body.phone #mgRoom .mg-back { order: 1; }
 body.phone #mgRoom #mg-speed { order: 2; flex-wrap: nowrap; }
+.bench-box { position: fixed; inset: 0; z-index: 9000; display: grid; place-items: center; background: rgba(8,10,14,0.55); }
+.bench-card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; }
+.bench-card h3 { margin: 0 0 6px; } .bench-btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
+.bench-card tr.bench-best th, .bench-card tr.bench-best td { color: var(--gold); font-weight: 600; }
 .mg-ramp { align-self: center; margin-left: 8px; font-size: 0.75rem; color: var(--gold); font-variant-numeric: tabular-nums; white-space: nowrap; }
 body.phone #mgRoom .mg-autolbl { order: 3; }
 body.phone #mgRoom .mg-top .seg button, body.phone #mgRoom .mg-back { padding: 6px 9px; min-height: 36px; }
@@ -1105,6 +1109,7 @@ table.kvt td.n { text-align: left; }
     <div class="zoomrow"><label><input type="checkbox" id="tutOnCb"> Show tutorials</label> <button class="btn" type="button" id="tutReset">Show them all again</button> <span class="note">a short note and Steve's explanation the first time something new turns up, once per save. Turning them off still marks them seen; "show them all again" clears this save's list.</span></div>
     <div class="zoomrow"><label>Depth colours <select id="depthPalSel"><option value="rainbow">Rainbow</option><option value="safe">Colour-safe: dark to bright</option></select></label> <span class="note">Colour-safe runs from dark purple at full depth through red and orange to pale yellow near clean, so depth reads by brightness alone. Easier with colour blindness or a colour filter.</span></div>
     <div class="zoomrow"><label><input type="checkbox" id="rampMarksChk"> Cell arrows on the depth scale</label> <span class="note">Little arrows beside the depth scale for every part-dug cell. Off saves redrawing; the board already shows each cell.</span></div>
+    <div class="zoomrow"><button class="btn" id="benchBtn" type="button">Speed benchmark</button> <span class="note">Testing: tries 10×, 25×, 50×, 100× and 200×, then Auto at Light, Balanced and Full, about 12 seconds each, and measures how much game time each really delivers on this computer. The game keeps playing while it runs; your speed setting comes back afterwards.</span></div>
     <div class="zoomrow"><label>Auto speed may use <select id="autoAimSel"><option value="60">Light: 60% of the computer</option><option value="80">Balanced: 80%</option><option value="95">Full: 95%</option></select></label> <span class="note">How much of the computer Auto lets the game take. Higher runs faster; the screen updates less smoothly and power use goes up.</span></div>
     <div class="zoomrow"><label>Frame rate <select id="fpsSel"><option value="60">60 a second</option><option value="30">30 a second</option></select></label> <span class="note">30 halves the drawing work (lower power use); the game itself runs the same, and game time is unaffected.</span></div>
     <div class="zoomrow"><label><input type="checkbox" id="drawOffCb"> Don't draw the board</label> <span class="note">admin speed test: the game keeps running and the numbers keep updating, but the board (2D or 3D) isn't drawn. Not saved: it's back on next time the game opens.</span></div>
@@ -1603,6 +1608,48 @@ function autoSpeedMap() { if (!autoSpeed) return; autoSpeedStart(S.map); }
 // before a map starts and every half second as the crew grows. It measures at any speed, Auto or not.
 let autoK = 0, autoOther = 0.004, autoNextAt = 0, autoHoldUp = 0, autoCeil = Infinity, autoSlowMild = 0, lastSimT = 0;
 try { const o = JSON.parse(localStorage.getItem("siftshift-autocost") || "null"); if (o && o.k > 0) { autoK = o.k; autoOther = o.o > 0 ? o.o : autoOther; } } catch (e) {}
+// Dec 1: speed benchmark (testing). Runs the real game at each setting and measures the game time actually delivered per real second,
+// counting only time when the main game is live (no break room, summary card, pause or Office). Logged as a "bench" event.
+let benchBusy = false;
+async function benchRun() {
+  if (benchBusy || !inGame) return; benchBusy = true;
+  const live = () => inGame && !paused && !summaryOpen && !mgOpen && !(typeof officeS === "function" && officeS().between);
+  const prev = { auto: autoSpeed, speed, aim: autoAim };
+  let frames = 0, rafOn = true; const raf = () => { frames++; if (rafOn) requestAnimationFrame(raf); }; requestAnimationFrame(raf);
+  const modes = [["fixed", 10], ["fixed", 25], ["fixed", 50], ["fixed", 100], ["fixed", 200], ["auto", 60], ["auto", 80], ["auto", 95]];
+  const out = [], wait = (ms) => new Promise(r => setTimeout(r, ms));
+  const box = document.createElement("div"); box.className = "bench-box"; document.body.appendChild(box);
+  const show = (msg) => { box.innerHTML = `<div class="bench-card"><h3>Speed benchmark</h3><p class="note">${msg}</p>${tbl()}<div class="bench-btns"><button class="btn" data-b="stop">${benchBusy ? "Stop" : "Close"}</button>${!benchBusy && out.length ? '<button class="btn" data-b="use">Use the best</button>' : ""}</div></div>`; };
+  const name = (m) => m[0] === "fixed" ? `${m[1]}× button` : `Auto, ${{ 60: "Light", 80: "Balanced", 95: "Full" }[m[1]]}`;
+  const best = () => out.length ? out.reduce((a, r) => r.gps > a.gps ? r : a) : null;
+  const tbl = () => out.length ? `<table class="mt"><thead><tr><th>Setting</th><th class="n">Game s per real s</th><th class="n">Same as button</th><th class="n">Frames/s</th></tr></thead><tbody>${out.map(r => `<tr${r === best() ? ' class="bench-best"' : ""}><th scope="row">${r.label}</th><td class="n">${r.gps.toFixed(1)}</td><td class="n">${(r.gps / achSpeed()).toFixed(1)}×</td><td class="n">${r.fps.toFixed(1)}</td></tr>`).join("")}</tbody></table>` : "";
+  let stop = false;
+  box.addEventListener("click", (e) => { const b = e.target.closest("[data-b]"); if (!b) return;
+    if (b.dataset.b === "stop") { if (benchBusy) stop = true; else box.remove(); }
+    if (b.dataset.b === "use") { const r = best(); const seg = document.getElementById("speedSeg");
+      if (r.mode[0] === "auto") { autoAim = r.mode[1]; try { localStorage.setItem("siftshift-autoaim", String(autoAim)); } catch (e) {} const as = document.getElementById("autoAimSel"); if (as) as.value = String(autoAim); document.getElementById("autoSpdBtn").click(); }
+      else { const btn = [...seg.querySelectorAll("button")].find(o => o.textContent === r.mode[1] + "×"); if (btn) btn.click(); else { autoSpeed = false; speed = r.mode[1]; seg.querySelectorAll("button").forEach(o => o.setAttribute("aria-pressed", "false")); } }
+      box.remove(); toast(`Speed set to ${r.label}.`); } });
+  for (let i = 0; i < modes.length && !stop; i++) {
+    const m = modes[i];
+    if (m[0] === "fixed") { autoSpeed = false; speed = m[1]; } else { autoAim = m[1]; autoSpeed = true; autoCeil = Infinity; autoHoldUp = 0; autoNextAt = 0; autoSpeedStart(S.map); }
+    let liveT = 0, g0 = 0, f0 = 0, measuring = false, last = performance.now();
+    while (!stop) {
+      show(`Testing ${name(m)} (${i + 1} of ${modes.length})${live() ? "" : ": waiting for the main game to be running"}…`);
+      await wait(250); const now = performance.now(), d = (now - last) / 1000; last = now;
+      if (!live()) { measuring = false; continue; }
+      liveT += d;
+      if (liveT >= 3 && !measuring) { measuring = true; g0 = S.gameTime; f0 = frames; m.t0 = now; m.gAcc = m.gAcc || 0; m.tAcc = m.tAcc || 0; m.fAcc = m.fAcc || 0; m.g0 = g0; }
+      if (measuring) { m.gAcc += S.gameTime - m.g0; m.g0 = S.gameTime; m.tAcc += d; m.fAcc += frames - f0; f0 = frames; }
+      if (measuring && m.tAcc >= 10) break;
+    }
+    if (m.tAcc > 0) out.push({ mode: m, label: name(m), gps: m.gAcc / m.tAcc, fps: m.fAcc / m.tAcc });
+  }
+  rafOn = false; benchBusy = false;
+  autoAim = prev.aim; autoSpeed = prev.auto; speed = prev.speed; if (autoSpeed) { autoCeil = Infinity; autoSpeedStart(S.map); }
+  try { logEv("bench", { ach: +achSpeed().toFixed(3), crew: S.tools.length, cells: W * H, map0: map0on, view3d: !!(V3 && V3.on), rows: out.map(r => [r.label, +r.gps.toFixed(1), +r.fps.toFixed(1)]) }); } catch (e) {}
+  const b = best(); show(b ? `Best on this computer right now: <b>${b.label}</b>, ${b.gps.toFixed(0)} game seconds per real second. Your speed setting is back to what it was; "Use the best" switches to it. Results depend on the crew and board, so later in a run the answer can change.` : "Stopped before anything was measured.");
+}
 let autoAim = 80; try { const v = +localStorage.getItem("siftshift-autoaim"); if ([60, 80, 95].includes(v)) autoAim = v; } catch (e) {}
 const autoT = () => BAL.autoSpeedFrame;   /* the frame Auto measures against (30 a second) */
 const autoUse = () => autoAim / 100;   /* Nov 30: Menu: how much of the computer Auto may use (Light 60% / Balanced 80% / Full 95%) */
@@ -8152,6 +8199,7 @@ function wire() {
   { const cb = document.getElementById("tutOnCb"); cb.checked = !tutOff;   // Nov 23: tutorials on or off (this computer)
     cb.addEventListener("change", () => { tutOff = !cb.checked; try { localStorage.setItem("ss_tutOff", tutOff ? "1" : "0"); } catch (e) {} if (tutOff) { tutQueue.length = 0; tutRender(); } });
     document.getElementById("tutReset").addEventListener("click", () => { if (!S || !S.seen) return; for (const k of Object.keys(S.seen)) if (k.startsWith("tut:") && k !== "tut:init") delete S.seen[k]; toast("Tutorials will show again as their moments come up."); }); }
+  { const bb = document.getElementById("benchBtn"); bb.addEventListener("click", () => { try { setMenu && setMenu(false); } catch (e) {} benchRun(); }); }
   { const dp = document.getElementById("depthPalSel"); dp.value = depthPal;
     dp.addEventListener("change", () => { depthPal = dp.value === "safe" ? "safe" : "rainbow"; try { localStorage.setItem("siftshift-depthpal", depthPal); } catch (e) {} paintRamp(); cellKey.fill(""); boardVer++; try { if (V3.ready) V3.dirtyAll = true; } catch (e) {} });
     const rm = document.getElementById("rampMarksChk"); rm.checked = rampMarksOn;
