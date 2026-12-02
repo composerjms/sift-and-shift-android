@@ -1867,7 +1867,7 @@ function stepLab(dt) {   // each built research tower pulls dirt out of its cell
   labAcc += labNow * dt;
 }
 const ownCap = () => Math.max(BAL.maxOwned, typeof perBase === "function" && S ? 4 * perBase() : 0);
-const perBaseSched = () => Math.min(BAL.baseCap, BAL.perBase + Math.min(S.contract ? S.contract.n : 0, Math.floor((S.map - 1) / BAL.slotEvery)));   // the old schedule: now the ceiling
+const perBaseSched = () => Math.min(BAL.baseCap, BAL.perBase + Math.min(S.contract ? S.contract.n : 0, Math.floor((S.map - 1) / (BAL.slotEvery * Math.max(1, S.bases)))));   // V11.1 (James, Dec 2): one new slot per 10 maps in total, spread evenly: every base gains one each full round (4 bases: +1 each every 40 maps)
 const perBase = () => Math.min(perBaseSched(), Math.max(BAL.perBase, S.slotOpen || BAL.perBase));   // V11.1: slots open one per base only when every slot is full
 function slotGrow() {   // V11.1: all slots full (and the schedule allows it): open the next one on every base
   if (!S || !S.tools) return; const open = Math.max(BAL.perBase, S.slotOpen || BAL.perBase);
