@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sift &amp; Shift v10</title>
+<title>Sift &amp; Shift v11.1</title>
 <script>/* three.js r128, MIT license, bundled so the desktop app works offline */
 /**
  * @license
@@ -767,6 +767,7 @@ body.phone #mgRoom #mg-speed { order: 2; flex-wrap: nowrap; }
 .bench-card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; }
 .bench-card h3 { margin: 0 0 6px; } .bench-btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
 .bench-card tr.bench-best th, .bench-card tr.bench-best td { color: var(--gold); font-weight: 600; }
+.of-locked { opacity: 0.75; } .of-window { margin-top: 10px; }
 .mg-ramp { align-self: center; margin-left: 8px; font-size: 0.75rem; color: var(--gold); font-variant-numeric: tabular-nums; white-space: nowrap; }
 body.phone #mgRoom .mg-autolbl { order: 3; }
 body.phone #mgRoom .mg-top .seg button, body.phone #mgRoom .mg-back { padding: 6px 9px; min-height: 36px; }
@@ -1033,7 +1034,7 @@ table.kvt td.n { text-align: left; }
 
 <div class="title-screen" id="titleScreen" role="dialog" aria-modal="true" aria-labelledby="tHead">
   <div class="title-card">
-    <h1 id="tHead">Sift &amp; Shift <span style="color:var(--gold)">v10</span></h1>
+    <h1 id="tHead">Sift &amp; Shift <span style="color:var(--gold)">v11.1</span></h1>
     <p class="note" id="tSub">Flatten the solar system, one layer at a time.</p>
     <div id="tBody"></div>
   </div>
@@ -1041,7 +1042,7 @@ table.kvt td.n { text-align: left; }
 <div class="wrap">
   <header class="top">
     <div class="brand">
-      <h1>Sift &amp; Shift <span style="color:var(--gold)">v10</span></h1>
+      <h1>Sift &amp; Shift <span style="color:var(--gold)">v11.1</span></h1>
       <span class="contract-chip" id="cChip" hidden><i id="cChipBar"></i><span id="cChipText"></span></span>
       <span class="sub" id="subLine">Contract 1 · The Moon · Map <i>n</i> is <i>n</i>² layers deep, plus 2% more per map (map 50 is twice as deep). The board starts at 10×10 and can grow.</span>
     </div>
@@ -1430,7 +1431,7 @@ const BAL = {
   houseBricks: 1e6, houseBrickGrow: 1.2,                   // bricks for the next brick-built house (×1.2 each)
   hoaPer: 0.01,                                            // finished houses: dirt sells +1% each (HOA dues)
   cost: { mop: 3000, mason: { base: 5000, growth: 3 }, press: { base: 8000, growth: 2.2 }, kiln: { base: 10000, growth: 1.8 },
-    single: { base: 40, growth: 2.0 },
+    single: { base: 40, growth: 1.5 },   // V11.1: each hire 1.5x the last (was 2x), so the crew can keep up with the slots
     multi:  { base: 250, growth: 2.4 },
     sSpeed: { base: 50, growth: 1.65 },
     travel: { base: 60, growth: 1.7 },
@@ -1866,7 +1867,12 @@ function stepLab(dt) {   // each built research tower pulls dirt out of its cell
   labAcc += labNow * dt;
 }
 const ownCap = () => Math.max(BAL.maxOwned, typeof perBase === "function" && S ? 4 * perBase() : 0);
-const perBase = () => Math.min(BAL.baseCap, BAL.perBase + Math.min(S.contract ? S.contract.n : 0, Math.floor((S.map - 1) / BAL.slotEvery)));
+const perBaseSched = () => Math.min(BAL.baseCap, BAL.perBase + Math.min(S.contract ? S.contract.n : 0, Math.floor((S.map - 1) / BAL.slotEvery)));   // the old schedule: now the ceiling
+const perBase = () => Math.min(perBaseSched(), Math.max(BAL.perBase, S.slotOpen || BAL.perBase));   // V11.1: slots open one per base only when every slot is full
+function slotGrow() {   // V11.1: all slots full (and the schedule allows it): open the next one on every base
+  if (!S || !S.tools) return; const open = Math.max(BAL.perBase, S.slotOpen || BAL.perBase);
+  if (open < perBaseSched() && slotsUsed() >= open * S.bases) S.slotOpen = open + 1;
+}
 const contractStepFor = (k) => { const j = offSched(); if (k <= 10) return 1; if (k <= 20) return j >= 4 ? 1 : 2;   // Nov 23: the Job board ladder: no rise, then 1/2/2, 1/2/1, 1/1/1
   for (const [upTo, st] of BAL.contractEarlySteps || []) if (k <= upTo) return st;
   return j >= 4 ? 1 : j === 3 ? 1 : j === 2 ? 2 : j === 1 ? BAL.contractStep : BAL.contractStep + Math.floor(k / BAL.contractStepEvery); };   // the step after contract k is signed
@@ -4826,13 +4832,17 @@ function buyOptions() {
   const moveS = share("single", ["travel", "haul"]), moveM = share("multi", ["travel", "haul"]);
   // early game: hire to the early target. Endgame: keep the tier-1 target plus the sweepers and rakes still needed for fusions.
   const nS = countType("single"), nR = countType("rake"), nX = countType("cross");
-  const tX = crossOpen() ? (endgamePhase() ? (() => { const P = pendingFusions(), AT = autoTarget(); return Math.max(AT.x + 2 * P.xi + 2 * (P.ch || 0), S.target.early.x ?? 4); })() : (S.target.early.x ?? 4)) : 0;
+  const tX = crossOpen() ? (endgamePhase() ? (() => { const P = pendingFusions(), AT = autoTarget(); return Math.max(AT.x, S.target.early.x ?? 4) + (P.xi > 0 ? 2 : 0); })()   /* V11.1: room for one pair toward the next interchange, not the whole pipeline */ : (S.target.early.x ?? 4)) : 0;
   const wantCross = nX < tX && nX < ownCap();
   let tS, tR;
   if (!endgamePhase()) { tS = S.target.early.s; tR = S.target.early.r; }
-  else { const P = pendingFusions(), AT = autoTarget(); tS = AT.s + 2 * P.ss + P.m + (P.ch || 0); tR = AT.r + 2 * P.sr + P.m + (P.ch || 0); }
+  else { const P = pendingFusions(), AT = autoTarget(), mix = (P.m || P.ch) ? 1 : 0; tS = AT.s + (P.ss > 0 ? 2 : 0) + mix; tR = AT.r + (P.sr > 0 ? 2 : 0) + mix; }   /* V11.1: the plan's own share, plus one pair toward the next super (not every super still to come); pairs fuse as they qualify */
   let wantSweeper = nS < tS && nS < ownCap();
   let wantRake = nR < tR && nR < ownCap();
+  if (endgamePhase() && wantSweeper && wantRake) {   // V11.1: hire whichever family is furthest below its share of the plan
+    const AT = autoTarget(), fs = (nS + countType("ssweep")) / Math.max(1, AT.s + AT.ss), fr = (nR + countType("srake")) / Math.max(1, AT.r + AT.sr);
+    if (fs <= fr) wantRake = false; else wantSweeper = false;
+  }
   if (!endgamePhase() && wantSweeper && wantRake && unlocked("rake")) {
     if (AP("hiring") === "alternate") { if (nS <= nR + 1) wantRake = false; else wantSweeper = false; }   // S, then R S R S ...
     else if (AP("hiring") === "rakes") wantSweeper = false;
@@ -9162,6 +9172,7 @@ function frame(now) {
     lastSimT = (performance.now() - simT0) / 1000; if (simDig) autoMeasure(lastSimT, gAll - Math.max(0, g));
     if (ex > 0 && S.offBank) S.offBank = Math.max(0, S.offBank - ex * (g0 + ex - Math.max(0, g)) / (g0 + ex));   // only the part actually played
   }
+  if (inGame && S && !S.trial) slotGrow();   /* V11.1 */
   if (needCrewRebuild) buildCrew();
   if (PADX !== sidePad()) applyPadX();
   if (mgOpen) {} else if (drawOff || (map0on && !document.body.classList.contains("phone"))) { renderDps(); renderReadout(); } else if (V3.on) { update3D(); renderDps(); renderReadout(); } else render();   // nothing to draw under the break room
@@ -11044,7 +11055,11 @@ function renderOffice() {
   const r = ROOM_BY[O.sel], st = status(r);
   let side = `<h3>${r.name} <small>${r.floor === 1 ? "Ground floor" : "Floor " + r.floor}</small></h3><p class="note">${r.about}${r.stat && st.open ? ` Room bonus to ${r.stat}: ${rb[r.id] > 1.0001 ? "+" + ofPct(rb[r.id] - 1) : "none yet"}.` : ""}</p>${r.stat && st.open ? roomPartsHTML(r) : ""}<p class="note" hidden></p>`;
   const live = !!O.between;
-  if (!st.open) side += `<p class="note">${st.note}</p>${st.can && live ? `<button class="btn" data-act="key" data-room="${r.id}">Open with a room key</button>` : ""}`;
+  if (!st.open) { side += `<p class="note">${st.note}</p>${st.can && live ? `<button class="btn" data-act="key" data-room="${r.id}">Open with a room key</button>` : ""}`;
+    if (r.pieces && r.pieces.length) side += `<p class="note of-window">Through the window: what this room sells, at the price you'd pay now.</p>` + r.pieces.map(p => {   // V11.1: look before you open
+      const t = O.furn[p.key] || 0, max = t >= p.tiers.length, cost = max ? 0 : pieceCost(p, t);
+      return `<div class="of-piece of-locked"><div class="of-ph"><b>${t ? p.tiers[t - 1] : p.name}</b><span class="of-layer">${p.layer}</span></div><div class="of-fx"><span class="sub">${p.name}: ${p.fx(Math.min(p.tiers.length, t + 1))}</span></div>${max ? "" : `<div class="of-buy"><button class="btn" disabled>${t ? "Upgrade to " + p.tiers[t] : "Buy " + p.tiers[0]} · ${cost} pts</button><span class="sub">${p.need ? `needs best contract ${p.need} · ` : ""}opens with a room key</span></div>`}</div>`;
+    }).join(""); }
   else {
     const cheap = cheapestPiece();
     side += r.pieces.map(p => {
@@ -11125,7 +11140,7 @@ function officeUiTick() {
 // Every line has: at (clock time), e (what happened), r (the run id: a new game gets a new one, promotions keep it),
 // c (contract), m (map), g (game seconds); during Tech Testing also tr (the trial). Each file starts with a "day" line
 // (written whenever a session first writes to that file) giving the version, slot, run id, promotion and where things stood.
-const LOG_V = "v10";
+const LOG_V = "v11.1";   /* V11 stage builds: v11.1 = Stage 1 (hiring, SarahJane) */
 let logBuf = [], logHeadKey = "", apNow = false, userAct = false;   // userAct: inside a click or key press (Nov 18: picks autoplay makes outside its own turn were being logged as yours)
 for (const ev of ["click", "keydown", "change"]) window.addEventListener(ev, () => { userAct = true; setTimeout(() => { userAct = false; }, 0); }, true);
 const logStat = { lines: 0, bytes: 0, last: "", fails: 0, where: "" };   // what this session has written (shown on the Stats tab)   // apNow: autoplay is the one buying
