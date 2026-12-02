@@ -8198,7 +8198,7 @@ function wire() {
     const btn = [...seg.querySelectorAll("button")].find(o => was && (o.id === "autoSpdBtn" ? was === "auto" : o.textContent === was + "×"));
     if (btn) btn.click(); }
   const pb = document.getElementById("pauseBtn");
-  pb.addEventListener("click", () => setPaused(!paused));
+  pb.addEventListener("click", () => { if (summaryOpen) { const g = document.getElementById("cSumGo"); if (g) { g.click(); setPaused(false); toast("Back to work."); return; } } setPaused(!paused); });   /* V11.1: Resume with a card waiting (the new-game briefing or a contract summary) closes it, so a card you can't see never holds the game */
   { const si = document.getElementById("supInput");
     si.addEventListener("focus", () => { si.value = (S && S.sup) || ""; });
     si.addEventListener("change", () => { if (!S) return; logFlush(); S.sup = si.value.trim().slice(0, 24); try { if (S.sup) localStorage.setItem("siftshift-sup", S.sup); } catch (e) {} save(); buildLogBox(); toast(`Supervisor: ${supName()}. New log lines go to ${logFile()}.`); }); }
@@ -8235,6 +8235,7 @@ function wire() {
     const t = e.target, tag = t && t.tagName;
     if (tag === "TEXTAREA" || tag === "SELECT" || (tag === "INPUT" && !/^(checkbox|radio|button|range)$/i.test(t.type)) || (t && t.isContentEditable)) return;   // typing
     if (!inGame || officeBreak || !document.getElementById("titleScreen").hidden) return;   // Nov 23: works in the Break room too (one pause)
+    if (summaryOpen) { const g = document.getElementById("cSumGo"); if (g) { e.preventDefault(); g.click(); setPaused(false); toast("Back to work."); return; } }   /* V11.1: same as the Resume button */
     e.preventDefault(); setPaused(!paused); (mgOpen && typeof mgToast === "function" ? mgToast : toast)(paused ? "Paused (Space to resume)" : "Resumed");
   });
   wireSaveCodes();
