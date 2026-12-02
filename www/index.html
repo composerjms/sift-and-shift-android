@@ -4836,16 +4836,17 @@ function buyOptions() {
   const moveS = share("single", ["travel", "haul"]), moveM = share("multi", ["travel", "haul"]);
   // early game: hire to the early target. Endgame: keep the tier-1 target plus the sweepers and rakes still needed for fusions.
   const nS = countType("single"), nR = countType("rake"), nX = countType("cross");
-  const tX = crossOpen() ? (endgamePhase() ? (() => { const P = pendingFusions(), AT = autoTarget(); return Math.max(AT.x, S.target.early.x ?? 4) + (P.xi > 0 ? 2 : 0); })()   /* V11.1: room for one pair toward the next interchange, not the whole pipeline */ : earlyTarget().x) : 0;   /* V11.1: early targets are a ratio too */
-  const wantCross = nX < tX && nX < ownCap();
+  const tX = crossOpen() ? (endgamePhase() ? (() => { const P = pendingFusions(), AT = autoTarget(); return AT.x + (P.xi > 0 ? 2 : 0); })()   /* V11.1 (Dec 2): the plan's own share, no fixed floor of 4 */   /* V11.1: room for one pair toward the next interchange, not the whole pipeline */ : earlyTarget().x) : 0;   /* V11.1: early targets are a ratio too */
+  let wantCross = nX < tX && nX < ownCap();
   let tS, tR;
   if (!endgamePhase()) { const ET = earlyTarget(); tS = ET.s; tR = ET.r; }   /* V11.1: the early plan as a ratio, scaled to the slots open */
   else { const P = pendingFusions(), AT = autoTarget(), mix = (P.m || P.ch) ? 1 : 0; tS = AT.s + (P.ss > 0 ? 2 : 0) + mix; tR = AT.r + (P.sr > 0 ? 2 : 0) + mix; }   /* V11.1: the plan's own share, plus one pair toward the next super (not every super still to come); pairs fuse as they qualify */
   let wantSweeper = nS < tS && nS < ownCap();
   let wantRake = nR < tR && nR < ownCap();
-  if (endgamePhase() && wantSweeper && wantRake) {   // V11.1: hire whichever family is furthest below its share of the plan
-    const AT = autoTarget(), fs = (nS + countType("ssweep")) / Math.max(1, AT.s + AT.ss), fr = (nR + countType("srake")) / Math.max(1, AT.r + AT.sr);
-    if (fs <= fr) wantRake = false; else wantSweeper = false;
+  if (endgamePhase()) {   // V11.1: hire whichever family (sweepers, rakes, crossroads) is furthest below its share of the plan
+    const AT = autoTarget(), fill = { s: (nS + countType("ssweep")) / Math.max(1, AT.s + AT.ss), r: (nR + countType("srake")) / Math.max(1, AT.r + AT.sr), x: (nX + countType("xchg")) / Math.max(1, AT.x + AT.xi) };
+    const on = [["s", wantSweeper], ["r", wantRake], ["x", wantCross]].filter(a => a[1]);
+    if (on.length > 1) { const k = on.reduce((a, b) => fill[b[0]] < fill[a[0]] ? b : a)[0]; wantSweeper = k === "s"; wantRake = k === "r"; wantCross = k === "x"; }
   }
   if (!endgamePhase() && wantSweeper && wantRake && unlocked("rake")) {
     if (AP("hiring") === "alternate") { if (nS <= nR + 1) wantRake = false; else wantSweeper = false; }   // S, then R S R S ...
