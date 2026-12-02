@@ -8526,13 +8526,13 @@ const MAXLV = { coneW: 10, coneL: 10, moons: 4, orbit: 10, blast: 10, head: 10, 
 const FREE_TO = { clock: 0, armor: 9, moonDmg: 9 };
 const contractNo = () => S && S.contract ? S.contract.n + 1 : 1;   // Nov 16: moon damage and defense uncapped (they were 25 and 15)
 const regenRate = (lv = G.up.regen) => lv * T.regenPer + hullMax() * T.regenPct * Math.min(lv, MAXLV.regen);   // flat early, a share of the hull late
-// Dec 1: the ramp. Once the best wave passes 250, every boss beaten in a run speeds the room up 10% (up to ×4), through ground
+// Dec 1: the ramp. Once the best wave passes 250, every boss beaten in a run speeds the room up 10% (no cap: the frame budget limits it), through ground
 // already beaten; over the last 20 waves before the run's starting best it eases back to normal, and new ground plays at normal speed.
 const RAMP_AT = 250;
 function rampMul() {
   if (!R || R.ended || (R.best0 || 0) < RAMP_AT) return 1;
   const w = R.wave, b = R.best0, beaten = Math.max(0, Math.floor((w - 1) / 5) - Math.floor((R.head || 0) / 5));
-  const up = Math.min(4, 1 + 0.1 * beaten), ease = Math.max(0, Math.min(1, (b - w) / 20));
+  const up = 1 + 0.1 * beaten   /* no cap (James): the per-frame time budget is what holds it back */, ease = Math.max(0, Math.min(1, (b - w) / 20));
   return 1 + (up - 1) * ease;
 }
 const headWave = () => Math.floor(G.best * T.headPer * G.up.head);   // the wave a run skips to (0: none)
@@ -8997,7 +8997,7 @@ function frame(real) {   // called by the game's frame loop while the room is op
   if (steps >= maxSt) acc = 0;
   seenTick(); if (!open) return;
   draw();
-  uiT += real; if (uiT > 0.2) { uiT = 0; { const el = document.getElementById("mgRamp"); if (el) { el.textContent = ramp > 1.005 ? `Ramp ×${ramp.toFixed(1)}` : ""; el.title = (R && R.best0 >= RAMP_AT) ? "The ramp: each boss beaten this break speeds the room up 10% (up to ×4) through waves you've already beaten, easing back to normal over the last 20 before your best" : ""; } } renderStats(); renderShop(); renderLoadout(); drawSpark(); }
+  uiT += real; if (uiT > 0.2) { uiT = 0; { const el = document.getElementById("mgRamp"); if (el) { el.textContent = ramp > 1.005 ? `Ramp ×${ramp.toFixed(1)}` : ""; el.title = (R && R.best0 >= RAMP_AT) ? "The ramp: each boss beaten this break speeds the room up 10% through waves you've already beaten, as fast as this computer keeps up, easing back to normal over the last 20 before your best" : ""; } } renderStats(); renderShop(); renderLoadout(); drawSpark(); }
 }
 function quickRun(pday) {   // autoplay's break: one banked run (or a personal day), played out at once with the Gleaner's own autoplay
   bind(); if (!G.unlocked || !startRun(!!pday)) return null;
