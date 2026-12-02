@@ -11272,6 +11272,7 @@ function boot(data) {
   W = S.W || 10; H = S.H || 10;
   buildBoard(); wire(); bootLog(); buildUpgrades(); buildCrew(); wireMusic();
   window.addEventListener("beforeunload", save);
+  for (const id of ["cSum", "achPop"]) { const el = document.getElementById(id); if (el) document.body.appendChild(el); }   /* Dec 2: the cards sit on the page itself, so Map off (which hides the board column when the dig table is on the left) can't hide them */
   let pend = null; try { pend = JSON.parse(sessionStorage.getItem("siftshift-pendingnew") || "null"); sessionStorage.removeItem("siftshift-pendingnew"); } catch (e) {}
   if (pend && pend.slot) { alphaSeen = true; newSup = pend.sup || ""; showTitle("main"); try { newGameNow(pend.slot, pend.auto, pend.settings, pend.same); } catch (e) { showTitle("main"); } }   /* V11.1: the new game asked for before the reload */
   else showTitle("main");
