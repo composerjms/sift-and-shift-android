@@ -3781,7 +3781,7 @@ function logMap(time) {
     R_level: pct(mapAcc.rake, "rake"), R_dig: pct(mapAcc.rake, "sweep"), R_haul: pct(mapAcc.rake, "haul"), R_travel: pct(mapAcc.rake, "travel"), R_idle: pct(mapAcc.rake, "idle"), R_clog: pct(mapAcc.rake, "clogged"), S_clog: pct(mapAcc.single, "clogged"), M_clog: pct(mapAcc.multi, "clogged"),
     spilled: Math.round(mapSpill), gleaned: Math.round(mapGlean), max_spill_pct: mapMaxSpill,
     G_glean: pct(mapAcc.gleaner, "glean"), G_travel: pct(mapAcc.gleaner, "travel"), G_haul: pct(mapAcc.gleaner, "haul"), G_idle: pct(mapAcc.gleaner, "idle"),
-    bases: S.bases, shed: S.shed, S_inst: inst("single"), R_inst: inst("rake"), M_inst: inst("multi"), SS_inst: inst("ssweep"), SR_inst: inst("srake"), S_shed: shed("single"), R_shed: shed("rake"), M_shed: shed("multi"),
+    bases: S.bases, shed: S.shed, S_inst: inst("single"), R_inst: inst("rake"), M_inst: inst("multi"), SS_inst: inst("ssweep"), SR_inst: inst("srake"), X_inst: inst("cross"), XI_inst: inst("xchg"), CH_inst: inst("combine"), G_inst: inst("gleaner"), slots_used: slotsUsed(), crew: S.tools.filter(t => t.base >= 0).length,   /* Dec 1: the whole crew and slots in use, to follow how the crew keeps up with the slots */ S_shed: shed("single"), R_shed: shed("rake"), M_shed: shed("multi"),
     avg_lv: act.length ? +(act.reduce((a, t) => a + t.level, 0) / act.length).toFixed(1) : 0,
     sSpeed: S.up.sSpeed, mSpeed: S.up.mSpeed, travel: S.up.travel, synS: S.syn.s, synR: S.syn.r || 0,
     multi_sizes: Object.entries(sizes).map(([k, v]) => k + ":" + v).join(" "),
