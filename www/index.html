@@ -10609,24 +10609,38 @@ function showTitle(mode = "main", slot = 0) {
       <div class="foot-btns"><button class="btn" id="tBack">Back</button></div>`;
     body.querySelector("#tBack").onclick = () => showTitle("new");
     body.querySelector("#tSup").oninput = (e) => { newSup = e.target.value; };
-    body.querySelector("#tSelf").onclick = () => startNew(slot, false, pick);
+    body.querySelector("#tSelf").onclick = () => titleStart(slot, false, pick);
     const same = body.querySelector("#tSame");
     if (same) same.onclick = () => {   // v7: a fresh run with the overwritten game's settings (handy for testing)
       const o = oldSet;
-      startNew(slot, !!o.wasAuto, o.auto);
-      if (o.target) S.target = o.target;
-      if (o.view) { S.view = o.view; setView3D(o.view !== "2d"); }
-      if (o.mg) { const G = MG.state(); for (const k of ["speed", "auto"]) if (o.mg[k] !== undefined) G[k] = o.mg[k]; }   // Nov 16: the loadout no longer carries over, so autoplay fills a fresh one as attachments unlock
-      save(); toast("New game started with the same settings as the one it replaced.");
+      titleStart(slot, !!o.wasAuto, o.auto, { target: o.target, view: o.view, mg: o.mg });
     };
     body.querySelector("#tAutoOn").onclick = () => { body.querySelector("#tAutoSet").hidden = false; body.querySelector("#tAutoOn").disabled = true; };
     body.querySelectorAll("[data-ap]").forEach(sel => { sel.value = pick[sel.dataset.ap]; sel.onchange = () => { pick[sel.dataset.ap] = sel.value; }; });
     body.querySelector("#tStartAuto").onclick = () => {
       const k = body.querySelector("#tPreset").value;
       if (k !== "" && PRESETS[+k]) pick.personal = clonePersonal(PRESETS[+k].P); else delete pick.personal;
-      startNew(slot, true, pick);
+      titleStart(slot, true, pick);
     };
   }
+}
+/* V11.1 (Dec 2): a new game started after another game has been played this session goes through a fresh page load first, so
+   nothing from the old game (the Office between runs, Auto speed, timers, the Office button's points) can hang on. Closing and
+   reopening the game was the fix James found by hand; this does the same thing for him. */
+let hadGame = false;
+function titleStart(slot, auto, settings, same) {
+  if (hadGame) { try {
+    sessionStorage.setItem("siftshift-pendingnew", JSON.stringify({ slot, auto, settings, same: same || null, sup: newSup }));
+    inGame = false; location.reload(); return; } catch (e) {} }
+  newGameNow(slot, auto, settings, same);
+}
+function newGameNow(slot, auto, settings, same) {
+  startNew(slot, auto, settings);
+  if (!same) return;
+  if (same.target) S.target = same.target;
+  if (same.view) { S.view = same.view; setView3D(same.view !== "2d"); }
+  if (same.mg) { const G = MG.state(); for (const k of ["speed", "auto"]) if (same.mg[k] !== undefined) G[k] = same.mg[k]; }   // Nov 16: the loadout no longer carries over, so autoplay fills a fresh one as attachments unlock
+  save(); toast("New game started with the same settings as the one it replaced.");
 }
 // 2D or 3D board. The choice is saved with the game; new games start in 3D.
 function setView3D(on, tell) {
@@ -10649,6 +10663,7 @@ function sync3DSize() {   // after the 3D view is shown again: match the canvas 
   try { V3.renderer.render(V3.scene, V3.camera); } catch (e) {}
 }
 function enterGame() {
+  hadGame = true;
   document.getElementById("titleScreen").hidden = true;
   setView3D(S.view !== "2d");   // the last view this game was in (3D for a new game)
   inGame = true; setPaused(startPausedPref()); save();
@@ -11255,7 +11270,9 @@ function boot(data) {
   W = S.W || 10; H = S.H || 10;
   buildBoard(); wire(); bootLog(); buildUpgrades(); buildCrew(); wireMusic();
   window.addEventListener("beforeunload", save);
-  showTitle("main");
+  let pend = null; try { pend = JSON.parse(sessionStorage.getItem("siftshift-pendingnew") || "null"); sessionStorage.removeItem("siftshift-pendingnew"); } catch (e) {}
+  if (pend && pend.slot) { alphaSeen = true; newSup = pend.sup || ""; showTitle("main"); try { newGameNow(pend.slot, pend.auto, pend.settings, pend.same); } catch (e) { showTitle("main"); } }   /* V11.1: the new game asked for before the reload */
+  else showTitle("main");
   requestAnimationFrame(frame);
 }
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
