@@ -1,0 +1,27 @@
+SIFT & SHIFT - Windows app
+==========================
+
+Run "Sift & Shift.exe".
+
+The first time, Windows may show "Windows protected your PC" because the app isn't signed.
+Click "More info", then "Run anyway". It only asks once.
+
+SAVES
+Your 3 save slots are real files here:
+  %APPDATA%\Sift & Shift\saves\slot1.json, slot2.json, slot3.json
+(Paste %APPDATA% into the File Explorer address bar to get there.) Copy them anywhere to back them up.
+
+UPDATING THE GAME
+The game itself is game.html in this folder. To update, replace game.html with the new one and
+restart the app. Your saves are not in this folder, so they're never touched by an update.
+
+TEST LOGS (v8)
+Every finished map, purchase, contract, promotion, trial and break is written to a log file,
+one per save slot per day:
+  %APPDATA%\Sift & Shift\saves\logs\slot1-2026-11-17.log
+The Stats tab has an "Open logs folder" button. Milestone save codes go into the saves folder
+as slot1-after-c40.txt.
+
+RUNNING OVERNIGHT
+The game keeps running while the window is minimized. To run unattended, set your power plan so
+the laptop doesn't go to sleep (Settings > System > Power), and keep it plugged in.

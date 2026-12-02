@@ -1,0 +1,8 @@
+{
+  "name": "sift-and-shift",
+  "productName": "Sift & Shift",
+  "version": "1.0.0",
+  "description": "Sift & Shift: an idle game about cleaning the moon, one layer at a time.",
+  "main": "main.js",
+  "private": true
+}
