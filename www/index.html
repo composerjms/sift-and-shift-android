@@ -4669,6 +4669,10 @@ const endgamePhase = () => S.fused > 0 || S.tools.some(t => (t.type === "single"
 // fusions still needed to reach the endgame target
 // autoplay's endgame target. The settings are a ratio (parts of the four bases' slots); this turns them into counts
 // for the slots there are right now, which keep growing with maps and contracts. Whole tools only, never over the room.
+function earlyTarget() {   // V11.1 (James, Dec 2): the early crew plan is a ratio, scaled to the slots open now, like the late plan
+  const E = S.target.early || {}, s0 = E.s ?? 8, r0 = E.r ?? 8, x0 = crossOpen() ? (E.x ?? 4) : 0, parts = Math.max(1, s0 + r0 + x0), room = S.bases * perBase(), k = room / parts;
+  return { s: Math.max(s0 ? 1 : 0, Math.round(s0 * k)), r: Math.max(r0 ? 1 : 0, Math.round(r0 * k)), x: x0 ? Math.max(1, Math.round(x0 * k)) : (E.x ?? 4) };
+}
 function autoTarget(room = 4 * perBase()) {
   const T = S.target, keys = ["s", "r", "m", "ss", "sr", ...(crossOpen() ? ["x", "xi"] : [])], wt = (k) => k === "m" ? BAL.multiSlots : 1;
   const chN = combineOpen() ? S.bases : 0; room -= chN * BAL.multiSlots;   // combines: one per built base, set aside before the ratio
@@ -4832,10 +4836,10 @@ function buyOptions() {
   const moveS = share("single", ["travel", "haul"]), moveM = share("multi", ["travel", "haul"]);
   // early game: hire to the early target. Endgame: keep the tier-1 target plus the sweepers and rakes still needed for fusions.
   const nS = countType("single"), nR = countType("rake"), nX = countType("cross");
-  const tX = crossOpen() ? (endgamePhase() ? (() => { const P = pendingFusions(), AT = autoTarget(); return Math.max(AT.x, S.target.early.x ?? 4) + (P.xi > 0 ? 2 : 0); })()   /* V11.1: room for one pair toward the next interchange, not the whole pipeline */ : (S.target.early.x ?? 4)) : 0;
+  const tX = crossOpen() ? (endgamePhase() ? (() => { const P = pendingFusions(), AT = autoTarget(); return Math.max(AT.x, S.target.early.x ?? 4) + (P.xi > 0 ? 2 : 0); })()   /* V11.1: room for one pair toward the next interchange, not the whole pipeline */ : earlyTarget().x) : 0;   /* V11.1: early targets are a ratio too */
   const wantCross = nX < tX && nX < ownCap();
   let tS, tR;
-  if (!endgamePhase()) { tS = S.target.early.s; tR = S.target.early.r; }
+  if (!endgamePhase()) { const ET = earlyTarget(); tS = ET.s; tR = ET.r; }   /* V11.1: the early plan as a ratio, scaled to the slots open */
   else { const P = pendingFusions(), AT = autoTarget(), mix = (P.m || P.ch) ? 1 : 0; tS = AT.s + (P.ss > 0 ? 2 : 0) + mix; tR = AT.r + (P.sr > 0 ? 2 : 0) + mix; }   /* V11.1: the plan's own share, plus one pair toward the next super (not every super still to come); pairs fuse as they qualify */
   let wantSweeper = nS < tS && nS < ownCap();
   let wantRake = nR < tR && nR < ownCap();
