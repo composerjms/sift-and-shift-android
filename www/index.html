@@ -56,7 +56,7 @@ header.top {
 }
 .brand .sub { color: var(--muted); font-size: 0.9rem; flex: 1 0 100%; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; contain: inline-size; }   /* Nov 26: contain keeps the long line from widening the page on phones */   /* Nov 18: always its own line, never wrapping (hover for all of it) */
 .brand .contract-chip { max-width: calc(100% - 300px); min-width: 0; }
-.brand .promo-chip { flex: 0 1 30ch; } .promo-chip > i { background: rgba(120, 200, 150, 0.22) !important; }   /* Dec 3: admin promotion progress */
+.brand .promo-chip { flex: 1 1 100%; max-width: 100%; order: 9; } .promo-chip > i { background: rgba(120, 200, 150, 0.22) !important; }   /* Dec 3: admin promotion progress */
 .brand .contract-chip > span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .brand .contract-chip { flex: 1 1 24ch; } .brand .contract-chip > span { flex: 1 1 auto; contain: inline-size; }   /* Nov 26: the chip shrinks with the page instead of widening it */
 @media (max-width: 640px) { .brand .contract-chip { max-width: 100%; flex-basis: 100%; } }
@@ -7241,12 +7241,40 @@ function promoProgress() {
     else total += plan;
   }
   done = Math.min(done, total);
-  return { done, total, frac: total ? done / total : 0, c: Math.min(n + 1, cap), cap, ot };
+  return { done, total, frac: total ? done / total : 0, c: Math.min(n + 1, cap), cap, ot, left: promoTimeLeft(cap, ot) };
+}
+function avgContractSecs() {   /* the last five signed contracts' game time */
+  const H = (S.contract && S.contract.history) || []; if (!H.length) return null;
+  const d = H.map((h, i) => h.at - (i ? H[i - 1].at : 0)).filter(x => x > 0).slice(-5);
+  return d.length ? d.reduce((a, b) => a + b, 0) / d.length : null;
+}
+function promoTimeLeft(cap, ot) {   /* game seconds left: contracts at this run's recent average, then the overtime, map by map by depth */
+  const H = S.contract.history || [], n = S.contract.n, curStart = H.length ? H[H.length - 1].at : 0, el = S.gameTime - curStart, capMap = contractMapAt(cap - 1);
+  let avgC = avgContractSecs(); if (!avgC) { const plan = contractMapAt(n); avgC = S.map > 1 ? el * plan / (S.map - 1) : null; } if (!avgC) return null;
+  let left = 0;
+  if (n < cap - 1) left += Math.max(0.1 * avgC, avgC - el) + (cap - 2 - n) * avgC + avgC;   // the rest of this contract, the ones between, the cap contract up to its completion map
+  else if (S.map < capMap) left += Math.max(0.1 * avgC, avgC - el);
+  if (!ot) return left;
+  const from = Math.max(capMap + 1, n === cap - 1 ? S.map : 0), last = capMap + ot; if (from > last) return left;
+  const prev = ((officeS().runs) || []).slice().reverse().find(r => r.ot != null && r.avgC);
+  const MT = (S.mapTimes || []).filter(m => m.time > 0).slice(0, 5), k = MT.length ? MT.reduce((a, m) => a + m.time / depthOf(m.map), 0) / MT.length : null;   // game seconds per unit of depth, recent maps
+  if (n === cap - 1 && S.map > capMap && k) { for (let m = from; m <= last; m++) left += k * depthOf(m); return left; }   // in overtime: the crew is what it will be
+  if (prev) return left + prev.ot * (ot / Math.max(1, prev.otMaps || ot)) * (avgC / prev.avgC);   // before it: last promotion's overtime, scaled to this run's pace
+  if (k) for (let m = from; m <= last; m++) left += k * depthOf(m);   // no history yet: today's crew, so this runs long early on
+  return left;
+}
+let promoRate = [];   /* (real ms, game s) samples for the real-time estimate */
+function promoRealRate() {
+  const now = performance.now(), g = S.gameTime; if (!promoRate.length || now - promoRate[promoRate.length - 1][0] > 2000) { promoRate.push([now, g]); if (promoRate.length > 31) promoRate.shift(); }
+  const a = promoRate[0], b = promoRate[promoRate.length - 1]; if (b[1] < a[1]) { promoRate = [[now, g]]; return null; }
+  return b[0] - a[0] > 5000 && !paused ? (b[1] - a[1]) / ((b[0] - a[0]) / 1000) : null;   // game seconds per real second over the last minute
 }
 function updatePromoChip() {
   const chip = document.getElementById("pChip"); if (!chip) return;
   const P = promoBarOn && inGame ? promoProgress() : null; chip.hidden = !P; if (!P) return;
-  const t = `Promotion ${(P.frac * 100).toFixed(1)}% · map ${P.done.toLocaleString()} of ~${P.total.toLocaleString()} · contract ${P.c} of ${P.cap}${P.ot ? ` + ${P.ot} overtime` : ""}`;
+  const hm = (x) => { x = Math.round(x / 60); return x >= 60 ? `${Math.floor(x / 60)}h ${String(x % 60).padStart(2, "0")}m` : `${x}m`; }, rr = promoRealRate();
+  const tl = P.left != null ? ` · time ${((S.gameTime / (S.gameTime + P.left)) * 100).toFixed(0)}%, ~${hm(P.left)} game left${rr ? ` ≈ ${hm(P.left / rr)} real at ${rr.toFixed(1)}×` : ""}` : "";
+  const t = `Promotion: maps ${(P.frac * 100).toFixed(1)}% (${P.done.toLocaleString()} of ~${P.total.toLocaleString()}) · contract ${P.c} of ${P.cap}${P.ot ? ` + ${P.ot} OT` : ""}${tl}`;
   document.getElementById("pChipText").textContent = t; chip.title = t; document.getElementById("pChipBar").style.width = (P.frac * 100).toFixed(1) + "%";
 }
 function contractStatus() {
@@ -7460,7 +7488,7 @@ function renderReadout(force) {
   const left = remaining();
   if (S.phase === "recall") { const el = document.getElementById("rEta"); el.textContent = "Recall"; el.dataset.h = ""; }
   else { const g = mapEta(); two("rEta", g, g == null ? null : realOf(g)); }
-  try { updatePromoChip(); } catch (e) {}
+  try { if (S && S.contract && !S.trial && S.capAt == null && atCap() && S.map >= contractMapNow()) S.capAt = S.gameTime; updatePromoChip(); } catch (e) {}   // Dec 3: when the cap contract completed, for next promotion's overtime estimate
   { const cs = contractStatus(), chip = document.getElementById("cChip"), wc = document.getElementById("watchContract");
     chip.hidden = !cs; wc.hidden = !cs;
     chip.title = "Autoplay's contract trigger: the opening map's main dig (the time until the last 25% of cells, when mop-up starts) sets a baseline. On each later map, if the main dig runs past that baseline plus an allowance (+10% on the first map after, then 5 points tighter every map: +5%, 0%, −5%, −10%...) before mop-up starts, autoplay signs the next contract right then. Mop-up is left out because it swings a lot from map to map; the main dig is steady and grows with depth.";
@@ -10932,7 +10960,8 @@ function promote() {
   { const A = autoLearned(); if (Object.keys(A).length) logEv("autolearn", { unit: "rate", maps: A }); }   // v9: what Auto speed had learned by this promotion, map by map
   O.pts += got; O.promos++; O.best = Math.max(O.best, c); O.respecs = 0; O.v++;
   O.playTotal = (O.playTotal || 0) + (S.playTime || 0);
-  O.runs.push({ promo: O.promos, c, houses: h, pts: got, game: Math.round(S.gameTime || 0), play: Math.round(S.playTime || 0), at: new Date().toISOString() });
+  O.runs.push({ promo: O.promos, c, houses: h, pts: got, game: Math.round(S.gameTime || 0), play: Math.round(S.playTime || 0), at: new Date().toISOString(),
+    ot: S.capAt != null ? Math.round(S.gameTime - S.capAt) : null, otMaps: overtimeMaps(), avgC: Math.round(avgContractSecs() || 0) });   // Dec 3: for the promotion progress estimate
   const deskT = O.furn["lobby.desk"] || 0, old = S, mgOld = old.mg || {};
   const keepAll = !BAL.deskGate;   // testing: with the Front desk gate off, a promotion keeps every autoplay setting and the crew targets
   const auto = keepAll || deskT >= 1 ? JSON.parse(JSON.stringify(old.auto || {})) : autoDefaults();
