@@ -11039,7 +11039,7 @@ setInterval(() => { try { autoOffice(); } catch (e) {} }, 2000);
 function officeStartRun() {   // leave the Office: the new run's contract 1 begins with the furniture as it now stands
   const O = officeS(); if (!O.between) return;
   delete O.between; O.v++;
-  logEv("run", { promo: O.promos, pts: O.pts, furn: O.furn, opened: Object.keys(O.opened) });
+  logEv("run", { promo: O.promos, pts: O.pts, furn: O.furn, opened: Object.keys(O.opened), v: LOG_V, sup: supName(), freeRedo: O.freeRedo || 0 });   // Dec 3: version and supervisor on every promotion start, so a promotion log reads on its own
   officeRunStart(); needCrewRebuild = true; boardVer++;
   try { buildUpgrades(); buildCrew(); } catch (e) {}
   officeBetween(false); autoSpeedReset(); save();
