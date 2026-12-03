@@ -4785,12 +4785,12 @@ function runAutoplay0() {
       .filter(x => P[x[0]] > 0).sort((a, b) => b[1] - a[1]);
     const top = (list) => list.sort((x, y) => y.star - x.star || y.level - x.level);
     const sw = top(fusable("single")), rk = top(fusable("rake")), xr = top(fusable("cross")), mm = top(fusable("multi")), xx = top(fusable("xchg"));
-    for (const [k] of order) {
-      if (k === "ss" && sw.length >= 2) { fuse(sw[0], sw[1]); break; }
-      if (k === "sr" && rk.length >= 2) { fuse(rk[0], rk[1]); break; }
-      if (k === "m" && sw.length && rk.length) { fuse(sw[0], rk[0]); break; }
-      if (k === "xi" && xr.length >= 2) { fuse(xr[0], xr[1]); break; }
-      if (k === "ch" && mm.length && xx.length) { fuse(mm[0], xx[0]); break; }
+    for (const [k] of order) {   // V11.2 fix (Dec 3, Harry p2): a fusion that can't happen (a Combine harvester with no base free for it) no longer blocks the ones behind it
+      if (k === "ss" && sw.length >= 2 && fuse(sw[0], sw[1])) break;
+      if (k === "sr" && rk.length >= 2 && fuse(rk[0], rk[1])) break;
+      if (k === "m" && sw.length && rk.length && fuse(sw[0], rk[0])) break;
+      if (k === "xi" && xr.length >= 2 && fuse(xr[0], xr[1])) break;
+      if (k === "ch" && mm.length && xx.length && fuse(mm[0], xx[0])) break;
     }
   }
   for (const t of S.tools) prestige(t);
