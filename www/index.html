@@ -1734,13 +1734,14 @@ const AUTO_OPTS = {
   research:  { label: "Research focus", info: "What the research towers work on. Lowest first gives the towers the lowest-level tracks, and keeps the tower pulling the most dirt on whichever of those is closest to its next level, swapping as cells run dry (XP stays with the track).", opts: [["lowest", "Lowest level first: keeps every track climbing"], ["manual", "Leave alone: you pick on the Research tab"]] },
   rakes:     { label: "Rake focus", info: "How rakes choose their next strip. Best patch was about 7% faster by map 10 and 19% by map 100 in testing.", opts: [["best", "Best patch: most dirt per second, walk included"], ["nearest", "Nearest: the closest open strip"]] },
   summary:   { label: "Contract summary", info: "The card that shows how each contract went. While it's up, the game waits.", opts: [["stop", "Stop and show it: the game waits until you continue"], ["skip", "Skip it and keep going (it's still in Stats → Contract history)"], ...[5, 10, 20, 25, 50].map(n => ["every" + n, `Skip it, but stop every ${n} contracts (after contract ${n}, ${n * 2}, ...)`])] },
-  mg:        { label: "Meaner Gleaner breaks", info: "What happens to time off (one run per hour of game time, up to 6 plus one every second promotion) once the Meaner Gleaner unlocks.", opts: [["manual", "Leave them for me to play in the Break room"], ["auto", "Take them unseen: autoplay plays each run in the background as it's earned"], ["seen", "Take them on screen: autoplay opens the Break room and plays each run where you can watch (the main game waits)"], ["batch", "Take them on screen in batches: autoplay waits until the bank is full, then plays them back to back where you can watch"]] },
+  mg:        { label: "Meaner Gleaner breaks", info: "What happens to time off (one run per hour of game time, up to 6 plus one every second promotion) once the Meaner Gleaner unlocks.", opts: [["manual", "Leave them for me to play in the Break room"], ["auto", "Take them unseen: autoplay plays each run in the background as it's earned"], ["seen", "Take them on screen: autoplay opens the Break room and plays each run where you can watch (the main game waits)"]] },
+  mgAt:      { label: "Take breaks once banked reaches", info: "How many banked breaks autoplay waits for before taking them (unseen or on screen); then it plays every banked one back to back. Fewer, more often keeps the annex battery charged (it halves every 2 hours of game time); waiting for a full bank means fewer trips. A number above the bank's cap waits for a full bank. Has no effect if Meaner Gleaner breaks are left to you.", opts: [["n1", "1 banked: take each one as it's earned"], ...[2, 3, 4, 5, 6].map(n => ["n" + n, `${n} banked`]), ["full", "A full bank (the cap)"]] },
   pdays:     { label: "Personal days", info: "Personal days come one per contract once the Meaner Gleaner unlocks: triple spill and charge, no cap, but they start over at each promotion. With breaks: whenever autoplay takes time off (unseen or on screen), it plays up to this many personal days first, then jumps over to the banked vacation runs; any left over wait for the next break (and are lost at promotion). Unseen breaks pause the main game while each run plays out, so a big number there means a longer pause. Has no effect if Meaner Gleaner breaks are left to you.", opts: [["b1", "With breaks: up to 1 personal day first, then vacation"], ["b2", "With breaks: up to 2 personal days first, then vacation"], ["breaks", "With breaks: up to 3 personal days first, then vacation"], ["b5", "With breaks: up to 5 personal days first, then vacation"], ["b10", "With breaks: up to 10 personal days first, then vacation"], ["b20", "With breaks: up to 20 personal days first, then vacation"], ["ball", "With breaks: all personal days first, then vacation"], ["never", "Never: leave them for me to play"]] },
   contracts: { label: "New contracts", info: "When it signs a new contract (a fresh start with permanent bonuses). It signs immediately, mid-map: it does not wait for the current map to finish.", opts: [["auto", "When the main dig slows: opening map +10%, then tighter each map (5, 8, 11 points…)"], ["asap", "Immediately, as soon as one is available"], ["never", "Never: you sign them"]] },
   promote:   { label: "Promotions (testing)", info: "Whether autoplay takes a promotion for you once this run's contract cap is reached (25 the first time, then 5 more each promotion). The run waits in the Office until you start the next one. Off by default. Overtime: maps dug past the cap add promotion points (+7% at 10 maps, +11% at 20, up to +25% at about 112), so the later choices keep digging first.", opts: [["manual", "Never: I'll promote myself in the Office"], ["asap", "As soon as one is available"], ["ot20", "After 20 maps of overtime (about +11%)"], ["ot50", "After 50 maps of overtime (about +18%)"], ["otmax", "At full overtime (+25%)"]] },
   office:    { label: "Office between runs (testing)", info: "What autoplay does in the Office after a promotion. Buy cheapest: uses any room keys first (lowest floor first), then buys one piece in every open room that has none, then keeps buying the cheapest piece anywhere until the points run out, and starts the next run. If a room's first piece can't be afforded yet, it saves the points for it and starts the run.", opts: [["manual", "Leave it to me: the Office waits for me"], ["cheap", "Buy cheapest: open rooms, one piece in each, then cheapest; then start the next run"]] },
 };
-const autoDefaults = () => ({ mg: "manual", pdays: "breaks", canFirst: false, brain: "planner", style: "balanced", glean: "busy", layout: "type", hiring: "priced", rakes: "best", research: "lowest", summary: "stop", contracts: "auto", promote: "manual", office: "manual" });
+const autoDefaults = () => ({ mg: "manual", mgAt: "n1", pdays: "breaks", canFirst: false, brain: "planner", style: "balanced", glean: "busy", layout: "type", hiring: "priced", rakes: "best", research: "lowest", summary: "stop", contracts: "auto", promote: "manual", office: "manual" });
 const AP = (k) => !deskLocked(k) && S.auto && S.auto[k] !== undefined ? S.auto[k] : autoDefaults()[k];   // v8: a setting the Front desk hasn't opened plays at its default
 function newState() {
   return {
@@ -4762,8 +4763,8 @@ function runAutoplay() { apNow = true; try { runAutoplay0(); } finally { apNow =
 function runAutoplay0() {
   { const pm = AP("promote"), otOk = pm === "asap" || (pm === "ot20" && overtimeMaps() >= 20) || (pm === "ot50" && overtimeMaps() >= 50) || (pm === "otmax" && overtimeB() >= BAL.overtimeMax - 1e-9);   // Nov 24: or dig overtime first
     if (pm && pm !== "manual" && otOk && promoReady() && !mgOpen) { if (summaryOpen) closeContractSummary(); promote(); return; } }   // v8: autoplay takes the promotion (testing)
-  if (!S.trial && AP("mg") === "auto" && S.mg && S.mg.unlocked && S.mg.bank > 0 && !mgOpen) mgAutoBreak();
-  if (!S.trial && (AP("mg") === "seen" && S.mg && S.mg.unlocked && S.mg.bank > 0 || AP("mg") === "batch" && S.mg && S.mg.unlocked && S.mg.bank >= MG.cap()) && !mgOpen) { const was = watching; if (was && typeof window.setWatch === "function") window.setWatch(false); MG.watchBreak(was, pdPerBreak() > 0); }
+  if (!S.trial && AP("mg") === "auto" && S.mg && S.mg.unlocked && S.mg.bank >= mgAtN() && !mgOpen) mgAutoBreak();
+  if (!S.trial && (AP("mg") === "seen" || AP("mg") === "batch") && S.mg && S.mg.unlocked && S.mg.bank >= mgAtN() && !mgOpen) { const was = watching; if (was && typeof window.setWatch === "function") window.setWatch(false); MG.watchBreak(was, pdPerBreak() > 0); }
   // research: re-pair towers and tracks every few game seconds, as towers' cells run dry
   if (resAuto() && anyLab() && S.gameTime - (S.resPairAt || 0) > 3) { S.resPairAt = S.gameTime; resAutoFocus(); }
   // new contract: once it's available and this map has run 10% longer than the last one, before Mop-up starts
@@ -8192,6 +8193,7 @@ function sanitize(st) {
   st.contract = Object.assign({ n: 0, dustMult: 1, history: [] }, st.contract);
   delete st.auditPick; delete st.contract.audits; if (st.ach) delete st.ach.audits;   // v8: the retired corporate audits' leftovers in older saves
   st.auto = Object.assign(autoDefaults(), st.auto);
+  if (st.auto.mg === "batch") { st.auto.mg = "seen"; st.auto.mgAt = "full"; }   // Dec 4: "batches" became on screen + a full bank
   if (!st.mgPicked) { st.auto.mg = "manual"; st.mgPicked = 1; }   // the first v6 build defaulted breaks to autoplay; a loaded save starts on "leave them for me" (once)
   if (!st.unl || !Object.keys(st.unl).length) st.unl = st.map > 1 ? { all: true } : {};   // saves from before unlocks: keep everything open
   st.fieldLog = Array.isArray(st.fieldLog) ? st.fieldLog : [];
@@ -8581,7 +8583,7 @@ const T = {
   waveLen: 14, bossHold: 30, spawnSpan: 9, cooldown: 4,              // seconds
   hpGrow: 1.13, dmgGrow: 1.06, spillGrow: 1.10,   // spill: 1.08 → 1.10 (Nov 12) so deeper runs pay their way        // per wave
   depthHp: 25,                                         // enemy hp × (1 + depth / this)
-  battPerWave: 0.016, battHalfLife: 1800, battMax: 0.5, // charge added per wave (scaled), half-life in main-game s, boost at full charge
+  battPerWave: 0.016, battHalfLife: 7200, battMax: 0.5, // charge added per wave (scaled), half-life in main-game s, boost at full charge
   earnEvery: 3600, bankCap: 6, pay: 2, pdayPay: 3,   // V10: one run per hour of main-game time, paying double (personal days triple)
                           // time off: one run per 30 main-game minutes, up to 6 banked (any more is forfeited)
   permPerDecade: 0.25,                                 // permanent Conversion ×(1 + 0.25 per power of ten past 10 dirt cleared, lifetime): 100 → ×1.25, 1,000 → ×1.5
@@ -8625,7 +8627,7 @@ function bind() {   // point at this save's Meaner Gleaner (a new game or a load
   return G;
 }
 const depthNow = () => S.map || 1;
-function gagTune() { try { T.bankCap = (gagDone("chair") ? 7 : 6) + Math.floor(Math.min(BAL.mgBankPerPromoMax, (S && S.office && S.office.promos) || 0) * BAL.mgBankPerPromo); /* v9: +1 banked break per promotion, so longer runs don't mean more trips to the Break room */ T.battHalfLife = gagDone("earth") ? 1980 : 1800; if (G && G.up && T.mountsBase + G.up.mounts > T.mountsMax) G.up.mounts = T.mountsMax - T.mountsBase; } catch (e) {} }   // the chair and Earthrise gag perks; 9 mounts in all (Nov 16: the old 10th mount from contract 18 is gone)
+function gagTune() { try { T.bankCap = (gagDone("chair") ? 7 : 6) + Math.floor(Math.min(BAL.mgBankPerPromoMax, (S && S.office && S.office.promos) || 0) * BAL.mgBankPerPromo); /* v9: +1 banked break per promotion, so longer runs don't mean more trips to the Break room */ T.battHalfLife = gagDone("earth") ? 7920 : 7200; /* Dec 4: 2 h half-life (was 30 min), so a batch of breaks every ~7 h still leaves charge */ if (G && G.up && T.mountsBase + G.up.mounts > T.mountsMax) G.up.mounts = T.mountsMax - T.mountsBase; } catch (e) {} }   // the chair and Earthrise gag perks; 9 mounts in all (Nov 16: the old 10th mount from contract 18 is gone)
 const annexNow = () => Math.max(0, ...[0, 1, 2, 3].map(k => annexes(k)));   // the most annexes on any tower orbit the Gleaner
 // ================= derived numbers =================
 const mounts = () => T.mountsBase + G.up.mounts;
@@ -9046,7 +9048,7 @@ function renderStats() {
   $("boostTxt").textContent = `+${(boost() * 100).toFixed(1)}%`;
   $("battBar").style.width = (G.charge * 100).toFixed(1) + "%";
   $("chargeTxt").textContent = `${(G.charge * 100).toFixed(1)}%`;
-  $("halfTxt").textContent = `half-life ${Math.round(T.battHalfLife / 60)} min`;
+  { const hm = Math.round(T.battHalfLife / 60); $("halfTxt").textContent = `half-life ${Math.floor(hm / 60)}h${hm % 60 ? " " + (hm % 60) + "m" : ""}`; }
   const nextDec = Math.pow(10, Math.max(2, Math.floor(Math.log10(Math.max(1, G.cleared))) + 1));
   $("permTxt").textContent = `×${permMult().toFixed(3)}`;
   $("clearTxt").textContent = `${fmt(G.cleared)} → ×${(1 + T.permPerDecade * (Math.log10(nextDec) - 1)).toFixed(2)} at ${fmt(nextDec)}`;
@@ -9175,11 +9177,13 @@ function mgCheckUnlock() {
   }
 }
 function pdPerBreak() { const v = AP("pdays"); if (v === "never") return 0; if (v === "ball") return Infinity; const m = /^b(\d+)$/.exec(v || ""); return m ? +m[1] : BAL.pdaysPerBreak; }   // Nov 23: the player picks how many personal days autoplay plays before the vacation runs ("breaks" = the old 3)
+function mgAtN() { const cap = MG.cap(), v = AP("mg") === "batch" ? "full" : AP("mgAt"); return v === "full" ? cap : Math.max(1, Math.min(cap, parseInt(String(v).slice(1), 10) || 1)); }   // Dec 4: breaks wait until this many are banked
 function mgAutoBreak() {   // autoplay spends banked time off as it arrives, played out unseen
   if (pdPerBreak() > 0) { let n = 0, best = 0; const cap = pdPerBreak(); while (S.mg && S.mg.pdays > 0 && n < cap) { const p = MG.quickRun(true); if (!p) break; n++; best = Math.max(best, p.wave); }   // v9: personal days first
     if (n) mgToast(`Took ${n} personal day${n === 1 ? "" : "s"} (double spill): best wave ${best}.`); }
-  const r = MG.quickRun(); if (!r) return;
-  mgToast(`Took a break: the Meaner Gleaner held to wave ${r.wave}. Annex battery ${Math.round(r.charge * 100)}% (+${Math.round(r.charge * 50)}% annex power).`);
+  let r = null, k = 0, best = 0; while (S.mg && S.mg.bank > 0 && k < 20) { const q = MG.quickRun(); if (!q) break; r = q; k++; best = Math.max(best, q.wave); }   // Dec 4: every banked run, back to back
+  if (!r) return;
+  mgToast(`Took ${k === 1 ? "a break" : k + " breaks"}: the Meaner Gleaner held to wave ${best}. Annex battery ${Math.round(r.charge * 100)}% (+${Math.round(r.charge * 50)}% annex power).`);
 }
 // v9 Android app (Capacitor): Back pauses first; a second Back within 2 seconds saves and closes the app
 if (typeof window !== "undefined" && window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) {
@@ -10950,7 +10954,7 @@ function offSpeed() {   // the lobby's share of game speed: waiting-room chairs 
 // ---- autoplay settings and the Front desk ----
 // With BAL.deskGate on, each Front desk tier opens a group of autoplay settings (locked ones play at the defaults).
 // It's off while we test, so for now the desk's tiers decide what a promotion keeps.
-const DESK_GATE = { brain: 1, style: 1, glean: 1, layout: 1, hiring: 1, rakes: 1, canFirst: 1, research: 2, contracts: 3, summary: 3, promote: 3, office: 3, mg: 4, pdays: 4 };
+const DESK_GATE = { brain: 1, style: 1, glean: 1, layout: 1, hiring: 1, rakes: 1, canFirst: 1, research: 2, contracts: 3, summary: 3, promote: 3, office: 3, mg: 4, mgAt: 4, pdays: 4 };
 const deskLocked = (k) => !!(BAL.deskGate && DESK_GATE[k] && ofT("lobby.desk") < DESK_GATE[k]);
 // ---- the start of each contract (signing one, or a promotion) ----
 function officeRunStart() {
