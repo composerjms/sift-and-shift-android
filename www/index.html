@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sift &amp; Shift v11.2</title>
+<title>Sift &amp; Shift v11.3</title>
 <script>/* three.js r128, MIT license, bundled so the desktop app works offline */
 /**
  * @license
@@ -1035,7 +1035,7 @@ table.kvt td.n { text-align: left; }
 
 <div class="title-screen" id="titleScreen" role="dialog" aria-modal="true" aria-labelledby="tHead">
   <div class="title-card">
-    <h1 id="tHead">Sift &amp; Shift <span style="color:var(--gold)">v11.2</span></h1>
+    <h1 id="tHead">Sift &amp; Shift <span style="color:var(--gold)">v11.3</span></h1>
     <p class="note" id="tSub">Flatten the solar system, one layer at a time.</p>
     <div id="tBody"></div>
   </div>
@@ -1043,7 +1043,7 @@ table.kvt td.n { text-align: left; }
 <div class="wrap">
   <header class="top">
     <div class="brand">
-      <h1>Sift &amp; Shift <span style="color:var(--gold)">v11.2</span></h1>
+      <h1>Sift &amp; Shift <span style="color:var(--gold)">v11.3</span></h1>
       <span class="contract-chip" id="cChip" hidden><i id="cChipBar"></i><span id="cChipText"></span></span><span class="contract-chip promo-chip" id="pChip" hidden><i id="pChipBar"></i><span id="pChipText"></span></span>
       <span class="sub" id="subLine">Contract 1 · The Moon · Map <i>n</i> is <i>n</i>² layers deep, plus 2% more per map (map 50 is twice as deep). The board starts at 10×10 and can grow.</span>
     </div>
@@ -1458,7 +1458,8 @@ const BAL = {
     flex:   { base: 8000, growth: 3 },
   },
   xpBase: 40, xpGrowth: 1.35, // XP (= dirt removed) needed for level L -> L+1 = base * growth^(L-1)
-  swiftCap: 7,                // Swift's max rank at 1★ (+1 per star). Was 10
+  swiftCap: 7,                // Swift's max rank at 1★. V11.3 (Dec 3, James): +1 only at stars whose last digit is 0, 3, 5 or 8 (a nod to Pokémon's damage rounding thresholds), not every star
+  levelCap: 5,                // V11.3: the leveling skills (Even Hand, Even Handier, Flagger, Leveler) top out at 5, not specCap
   specCap: 3,                 // max rank for every other ranked spec (Finisher, Opener, Deep Suction...). Was 5
   fuseStar: 10,               // both sweepers need this star rank to fuse into a multi-tool
   fuseStarMin: 5,             // Refined fusion can lower the requirement down to this
@@ -1468,7 +1469,7 @@ const BAL = {
   perkLevels: [5, 10],        // a tool earns a perk point at each of these levels (again after every prestige)               // +50% XP for tools more than 1 level below crew average
   starSpeed: 1.06,            // each prestige star multiplies that tool's dig speed by this (v7: 1.05 → 1.06 alongside the star XP ramp)
   ttCrewGlean: 0.5,
-  promoteAt: 25, capStep: 5, capMax: 110, contractCap: true, overtimeMax: 0.25,   // Nov 17: the first promotion at contract 25, each one after needs 5 more (30, 35 … up to 110), and a run stops signing at that cap; maps past it are overtime (up to +25% points)
+  promoteAt: 25, capStep: 5, capMax: 110, contractCap: true, overtimeMax: 0.25, otFullMaps: 75, otFullMaps0: 10 * (Math.exp(2.5) - 1),   // Nov 17: the first promotion at contract 25, each one after needs 5 more (30, 35 … up to 110), and a run stops signing at that cap; maps past it are overtime (up to +25% points)
   officeGrow: 2, respecFee: 0.2, offlineRate: 0.5, offlineSpeed: 10, canDiv: 3, roomSet: [0.03, 0.06, 0.15], roomNb: 0.03, roomFloor: 0.05, deskGate: false,   // v8 the Office: promotions from contract 25; furniture tier k costs base × 2^k; redecorating past the free one keeps 80%; offline time plays at half speed; Front desk gating off while we test           // Gleanless Gauntlet: share of a cell's spill the crew vacuum up as they leave it
   ttLimit: 4 * 3600,          // Tech Testing: every trial run ends at lunch, four game hours after it starts
   hireMaps: 400,              // autoplay's hire scores: every map of this contract so far, dig phase only (Nov 16; was the last 3 maps, dig and mop-up)
@@ -1486,59 +1487,59 @@ const cellCount = () => W * H;
 const DIRS = { ttb: "Top", btt: "Bottom", ltr: "Left", rtl: "Right" };
 const SPECS = {
   single: [
-    { id: "swift", name: "Swift", max: 10, grows: true, desc: "+5% speed per rank (+1 max rank per star)" },
+    { id: "swift", name: "Swift", max: 10, grows: true, desc: "+5% speed per rank (opens once the other skills are maxed; +1 max rank at stars ending in 0, 3, 5 or 8)" },
     { id: "finisher", name: "Finisher", max: 5, desc: "+20% speed per rank on cells below 10%" },
     { id: "opener", name: "Opener", max: 5, desc: "+20% speed per rank on cells above 90%" },
     { id: "scavenger", name: "Scavenger", max: 1, fixed: true, perk: true, desc: "Picks isolated cells the big tools can't reach" },
     { id: "tidy", name: "Tidy", max: 1, fixed: true, perk: true, desc: "Only spills on every other cell it leaves" },
   ],
   gleaner: [
-    { id: "swift", name: "Swift", max: 10, grows: true, desc: "+5% travel speed per rank (+1 max rank per star)" },
+    { id: "swift", name: "Swift", max: 10, grows: true, desc: "+5% travel speed per rank (opens once the other skills are maxed; +1 max rank at stars ending in 0, 3, 5 or 8)" },
     { id: "suction", name: "Deep Suction", max: 5, desc: "+20% collecting speed per rank" },
     { id: "nozzle", name: "Wide Nozzle", max: 5, desc: "+10% of spill picked up per rank when passing over a cell" },
     { id: "near", name: "Near Reach", max: 1, fixed: true, perk: true, desc: "While collecting, also pulls spill from the 4 straight neighbors at 50% speed" },
     { id: "far", name: "Far Reach", max: 1, fixed: true, perk: true, desc: "While collecting, also pulls spill from the 4 diagonal neighbors at 25% speed" },
   ],
   ssweep: [
-    { id: "swift", name: "Swift", max: 10, grows: true, desc: "+7.5% speed per rank (+1 max rank per star)" },
+    { id: "swift", name: "Swift", max: 10, grows: true, desc: "+7.5% speed per rank (opens once the other skills are maxed; +1 max rank at stars ending in 0, 3, 5 or 8)" },
     { id: "finisher", name: "Finisher", max: 5, desc: "+30% speed per rank on cells below 10%" },
     { id: "opener", name: "Opener", max: 5, desc: "+30% speed per rank on cells above 90%" },
     { id: "teleport", name: "Teleport", max: 1, fixed: true, perk: true, desc: "Under 25% full, skips every other cell: twice the travel speed, no leak on skipped cells" },
     { id: "tidyplus", name: "Tidy+", max: 1, fixed: true, perk: true, desc: "Only spills on every third cell it leaves" },
   ],
   srake: [
-    { id: "swift", name: "Swift", max: 10, grows: true, desc: "+7.5% speed per rank (+1 max rank per star)" },
+    { id: "swift", name: "Swift", max: 10, grows: true, desc: "+7.5% speed per rank (opens once the other skills are maxed; +1 max rank at stars ending in 0, 3, 5 or 8)" },
     { id: "evenhandier", name: "Even Handier", max: 5, desc: "+30% leveling speed per rank" },
     { id: "deepertines", name: "Deeper Tines", max: 5, desc: "+22.5% digging speed per rank" },
     { id: "expanded", name: "Expanded Tines", max: 1, fixed: true, perk: true, desc: "Works 1×4 instead of 1×3 when it fits" },
     { id: "crevices", name: "Crevices", max: 1, fixed: true, perk: true, desc: "Can work a Z shape (4 cells, either rotation) when that fits" },
   ],
   rake: [
-    { id: "swift", name: "Swift", max: 10, grows: true, desc: "+5% speed per rank (+1 max rank per star)" },
+    { id: "swift", name: "Swift", max: 10, grows: true, desc: "+5% speed per rank (opens once the other skills are maxed; +1 max rank at stars ending in 0, 3, 5 or 8)" },
     { id: "evenhand", name: "Even Hand", max: 5, desc: "+20% leveling speed per rank" },
     { id: "deeptines", name: "Deep Tines", max: 5, desc: "+15% digging speed per rank" },
     { id: "longtines", name: "Long Tines", max: 1, fixed: true, perk: true, desc: "Works 1×3 instead of 1×2 when it fits" },
     { id: "pivot", name: "Pivot", max: 1, fixed: true, perk: true, desc: "Can turn sideways (2×1 or 3×1) when that fits better" },
   ],
   cross: [
-    { id: "swift", name: "Swift", max: 10, grows: true, desc: "+5% speed per rank (+1 max rank per star)" },
+    { id: "swift", name: "Swift", max: 10, grows: true, desc: "+5% speed per rank (opens once the other skills are maxed; +1 max rank at stars ending in 0, 3, 5 or 8)" },
     { id: "paver", name: "Paver", max: 5, desc: "+15% digging speed per rank" },
     { id: "flagger", name: "Flagger", max: 5, desc: "+20% leveling speed per rank" },
     { id: "detour", name: "Detour", max: 1, fixed: true, perk: true, desc: "When a full cross won't fit, can work a T (4 cells) instead of a straight line" },
   ],
   xchg: [
-    { id: "swift", name: "Swift", max: 10, grows: true, desc: "+5% speed per rank (+1 max rank per star)" },
+    { id: "swift", name: "Swift", max: 10, grows: true, desc: "+5% speed per rank (opens once the other skills are maxed; +1 max rank at stars ending in 0, 3, 5 or 8)" },
     { id: "paver", name: "Paver", max: 5, desc: "+15% digging speed per rank" },
     { id: "flagger", name: "Flagger", max: 5, desc: "+20% leveling speed per rank" },
     { id: "cloverleaf", name: "Cloverleaf", max: 1, fixed: true, perk: true, desc: "Adds the four diagonal corners next to the hub (a 3×3 core with arms)" },
   ],
   combine: [
-    { id: "swift", name: "Swift", max: 10, grows: true, desc: "+5% speed per rank (+1 max rank per star)" },
+    { id: "swift", name: "Swift", max: 10, grows: true, desc: "+5% speed per rank (opens once the other skills are maxed; +1 max rank at stars ending in 0, 3, 5 or 8)" },
     { id: "paver", name: "Paver", max: 5, desc: "+15% digging speed per rank" },
     { id: "flagger", name: "Flagger", max: 5, desc: "+20% leveling speed per rank" },
   ],
   multi: [
-    { id: "swift", name: "Swift", max: 10, grows: true, desc: "+5% speed per rank (+1 max rank per star)" },
+    { id: "swift", name: "Swift", max: 10, grows: true, desc: "+5% speed per rank (opens once the other skills are maxed; +1 max rank at stars ending in 0, 3, 5 or 8)" },
     { id: "deep", name: "Deep Digger", max: 5, desc: "+4% speed per rank for each footprint slot below 4×3" },
     { id: "leveler", name: "Leveler", max: 5, desc: "+25% rake speed per rank" },
     { id: "steady", name: "Steady Hand", max: 1, fixed: true, perk: true, desc: "+3% tolerance, this tool only" },
@@ -1546,11 +1547,12 @@ const SPECS = {
     { id: "gap", name: "Gap Filler", max: 5, desc: "+15% speed per rank while running a shrunken footprint" },
   ],
 };
+const LEVEL_SKILLS_INIT = ["evenhand", "evenhandier", "flagger", "leveler"];
 // prestige caps: Swift starts at BAL.swiftCap (+1 max rank per star, as before); every other ranked spec tops out at BAL.specCap.
 // 7/3/3 means 13 skill points (level 14) for the first prestige instead of 20 (level 21)
 for (const ty in SPECS) for (const sp of SPECS[ty]) {
   if (sp.fixed) continue;
-  if (sp.id === "swift") sp.max = BAL.swiftCap; else sp.max = Math.min(sp.max, BAL.specCap);
+  if (sp.id === "swift") sp.max = BAL.swiftCap; else sp.max = Math.min(sp.max, LEVEL_SKILLS_INIT.includes(sp.id) ? BAL.levelCap : BAL.specCap);
 }
 
 let S;                 // persistent state
@@ -4554,7 +4556,10 @@ function buildFusionPanel() {
   }
   return box;
 }
-const specMax = (t, s) => s.grows ? s.max + t.star - 1 : s.max;   // only Swift grows with stars
+const swiftStars = (star) => { let n = 0; for (let k = 2; k <= star; k++) if ([0, 3, 5, 8].includes(k % 10)) n++; return n; };   // V11.3: stars that raise Swift's cap
+const specMax = (t, s) => s.grows ? s.max + swiftStars(t.star) : s.max;   // only Swift grows with stars
+const LEVEL_SKILLS = ["evenhand", "evenhandier", "flagger", "leveler"];
+const swiftLocked = (t) => SPECS[t.type].some(x => !isPerk(x) && !x.grows && (t.spec[x.id] || 0) < specMax(t, x));   // V11.3: Swift opens once every other skill is maxed
 function canPrestige(t) {
   if (!SPECS[t.type].filter(s => !isPerk(s)).every(s => (t.spec[s.id] || 0) >= specMax(t, s))) return false;
   if (t.type === "multi" && !TUPS.every(u => u.max(t))) return false;
@@ -4566,12 +4571,13 @@ function prestige(t) {
   for (const n of [2, 3, 5, 10, 15, 20]) if (t.star === n) firstTime(`first ${n}★ unit`);
   if ((t.type === "single" || isR(t)) && t.star === fuseReq()) needCrewRebuild = true;
   boardVer++;
-  toast(`${shown(t)} prestiged to ${t.star}★. Dig speed now ×${Math.pow(starSp(t), t.star - 1).toFixed(2)}, and Swift gained +1 max rank.`);
+  toast(`${shown(t)} prestiged to ${t.star}★. Dig speed now ×${Math.pow(starSp(t), t.star - 1).toFixed(2)}, ${[0, 3, 5, 8].includes(t.star % 10) ? " Swift gained +1 max rank." : ""}`);
   return true;
 }
 function addSpec(t, s) {
   const perk = isPerk(s), have = perk ? (t.perkPts || 0) : t.points;   // perks cost perk points, everything else skill points
   if (t.base < 0 || have < 1 || (t.spec[s.id] || 0) >= specMax(t, s)) return false;
+  if (s.grows && swiftLocked(t)) return false;   // V11.3: Swift comes last
   t.spec[s.id] = (t.spec[s.id] || 0) + 1;
   if (perk) t.perkPts--; else t.points--;
   boardVer++; return true;
@@ -4623,7 +4629,7 @@ function updateCrew() {
     e.status.textContent = statusText(t);
     e.stat.textContent = `${fmt(t.rate)}/s · ${fmt(t.removed)} removed`;
     e.rks.forEach(r => { const s = SPECS[t.type].find(x => x.id === r.dataset.rk); r.textContent = `${t.spec[s.id] || 0}/${specMax(t, s)}`; });
-    e.sps.forEach(b => { const s = SPECS[t.type].find(x => x.id === b.dataset.sp); b.disabled = t.base < 0 || (isPerk(s) ? (t.perkPts || 0) < 1 : t.points < 1) || (t.spec[s.id] || 0) >= specMax(t, s); });
+    e.sps.forEach(b => { const s = SPECS[t.type].find(x => x.id === b.dataset.sp); const lock = s.grows && swiftLocked(t); b.disabled = lock || t.base < 0 || (isPerk(s) ? (t.perkPts || 0) < 1 : t.points < 1) || (t.spec[s.id] || 0) >= specMax(t, s); b.title = lock ? "Swift opens once every other skill is maxed" : ""; });
     const ready = canPrestige(t) && t.base >= 0;
     e.card.classList.toggle("ready", ready);
     e.prest.disabled = !ready;
@@ -7233,7 +7239,7 @@ function promoProgress() {
   if (!S || !S.contract || S.trial || !BAL.contractCap) return null;
   const cap = contractCap(), H = S.contract.history || [], n = S.contract.n;
   let late = 0; H.forEach((h, i) => { late += Math.max(0, (h.map || 0) - contractMapAt(i)); }); late = H.length ? late / H.length : 0;
-  const pm = AP("promote"), ot = pm === "asap" ? 0 : pm === "ot20" ? 20 : pm === "ot50" ? 50 : Math.ceil(10 * (Math.exp(BAL.overtimeMax / 0.1) - 1));
+  const pm = AP("promote"), ot = pm === "asap" ? 0 : pm === "ot20" ? 20 : pm === "ot50" ? 50 : BAL.otFullMaps;
   let total = 0, done = 0;
   for (let i = 0; i < cap; i++) {
     const last = i === cap - 1, plan = last ? contractMapAt(i) + ot : Math.round(contractMapAt(i) + late);
@@ -8617,7 +8623,10 @@ function gagTune() { try { T.bankCap = (gagDone("chair") ? 7 : 6) + Math.floor(M
 const annexNow = () => Math.max(0, ...[0, 1, 2, 3].map(k => annexes(k)));   // the most annexes on any tower orbit the Gleaner
 // ================= derived numbers =================
 const mounts = () => T.mountsBase + G.up.mounts;
-const hullMax = () => T.hullBase * Math.pow(T.hullGrow, G.up.hull);
+/* Dec 3 (James): each Hull level grows a little more for every promotion completed, +0.5% a promotion, capped at +10% (p20) */
+const hullBonus = () => Math.min(0.10, 0.005 * ((typeof S !== "undefined" && S && S.office && S.office.promos) || 0));
+const hullGrowNow = () => T.hullGrow * (1 + hullBonus());
+const hullMax = () => T.hullBase * Math.pow(hullGrowNow(), G.up.hull);
 const clockMult = () => Math.pow(T.clockPer, G.up.clock || 0);   // Overclock: every attachment at once
 const attDmg = (k) => Math.pow(1.22, G.up.att[k]) * clockMult();    // damage multiplier
 const attRate = (k) => Math.pow(1.05, G.up.att[k]);   // fire rate multiplier
@@ -8859,7 +8868,7 @@ function autoplay0() {
   // swap the late unlocks in once they appear (one each)
   for (let g = 0; g < 10; g++) {
     const extra = [["armor", 1.2], ["coneW", 1.5], ["coneL", 1.5], ["moons", 1.3], ["moonDmg", 1.4], ["orbit", 2], ["head", 0.8], ...(G.load.slice(0, mounts()).includes("shaker") ? [["blast", 1.6]] : [])].filter(([id]) => !MAXLV[id] || G.up[id] < MAXLV[id]).map(([id, w]) => [id, cost[id]() * w]);
-    const opts = [...((G.up.clock || 0) < MAXLV.clock ? [["clock", cost.clock()]] : []), ["hull", cost.hull() * 1.1], ...(G.up.regen < MAXLV.regen ? [["regen", cost.regen() * 1.6]] : []), ...(G.up.mounts < T.mountsMax - T.mountsBase ? [["mounts", cost.mounts() * 0.7]] : []), ...extra,
+    const opts = [...((G.up.clock || 0) < MAXLV.clock ? [["clock", cost.clock()]] : []), ["hull", cost.hull() * 1.1 * (1 + hullBonus() * 10)], ...(G.up.regen < MAXLV.regen ? [["regen", cost.regen() * 1.6]] : []), ...(G.up.mounts < T.mountsMax - T.mountsBase ? [["mounts", cost.mounts() * 0.7]] : []), ...extra,
       ...[...new Set(G.load.slice(0, mounts()))].map(k => ["att:" + k, cost.att(k)])].sort((a, b) => a[1] - b[1]);
     if (!buy(opts[0][0])) { G.saving = opts[0][0]; return; }
   }
@@ -8878,7 +8887,7 @@ function buy(id) {
   G.spill -= c;
   if (id.startsWith("att:")) G.up.att[id.slice(4)]++; else G.up[id]++;
   try { logEv("brk-buy", { what: id, lv: id.startsWith("att:") ? G.up.att[id.slice(4)] : G.up[id], cost: c, by: mgAping ? "auto" : "you" }); } catch (e) {}
-  if (id === "hull") R.hp += hullMax() - hullMax() / T.hullGrow;
+  if (id === "hull") R.hp += hullMax() - hullMax() / hullGrowNow();
   fillMounts();
   if (built) renderLoadout(); return true;   // (no panels when autoplay plays a break unseen)
 }
@@ -8998,7 +9007,7 @@ function renderShop() {
   const pct = (v) => Math.round(v * 100) + "%";
   const bottom = [
     ["clock", `Overclock ${G.up.clock || 0} / ${MAXLV.clock}`, `every attachment ×${clockMult().toFixed(2)} → ×${(clockMult() * T.clockPer).toFixed(2)} damage`],
-    ["hull", `Hull ${G.up.hull}`, `${fmt(hullMax())} → ${fmt(hullMax() * T.hullGrow)} hull`],
+    ["hull", `Hull ${G.up.hull}`, `${fmt(hullMax())} → ${fmt(hullMax() * hullGrowNow())} hull${hullBonus() ? ` (×${hullGrowNow().toFixed(3)} a level, +${(hullBonus() * 100).toFixed(1)}% from promotions)` : ""}`],
     ["regen", `Self-repair ${G.up.regen}`, `${fmt(regenRate())} → ${fmt(regenRate(G.up.regen + 1))} hull/s`],
     ["head", `Head start ${G.up.head}`, `start at wave ${Math.max(1, headWave())} → ${Math.max(1, Math.floor(G.best * T.headPer * (G.up.head + 1)))} (${Math.round(T.headPer * 100 * G.up.head)}% → ${Math.round(T.headPer * 100 * (G.up.head + 1))}% of best ${G.best}); skipped waves pay out`],
     ["armor", `Defense ${G.up.armor} / ${MAXLV.armor}`, `hits for ${pct(armorMult())} → ${pct(armorMult() * T.armorPer)}`],
@@ -9140,7 +9149,7 @@ function personalDay() {   // one per contract signed once the Break room exists
   G.pdays++; const line = PDAY_LINES[G.pdaysGiven] || "You got another day. Whatever. It's all automated anyways.";
   G.pdaysGiven++; return line;
 }
-return { cap: () => (gagTune(), T.bankCap), nextIn: () => (bind(), G.bank >= T.bankCap ? -1 : Math.max(0, T.earnEvery - G.workT)), bind, work, open: openRoom, close, frame, quickRun, watchBreak, unlock, personalDay, isOpen: () => open, run: () => R, redraw: () => built && draw(),
+return { hullInfo: () => (bind(), { lv: G.up.hull, grow: hullGrowNow(), bonus: hullBonus(), max: hullMax() }), cap: () => (gagTune(), T.bankCap), nextIn: () => (bind(), G.bank >= T.bankCap ? -1 : Math.max(0, T.earnEvery - G.workT)), bind, work, open: openRoom, close, frame, quickRun, watchBreak, unlock, personalDay, isOpen: () => open, run: () => R, redraw: () => built && draw(),
   boost: () => (bind(), boost()), permMult: () => (bind(), permMult()), state: () => bind() };
 })();
 function mgToast(text) {
@@ -9518,6 +9527,7 @@ function applyLoaded(obj) {
   mapAcc = { single: {}, multi: {}, rake: {}, gleaner: {}, ssweep: {}, srake: {}, cross: {}, xchg: {}, combine: {} }; mapReal = 0; mapAuto = false; mapBuys = []; mapSpend = {};
   rateAcc = 0; rateWin = 0; totalRate = 0; paceSecs = 0;
   autoplay = !!S.autoplayOn; syncAutoBtn();
+  try { for (const t of S.tools) { const sw = SPECS[t.type] && SPECS[t.type].find(x => x.grows); if (!sw || !t.spec) continue; const mx = specMax(t, sw), have = t.spec.swift || 0; if (have > mx) { t.spec.swift = mx; t.points = (t.points || 0) + have - mx; } } } catch (e) {}   // V11.3: Swift above its new cap comes back as skill points
   buildUpgrades(); buildCrew(); updateLogBox(); updateStats(); render(); renderReportPane(); showReports();
   setPaused(true); save();
 }
@@ -10954,7 +10964,7 @@ const promoAt = () => Math.min(BAL.capMax, BAL.promoteAt + BAL.capStep * ((S && 
 const contractCap = () => BAL.contractCap ? promoAt() : Infinity;
 const atCap = () => !(S && S.trial) && contractsSigned() >= contractCap() - 1;   // Nov 28: the cap contract is the run's last: you stay on it (it never signs); reaching its sign map completes it
 const overtimeMaps = () => atCap() ? Math.max(0, S.map - contractMapNow()) : 0;   // maps past the one that would have opened the next contract
-const overtimeB = () => Math.min(BAL.overtimeMax, 0.1 * Math.log(1 + overtimeMaps() / 10));   // +7% at 10 maps, +11% at 20, tapering to the +25% ceiling
+const overtimeB = () => Math.min(BAL.overtimeMax, 0.1 * Math.log(1 + overtimeMaps() * BAL.otFullMaps0 / BAL.otFullMaps / 10));   // V11.3 (Dec 3, James): the same curve squeezed so the +25% ceiling comes at 75 maps, not 112
 const promoBase = () => { const c = contractsDone(); let h = 0; try { h = housesDone(); } catch (e) {} return c * (1 + h / 25); };
 const promoPts = () => Math.round(promoBase() * (1 + overtimeB()));
 const capDone = () => atCap() && (contractsSigned() >= contractCap() || S.map >= contractMapNow());   // the cap contract is complete (old saves already signed past it count too)
@@ -11239,7 +11249,7 @@ function officeUiTick() {
 // Every line has: at (clock time), e (what happened), r (the run id: a new game gets a new one, promotions keep it),
 // c (contract), m (map), g (game seconds); during Tech Testing also tr (the trial). Each file starts with a "day" line
 // (written whenever a session first writes to that file) giving the version, slot, run id, promotion and where things stood.
-const LOG_V = "v11.2";   /* V11 stage builds: v11.1 = Stage 1 (hiring, SarahJane) */
+const LOG_V = "v11.3";   /* V11 stage builds: v11.1 = Stage 1 (hiring, SarahJane) */
 let logBuf = [], logHeadKey = "", apNow = false, userAct = false;   // userAct: inside a click or key press (Nov 18: picks autoplay makes outside its own turn were being logged as yours)
 for (const ev of ["click", "keydown", "change"]) window.addEventListener(ev, () => { userAct = true; setTimeout(() => { userAct = false; }, 0); }, true);
 const logStat = { lines: 0, bytes: 0, last: "", fails: 0, where: "" };   // what this session has written (shown on the Stats tab)   // apNow: autoplay is the one buying
