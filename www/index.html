@@ -1874,9 +1874,9 @@ function slotGrow() {   // V11.1: all slots full (and the schedule allows it): o
   if (!S || !S.tools) return; const open = Math.max(BAL.perBase, S.slotOpen || BAL.perBase);
   if (open < perBaseSched() && slotsUsed() >= open * S.bases) S.slotOpen = open + 1;
 }
-const contractStepFor = (k) => { const J = jobBoards(); if (k <= 10) return 1; if (k <= 20) return J.f4 ? 1 : 2;   // V11.2: the Job board rooms. Floor 2: no rise every 50 contracts; floor 3: the third step −1; floor 4: the second and third steps −1. All three = +1/+1/+1, no rise.
+const contractStepFor = (k) => { const J = jobBoards(); if (k <= 10) return 1; if (k <= 20) return J.f4 ? 1 : 2;   // V11.2 (Dec 3, chained): the Job board rooms open in order up the building. Floor 2: the third step −1; floor 3: no rise every 50 contracts; floor 4: the second and third steps −1. All three = +1/+1/+1, no rise.
   for (const [upTo, st] of BAL.contractEarlySteps || []) if (k <= upTo) return st;
-  return Math.max(1, BAL.contractStep - (J.f3 ? 1 : 0) - (J.f4 ? 1 : 0)) + (J.f2 ? 0 : Math.floor(k / BAL.contractStepEvery)); };
+  return Math.max(1, BAL.contractStep - (J.f2 ? 1 : 0) - (J.f4 ? 1 : 0)) + (J.f3 ? 0 : Math.floor(k / BAL.contractStepEvery)); };
 const jobBoards = () => { const O = S && S.office, o = (O && O.opened) || {}; return { f2: !!o.jb2, f3: !!o.jb3, f4: !!o.jb4 }; };   // the step after contract k is signed
 const contractShift = () => Math.max(0, BAL.contractShift0 - ((S && S.office && S.office.promos) || 0));   // V10: the first runs open every contract earlier (−4 at promotion 0, −3 at 1 … none from 4)
 const contractMapAt = (n) => { let m = BAL.contractMap - contractShift(); for (let k = 1; k <= n; k++) m += contractStepFor(k); return m; };   // n = contracts signed
@@ -10812,9 +10812,9 @@ const ROOMS = [
     { id: "trophy", name: "Trophy shelf", tiers: ["Shelf", "Trophy case", "Hall of trophies"], base: 20, layer: "Mult", fx: (t) => `Achievement boosts ×${(1 + 0.25 * t).toFixed(2)}` },
     { id: "gym", name: "Gym", tiers: ["Treadmill", "Weights", "Full gym"], base: 150, need: 45, layer: "Rate", fx: (t) => `Game speed +${(0.02 * t).toFixed(2)}% per Break room level bought` },
   ] },
-  { id: "jb2", name: "Job board", floor: 2, stat: "", jb: true, about: "A room with one thing in it: the Job board for floor 2. Opening it is the whole boost: the maps a contract needs stop rising every 50 contracts. No points to spend here.", pieces: [] },   // V11.2: the Job board, split across floors 2–4 (James, Dec 1)
-  { id: "jb3", name: "Job board", floor: 3, stat: "", jb: true, about: "The Job board for floor 3. Opening it is the whole boost: from contract 21 on, each contract needs one map fewer than before (the third step of the ladder drops by 1). No points to spend here.", pieces: [] },
-  { id: "jb4", name: "Job board", floor: 4, stat: "", jb: true, about: "The Job board for floor 4. Opening it is the whole boost: from contract 11 on, each contract needs one map fewer (the second and third steps of the ladder drop by 1). No points to spend here.", pieces: [] },
+  { id: "jb2", name: "Job board", floor: 2, stat: "", jb: true, about: "A room with one thing in it: the first Job board. Opening it is the whole boost: from contract 21 on, each contract needs one map fewer than before (the third step of the ladder drops by 1). The Job boards open in order up the building. No points to spend here.", pieces: [] },   // V11.2: the Job board, split across floors 2–4 and opened in order (James, Dec 1 and Dec 3)
+  { id: "jb3", name: "Job board", floor: 3, stat: "", jb: true, about: "The second Job board (opens after floor 2's). Opening it is the whole boost: the maps a contract needs stop rising every 50 contracts. No points to spend here.", pieces: [] },
+  { id: "jb4", name: "Job board", floor: 4, stat: "", jb: true, about: "The third Job board (opens after floor 3's). Opening it is the whole boost: from contract 11 on, each contract needs one map fewer again (the second and third steps drop by 1). With all three, every contract needs just one map more than the last. No points to spend here.", pieces: [] },
   { id: "corner", name: "Corner Office", floor: 5, stat: "", about: "Contract caps, overtime and promotion points. Not built yet: we'll design it once a run gets there.", soon: true, pieces: [] },
 ];
 const ROOM_BY = Object.fromEntries(ROOMS.map(r => [r.id, r]));
@@ -10845,7 +10845,8 @@ const deskFloor = (O = officeS()) => Math.min(5, O.promos + 1);
 const keysEarned = (O = officeS()) => OFFICE_KEYS.filter(p => p <= O.promos).length;
 const keysLeft = (O = officeS()) => Math.max(0, keysEarned(O) - Object.keys(O.opened).length);
 const floorOpenN = (f, O = officeS()) => f <= 1 ? Infinity : ROOMS.filter(r => r.floor === f && !r.soon && O.opened[r.id]).length;   // V11.2: built floor by floor
-const towerOk = (r, O = officeS()) => r.id !== "lobby" && !r.soon && !O.opened[r.id] && floorOpenN(r.floor, O) + 1 <= floorOpenN(r.floor - 1, O);
+const jbPrev = (r) => r.jb && r.floor > 2 ? "jb" + (r.floor - 1) : null;   // V11.2 (Dec 3): Job boards open in order, floor 2 → 3 → 4
+const towerOk = (r, O = officeS()) => r.id !== "lobby" && !r.soon && !O.opened[r.id] && floorOpenN(r.floor, O) + 1 <= floorOpenN(r.floor - 1, O) && (!jbPrev(r) || !!O.opened[jbPrev(r)]);
 const roomOpen = (id) => id === "lobby" || !!(S.office && S.office.opened[id]);
 const pieceCost = (p, t) => Math.round(p.base * Math.pow(BAL.officeGrow, t));
 // the cache: everything the game reads many times a second, rebuilt when the office or the contract changes
@@ -11139,6 +11140,7 @@ function renderOffice() {
     if (r.id === "lobby") return { open: true };
     if (r.soon) return { open: false, sign: "COMING LATER", note: r.about };
     if (O.opened[r.id]) return { open: true };
+    if (jbPrev(r) && !O.opened[jbPrev(r)]) return { open: false, sign: `JOB BOARD ${r.floor - 1} FIRST`, note: `The Job boards open in order up the building. Open the Job board on floor ${r.floor - 1} first.` };
     if (!towerOk(r, O)) return { open: false, sign: `FLOOR ${r.floor - 1} FIRST`, note: `The Office is built floor by floor: a floor can't have more rooms open than the one below it. Open another room on floor ${r.floor - 1} first.` };   // V11.2
     if (kl > 0) return { open: false, sign: "USE A KEY", note: "You have a room key: open this room with it.", can: true };
     return { open: false, sign: "FOR LEASE", note: nextKey ? `Next room key at promotion ${nextKey}.` : "No more room keys." };
