@@ -7258,16 +7258,19 @@ function avgContractSecs() {   /* the last five signed contracts' game time */
 function promoTimeLeft(cap, ot) {   /* game seconds left: contracts at this run's recent average, then the overtime, map by map by depth */
   const H = S.contract.history || [], n = S.contract.n, curStart = H.length ? H[H.length - 1].at : 0, el = S.gameTime - curStart, capMap = contractMapAt(cap - 1);
   let avgC = avgContractSecs(); if (!avgC) { const plan = contractMapAt(n); avgC = S.map > 1 ? el * plan / (S.map - 1) : null; } if (!avgC) return null;
+  // Dec 3: the rest of this contract by how far through its maps you are, weighted by depth (later maps are deeper), so the estimate runs smoothly to 0 at the sign map
+  const restOfThis = () => { const plan = Math.max(S.map, contractMapAt(n)); let done = 0, all = 0; for (let m = 1; m <= plan; m++) { const d = depthOf(m); all += d; if (m < S.map) done += d; }
+    const p = all ? done / all : 0, w = Math.min(1, p / 0.5), pace = p > 0 ? el / p : avgC, total = w * pace + (1 - w) * avgC; return Math.max(0, total * (1 - p)); };
   let left = 0;
-  if (n < cap - 1) left += Math.max(0.1 * avgC, avgC - el) + (cap - 2 - n) * avgC + avgC;   // the rest of this contract, the ones between, the cap contract up to its completion map
-  else if (S.map < capMap) left += Math.max(0.1 * avgC, avgC - el);
+  if (n < cap - 1) left += restOfThis() + (cap - 2 - n) * avgC + avgC;   // the rest of this contract, the ones between, the cap contract up to its completion map
+  else if (S.map < capMap) left += restOfThis();
   if (!ot) return left;
   const from = Math.max(capMap + 1, n === cap - 1 ? S.map : 0), last = capMap + ot; if (from > last) return left;
   const prev = ((officeS().runs) || []).slice().reverse().find(r => r.ot != null && r.avgC);
   const MT = (S.mapTimes || []).filter(m => m.time > 0).slice(0, 5), k = MT.length ? MT.reduce((a, m) => a + m.time / depthOf(m.map), 0) / MT.length : null;   // game seconds per unit of depth, recent maps
   if (n === cap - 1 && S.map > capMap && k) { for (let m = from; m <= last; m++) left += k * depthOf(m); return left; }   // in overtime: the crew is what it will be
   if (prev) return left + prev.ot * (ot / Math.max(1, prev.otMaps || ot)) * (avgC / prev.avgC);   // before it: last promotion's overtime, scaled to this run's pace
-  if (k) for (let m = from; m <= last; m++) left += k * depthOf(m);   // no history yet: today's crew, so this runs long early on
+  return left + avgC * ((last - from + 1) / Math.max(1, capMap)) * 3;   // Dec 3: no history yet (a new company): overtime ≈ 3× a contract's time per map (its maps are deeper), never today's small crew projected onto them
   return left;
 }
 let promoRate = [];   /* (real ms, game s) samples for the real-time estimate */
