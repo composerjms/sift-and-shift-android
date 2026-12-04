@@ -1196,6 +1196,7 @@ THE SOFTWARE.</pre></details>
     <div><span class="lbl">Money</span><span class="val big" id="rDust">0</span></div>
     <div><span class="lbl">Dirt carried</span><span class="val" id="rCarry">0</span></div>
     <div><span class="lbl" title="Promotion – contract – map">Prom-Cont-Map</span><span class="val" id="rMap">0-1-1</span></div>
+    <div><span class="lbl" title="Houses finished on your old lots: on schedule, plus any the bricks built early. Each one adds to promotion points.">Houses</span><span class="val" id="rHouses">0</span></div>
     <div><span class="lbl" title="Layers of dirt still on the board, across every cell">Layers remaining</span><span class="val" id="rDepth">—</span></div>
     <div><span class="lbl">Cleared</span><span class="val" id="rProg">0%</span></div>
     <div><span class="lbl">Dirt / sec</span><span class="val" id="rRate">0</span></div>
@@ -7284,7 +7285,8 @@ function updatePromoChip() {
   const P = promoBarOn && inGame ? promoProgress() : null; chip.hidden = !P; if (!P) return;
   const hm = (x) => { x = Math.round(x / 60); return x >= 60 ? `${Math.floor(x / 60)}h ${String(x % 60).padStart(2, "0")}m` : `${x}m`; }, rr = promoRealRate();
   const tl = P.left != null ? ` · time ${((S.gameTime / (S.gameTime + P.left)) * 100).toFixed(0)}%, ~${hm(P.left)} game left${rr ? ` ≈ ${hm(P.left / rr)} real at ${rr.toFixed(1)}×` : ""}` : "";
-  const t = `Promotion: maps ${(P.frac * 100).toFixed(1)}% (${P.done.toLocaleString()} of ~${P.total.toLocaleString()}) · contract ${P.c} of ${P.cap}${P.ot ? ` + ${P.ot} OT` : ""}${tl}`;
+  let pt = ""; try { const c = contractsDone(), h = housesDone(); pt = ` · points now ${promoPts()} = ${c} contracts × (1 + ${h} houses ÷ 25)${overtimeB() ? ` × ${(1 + overtimeB()).toFixed(3)} overtime` : ""}`; } catch (e) {}   // Dec 4 (admin): what a promotion would pay right now
+  const t = `Promotion: maps ${(P.frac * 100).toFixed(1)}% (${P.done.toLocaleString()} of ~${P.total.toLocaleString()}) · contract ${P.c} of ${P.cap}${P.ot ? ` + ${P.ot} OT` : ""}${tl}${pt}`;
   document.getElementById("pChipText").textContent = t; chip.title = t; document.getElementById("pChipBar").style.width = (P.frac * 100).toFixed(1) + "%";
 }
 function contractStatus() {
@@ -7498,6 +7500,7 @@ function renderReadout(force) {
   const left = remaining();
   if (S.phase === "recall") { const el = document.getElementById("rEta"); el.textContent = "Recall"; el.dataset.h = ""; }
   else { const g = mapEta(); two("rEta", g, g == null ? null : realOf(g)); }
+  try { const el = document.getElementById("rHouses"); if (el && S) { const n = housesNatural(), all = housesDone(), b = Math.max(0, all - n); const t = b ? `${all} (${n} on schedule, ${b} from bricks)` : `${all}`; if (el.textContent !== t) el.textContent = t; } } catch (e) {}   // Dec 4
   try { if (S && S.contract && !S.trial && S.capAt == null && atCap() && S.map >= contractMapNow()) S.capAt = S.gameTime; updatePromoChip(); } catch (e) {}   // Dec 3: when the cap contract completed, for next promotion's overtime estimate
   { const cs = contractStatus(), chip = document.getElementById("cChip"), wc = document.getElementById("watchContract");
     chip.hidden = !cs; wc.hidden = !cs;
