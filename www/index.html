@@ -1469,7 +1469,7 @@ const BAL = {
   perkLevels: [5, 10],        // a tool earns a perk point at each of these levels (again after every prestige)               // +50% XP for tools more than 1 level below crew average
   starSpeed: 1.06,            // each prestige star multiplies that tool's dig speed by this (v7: 1.05 → 1.06 alongside the star XP ramp)
   ttCrewGlean: 0.5,
-  promoteAt: 25, capStep: 5, capMax: 110, contractCap: true, overtimeMax: 0.25, otFullMaps: 75, otFullMaps0: 10 * (Math.exp(2.5) - 1),   // Nov 17: the first promotion at contract 25, each one after needs 5 more (30, 35 … up to 110), and a run stops signing at that cap; maps past it are overtime (up to +25% points)
+  promoteAt: 25, capStep: 5, capMax: 110, contractCap: true, overtimeMax: 0.25, otFullMaps: 75, otFullMaps0: 10 * (Math.exp(2.5) - 1), otBrickMult: 2.6,   // the full 112 overtime maps dug 2.3–3.1× the dirt of their first 75 (Harry p0, p2, SarahJane p4), so overtime bricks ×2.6 keep the houses (and points)   // Nov 17: the first promotion at contract 25, each one after needs 5 more (30, 35 … up to 110), and a run stops signing at that cap; maps past it are overtime (up to +25% points)
   officeGrow: 2, respecFee: 0.2, offlineRate: 0.5, offlineSpeed: 10, canDiv: 3, roomSet: [0.03, 0.06, 0.15], roomNb: 0.03, roomFloor: 0.05, deskGate: false,   // v8 the Office: promotions from contract 25; furniture tier k costs base × 2^k; redecorating past the free one keeps 80%; offline time plays at half speed; Front desk gating off while we test           // Gleanless Gauntlet: share of a cell's spill the crew vacuum up as they leave it
   ttLimit: 4 * 3600,          // Tech Testing: every trial run ends at lunch, four game hours after it starts
   hireMaps: 400,              // autoplay's hire scores: every map of this contract so far, dig phase only (Nov 16; was the last 3 maps, dig and mop-up)
@@ -3245,7 +3245,7 @@ const brickMult = () => (BAL.brickValue + BAL.brickValuePer * (S.up.kiln || 0)) 
 const masonAt = (b) => b >= 0 && b < (S.masons || 0);
 function pressBricks(b, amt) {   // spill sold at a base with a mason: part of it becomes bricks. Returns the extra money it's worth.
   if (!masonAt(b) || amt <= 0) return 0;
-  const bricks = amt * pressShare();
+  const bricks = amt * pressShare() * (overtimeMaps() > 0 ? BAL.otBrickMult : 1);   // V11.3: overtime is 75 maps, not 112; its bricks count ×2.6 so the houses (and points) stay the same
   S.bricks = (S.bricks || 0) + bricks; S.bricksMap = (S.bricksMap || 0) + bricks;
   brickHouseCheck();
   return bricks * (brickMult() - 1) * salePrice();
