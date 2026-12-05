@@ -7996,7 +7996,8 @@ const ACH_SERIES = [   // K9 (Dec 4): twenty steps a series, about one a promoti
 ];
 ACH_SERIES.forEach(sr => sr.list.forEach((a, k) => { a.id = sr.id + (k + 1); a.series = sr; a.w = sr.list.length === 20 ? (k < 7 ? 2 : k < 14 ? 1 : k < 19 ? 0.5 : 3.5) : 1; }));   // K9: a tier's weight in %: 2 for tiers 1-7, 1 for 8-14, 0.5 for 15-19, 3.5 for finishing the series; 1 in the short series
 const ACH_BY_ID = {}; ACH_SERIES.forEach(sr => sr.list.forEach(a => { ACH_BY_ID[a.id] = a; }));
-const achSerW = (sr) => sr.list.reduce((a, x) => a + (achGot(x) ? x.w : 0), 0);   // this run's boost for one series, in %
+let achWV = 0, achWAt = null, achWC = null;   // Dec 5: the per-series sums are cached until an achievement changes (achB runs thousands of times a second)
+const achSerW = (sr) => { const A = S && S.ach && S.ach.got; if (!achWC || achWAt !== A || achWC.v !== achWV) { achWC = { v: achWV }; achWAt = A; for (const x of ACH_SERIES) achWC[x.id] = x.list.reduce((a, y) => a + (achGot(y) ? y.w : 0), 0); } return achWC[sr.id] || 0; };   // this run's boost for one series, in %
 const lifeO = () => { try { const O = officeS(); if (!O.life) O.life = { res: 0, fused: 0 }; return O.life; } catch (e) { return { res: 0, fused: 0 }; } };
 const lifeRes = () => (lifeO().res || 0) + resLevels();   // K9: research levels, every run added up
 const lifeFused = () => (lifeO().fused || 0) + (S.fused || 0);   // K9: fusions, every run added up
@@ -8012,7 +8013,7 @@ const achHire = () => 2 - achB("hire");
 // achievement speed: every achievement earned (this save's, plus Off the Record on this computer) adds 1% game speed
 const achCount = () => ACH_SERIES.reduce((a, sr) => a + sr.list.filter(achGot).length, 0);
 const achEverN = () => { const t = Date.now(); if (achEverN.t && t - achEverN.t < 1000) return achEverN.v; let n = 0; try { const E = achEver(); for (const id in E) n++; for (const a of ACH_SERIES.find(x => x.secret).list) if (achGot(a)) n++; } catch (e) { n = achCount(); } achEverN.t = t; return (achEverN.v = Math.max(n, achCount())); };   // V10: every achievement ever earned keeps its game speed
-const achEverW = () => { let w = 0; try { const E = achEver(); for (const id in E) w += ACH_BY_ID[id] ? ACH_BY_ID[id].w : 1; for (const a of ACH_SERIES.find(x => x.secret).list) if (achGot(a)) w += 1; } catch (e) { w = achCount(); } return w; };   // K9: game speed in %, weighted by tier
+const achEverW = () => { const t = Date.now(); if (achEverW.t && t - achEverW.t < 1000) return achEverW.v; let w = 0; try { const E = achEver(); for (const id in E) w += ACH_BY_ID[id] ? ACH_BY_ID[id].w : 1; for (const a of ACH_SERIES.find(x => x.secret).list) if (achGot(a)) w += 1; } catch (e) { w = achCount(); } achEverW.t = t; return (achEverW.v = w); };   // K9: game speed in %, weighted by tier (Dec 5: cached for a second, like achEverN)
 const achSpeed = () => { const o = offSpeed(); return (1 + 0.01 * achEverW() + o.add) * (gagDone("coffee") ? 1.1 : 1) * o.mult; };   // v8: waiting-room chairs, the gym and the lobby
 const gameRate = () => speed * achSpeed();   // game seconds per real second (while running)
 const realOf = (gameSecs) => gameSecs / gameRate();   // how long that is on the clock at the current speed   // −1% per Workforce achievement (achB gives 1 + 0.01·k)
@@ -8023,7 +8024,7 @@ function achCheck(silent, secretOnly) {
   if (!secretOnly) { achS(); if (S.ach.silent) { silent = true; delete S.ach.silent; } }
   const fresh = [];
   for (const sr of ACH_SERIES) if (!secretOnly || sr.secret) for (const a of sr.list) if (!achGot(a) && achMet(a)) {
-    if (sr.secret) { GA.got[a.id] = Date.now(); saveGA(); } else S.ach.got[a.id] = Math.round(S.gameTime || 0);
+    if (sr.secret) { GA.got[a.id] = Date.now(); saveGA(); } else S.ach.got[a.id] = Math.round(S.gameTime || 0); achWV++;
     fresh.push(a);
   }
   if (!fresh.length) return;
@@ -9542,7 +9543,7 @@ function applyLoaded(obj) {
   S = sanitize(obj.state);
   try { logMigrate(); } catch (e) {}
   if (S.ach && S.ach.got && !S.ach.ttV) {   // v8: the Tech Testing achievements now count tiers every trial has passed; take back any the old total gave early
-    const sr = ACH_SERIES.find(x => x.id === "trials"), k = sr.metric(); for (const a of sr.list) if (a.need > k) delete S.ach.got[a.id];
+    const sr = ACH_SERIES.find(x => x.id === "trials"), k = sr.metric(); for (const a of sr.list) if (a.need > k) delete S.ach.got[a.id]; achWV++;
     S.ach.ttV = 2;
   }
   if (!S.storyMax && S.chatter && S.chatter.pos) S.storyMax = Object.assign({}, S.chatter.pos);   // older saves: the gags' place in the current loop
