@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sift &amp; Shift v11.4</title>
+<title>Sift &amp; Shift v11.5</title>
 <script>/* three.js r128, MIT license, bundled so the desktop app works offline */
 /**
  * @license
@@ -1002,6 +1002,14 @@ table.kvt td.n { text-align: left; }
 .of-more summary { cursor: pointer; font-size: 13px; }
 .of-load { display: inline-flex; gap: 6px; align-items: center; font-size: 12.5px; margin-right: 12px; }
 .of-runs { border-collapse: collapse; font-size: 12.5px; margin-top: 6px; }
+.of-prio, .of-sb { margin: 8px 0; }
+.pr-list { margin: 6px 0; padding-left: 22px; font-size: 13px; }
+.pr-list li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.pr-list .pr-c { display: flex; gap: 4px; align-items: center; }
+.pr-list .btn { padding: 2px 8px; min-width: 30px; }
+.of-sbp { margin: 6px 0; padding-left: 18px; font-size: 13px; }
+.of-sbstop { padding: 6px 8px; border: 1px solid var(--gold); border-radius: 6px; font-size: 13px; }
+.of-sb .of-runs td:first-child, .of-sb .of-runs th:first-child { text-align: left; }
 .of-runs th, .of-runs td { padding: 3px 10px; border-bottom: 1px solid var(--line); text-align: right; }
 .office-tools { display: inline-flex; gap: 6px; margin-left: auto; margin-right: 6px; } .office-code { display: grid; gap: 6px; }
 .office-code textarea { width: 100%; font-family: var(--f-mono); font-size: 0.72rem; background: var(--panel-2); color: var(--fg); border: 1px solid var(--line); border-radius: 4px; padding: 8px; }
@@ -1035,7 +1043,7 @@ table.kvt td.n { text-align: left; }
 
 <div class="title-screen" id="titleScreen" role="dialog" aria-modal="true" aria-labelledby="tHead">
   <div class="title-card">
-    <h1 id="tHead">Sift &amp; Shift <span style="color:var(--gold)">v11.4</span></h1>
+    <h1 id="tHead">Sift &amp; Shift <span style="color:var(--gold)">v11.5</span></h1>
     <p class="note" id="tSub">Flatten the solar system, one layer at a time.</p>
     <div id="tBody"></div>
   </div>
@@ -1043,7 +1051,7 @@ table.kvt td.n { text-align: left; }
 <div class="wrap">
   <header class="top">
     <div class="brand">
-      <h1>Sift &amp; Shift <span style="color:var(--gold)">v11.4</span></h1>
+      <h1>Sift &amp; Shift <span style="color:var(--gold)">v11.5</span></h1>
       <span class="contract-chip" id="cChip" hidden><i id="cChipBar"></i><span id="cChipText"></span></span><span class="contract-chip promo-chip" id="pChip" hidden><i id="pChipBar"></i><span id="pChipText"></span></span>
       <span class="sub" id="subLine">Contract 1 · The Moon · Map <i>n</i> is <i>n</i>² layers deep, plus 2% more per map (map 50 is twice as deep). The board starts at 10×10 and can grow.</span>
     </div>
@@ -1471,7 +1479,7 @@ const BAL = {
   starSpeed: 1.06,            // each prestige star multiplies that tool's dig speed by this (v7: 1.05 → 1.06 alongside the star XP ramp)
   ttCrewGlean: 0.5,
   promoteAt: 25, capStep: 5, capMax: 110, contractCap: true, overtimeMax: 0.25, otFullMaps: 75, otFullMaps0: 10 * (Math.exp(2.5) - 1), otBrickMult: 2.6,   // the full 112 overtime maps dug 2.3–3.1× the dirt of their first 75 (Harry p0, p2, SarahJane p4), so overtime bricks ×2.6 keep the houses (and points)   // Nov 17: the first promotion at contract 25, each one after needs 5 more (30, 35 … up to 110), and a run stops signing at that cap; maps past it are overtime (up to +25% points)
-  officeGrow: 2, respecFee: 0.2, offlineRate: 0.5, offlineSpeed: 10, canDiv: 3, roomSet: [0.03, 0.06, 0.15], roomNb: 0.03, roomFloor: 0.05, deskGate: false,   // v8 the Office: promotions from contract 25; furniture tier k costs base × 2^k; redecorating past the free one keeps 80%; offline time plays at half speed; Front desk gating off while we test           // Gleanless Gauntlet: share of a cell's spill the crew vacuum up as they leave it
+  officeGrow: 2, sbWorse: 0.15, sbExplore: 0.15, ssIdleAt: 0.08, ssIdleLeanMax: 0.5, respecFee: 0.2, offlineRate: 0.5, offlineSpeed: 10, canDiv: 3, roomSet: [0.03, 0.06, 0.15], roomNb: 0.03, roomFloor: 0.05, deskGate: false,   // v8 the Office: promotions from contract 25; furniture tier k costs base × 2^k; redecorating past the free one keeps 80%; offline time plays at half speed; Front desk gating off while we test           // Gleanless Gauntlet: share of a cell's spill the crew vacuum up as they leave it
   ttLimit: 4 * 3600,          // Tech Testing: every trial run ends at lunch, four game hours after it starts
   hireMaps: 400,              // autoplay's hire scores: every map of this contract so far, dig phase only (Nov 16; was the last 3 maps, dig and mop-up)
   hudEvery: 100,             // Nov 28: the status numbers and the dig-rate chart redraw every 100 ms (10 a second), not every frame
@@ -1739,7 +1747,7 @@ const AUTO_OPTS = {
   pdays:     { label: "Personal days", info: "Personal days come one per contract once the Meaner Gleaner unlocks: triple spill and charge, no cap, but they start over at each promotion. With breaks: whenever autoplay takes time off (unseen or on screen), it plays up to this many personal days first, then jumps over to the banked vacation runs; any left over wait for the next break (and are lost at promotion). Unseen breaks pause the main game while each run plays out, so a big number there means a longer pause. Has no effect if Meaner Gleaner breaks are left to you.", opts: [["b1", "With breaks: up to 1 personal day first, then vacation"], ["b2", "With breaks: up to 2 personal days first, then vacation"], ["breaks", "With breaks: up to 3 personal days first, then vacation"], ["b5", "With breaks: up to 5 personal days first, then vacation"], ["b10", "With breaks: up to 10 personal days first, then vacation"], ["b20", "With breaks: up to 20 personal days first, then vacation"], ["ball", "With breaks: all personal days first, then vacation"], ["never", "Never: leave them for me to play"]] },
   contracts: { label: "New contracts", info: "When it signs a new contract (a fresh start with permanent bonuses). It signs immediately, mid-map: it does not wait for the current map to finish.", opts: [["auto", "When the main dig slows: opening map +10%, then tighter each map (5, 8, 11 points…)"], ["asap", "Immediately, as soon as one is available"], ["never", "Never: you sign them"]] },
   promote:   { label: "Promotions (testing)", info: "Whether autoplay takes a promotion for you once this run's contract cap is reached (25 the first time, then 5 more each promotion). The run waits in the Office until you start the next one. Off by default. Overtime: maps dug past the cap add promotion points (+7% at 10 maps, +11% at 20, up to +25% at about 112), so the later choices keep digging first.", opts: [["manual", "Never: I'll promote myself in the Office"], ["asap", "As soon as one is available"], ["ot20", "After 20 maps of overtime (about +11%)"], ["ot50", "After 50 maps of overtime (about +18%)"], ["otmax", "At full overtime (+25%)"]] },
-  office:    { label: "Office between runs (testing)", info: "What autoplay does in the Office after a promotion. Buy cheapest: uses any room keys first (lowest floor first), then buys one piece in every open room that has none, then keeps buying the cheapest piece anywhere until the points run out, and starts the next run. If a room's first piece can't be afforded yet, it saves the points for it and starts the run.", opts: [["manual", "Leave it to me: the Office waits for me"], ["cheap", "Buy cheapest: open rooms, one piece in each, then cheapest; then start the next run"]] },
+  office:    { label: "Office between runs (testing)", info: "What autoplay does in the Office after a promotion. Buy cheapest: uses any room keys first (lowest floor first), then buys one piece in every open room that has none, then keeps buying the cheapest piece anywhere until the points run out, and starts the next run. If a room's first piece can't be afforded yet, it saves the points for it and starts the run.", opts: [["manual", "Leave it to me: the Office waits for me"], ["list", "Buy from my priority list (set it in the Office); a room key waits for me"], ["cheap", "Buy cheapest: open rooms, one piece in each, then cheapest; then start the next run"], ["suggest", "Buy what the Suggestion Box suggests (admin, testing): carries on unless a stop rule says wait"]] },
 };
 const autoDefaults = () => ({ mg: "manual", mgAt: "n1", pdays: "breaks", canFirst: false, brain: "planner", style: "balanced", glean: "busy", layout: "type", hiring: "priced", rakes: "best", research: "lowest", summary: "stop", contracts: "auto", promote: "manual", office: "manual" });
 const AP = (k) => !deskLocked(k) && S.auto && S.auto[k] !== undefined ? S.auto[k] : autoDefaults()[k];   // v8: a setting the Front desk hasn't opened plays at its default
@@ -1934,7 +1942,7 @@ function signContract() {
   const keep = {
     contract: { n: c.n + 1, dustMult: c.dustMult * gain, resAt: resSum(), pulledAt: (S.research && S.research.pulled) || 0, playAt: S.playTime || 0,
       history: [...(c.history || []), { map: S.map, gain: +gain.toFixed(3), at: Math.round(S.gameTime), sum }] },
-    playTime: S.playTime, playSince: S.playSince, log: S.log, view: S.view, labReserve: S.labReserve, target: S.target, auto: S.auto, research: S.research, fieldLog: S.fieldLog, personalLog: S.personalLog, dpsN: S.dpsN, gameTime: S.gameTime, ramble: S.ramble, seen: S.seen, chatter: S.chatter, snubCount: S.snubCount, chatRecent: S.chatRecent, ach: S.ach, spillLog: S.spillLog, projAcc: S.projAcc, projShape: S.projShape, projV: S.projV, signSeed: S.signSeed, firsts: S.firsts, gagCaught: S.gagCaught, runId: S.runId, offBank: S.offBank, sup: S.sup, branchOf: S.branchOf, prog: S.prog, logMoved: S.logMoved, bricks: S.bricks, bricksSpent: S.bricksSpent, brickHouses: S.brickHouses, mg: S.mg, tt: S.tt, storyMax: S.storyMax, storyDone: S.storyDone, office: S.office,
+    playTime: S.playTime, playSince: S.playSince, log: S.log, sbRows: S.sbRows, view: S.view, labReserve: S.labReserve, target: S.target, auto: S.auto, research: S.research, fieldLog: S.fieldLog, personalLog: S.personalLog, dpsN: S.dpsN, gameTime: S.gameTime, ramble: S.ramble, seen: S.seen, chatter: S.chatter, snubCount: S.snubCount, chatRecent: S.chatRecent, ach: S.ach, spillLog: S.spillLog, projAcc: S.projAcc, projShape: S.projShape, projV: S.projV, signSeed: S.signSeed, firsts: S.firsts, gagCaught: S.gagCaught, runId: S.runId, offBank: S.offBank, sup: S.sup, branchOf: S.branchOf, prog: S.prog, logMoved: S.logMoved, bricks: S.bricks, bricksSpent: S.bricksSpent, brickHouses: S.brickHouses, mg: S.mg, tt: S.tt, storyMax: S.storyMax, storyDone: S.storyDone, office: S.office,
   };
   S = Object.assign(newState(), keep); S.mapStart = S.gameTime; projMarks = [];   // a signed contract leaves its map unfinished: no samples from it
   freshRun(); officeRunStart();
@@ -3845,7 +3853,7 @@ function logMap(time) {
     avg_lv: act.length ? +(act.reduce((a, t) => a + t.level, 0) / act.length).toFixed(1) : 0,
     sSpeed: S.up.sSpeed, mSpeed: S.up.mSpeed, travel: S.up.travel, synS: S.syn.s, synR: S.syn.r || 0,
     multi_sizes: Object.entries(sizes).map(([k, v]) => k + ":" + v).join(" "),
-    S_dig: pct(mapAcc.single, "work"), S_travel: pct(mapAcc.single, "travel"), S_idle: pct(mapAcc.single, "idle"),
+    S_dig: pct(mapAcc.single, "work"), S_travel: pct(mapAcc.single, "travel"), S_idle: pct(mapAcc.single, "idle"), rk_lean: +ssIdleLean().toFixed(2),
     M_sweep: pct(mapAcc.multi, "sweep"), M_rake: pct(mapAcc.multi, "rake"), M_travel: pct(mapAcc.multi, "travel"), M_idle: pct(mapAcc.multi, "idle"),
     buys: Object.entries(buys).map(([k, v]) => v > 1 ? `${k} x${v}` : k).join("; "),
     spend: Object.fromEntries(Object.entries(mapSpend).map(([k, v]) => [k, { n: v.n, cost: Math.round(v.cost) }])),   // v9: grouped buys (see buyGroup)
@@ -3853,7 +3861,7 @@ function logMap(time) {
     dug: (() => { const m = S.dpsCur, o = {}; if (!m) return o; let tot = 0; for (const b of [m.dig, m.tail]) for (const k in b.d) tot += b.d[k];
       if (tot > 0) for (const k of PCREW) { const v = ((m.dig.d[k] || 0) + (m.tail.d[k] || 0)) / tot * 100; if (v >= 0.05) o[k] = +v.toFixed(1); } return o; })(),
   });
-  { const row = S.log[S.log.length - 1]; logEv("map", row); progAdd(row); if (S.log.length > LOG_KEEP) S.log.splice(0, S.log.length - LOG_KEEP); }   // v8: every map to the day's log file; the save keeps the last few
+  { const row = S.log[S.log.length - 1]; logEv("map", row); progAdd(row); try { sbRecord(row); } catch (e) {} if (S.log.length > LOG_KEEP) S.log.splice(0, S.log.length - LOG_KEEP); }   // v8: every map to the day's log file; the save keeps the last few
   mapAcc = { single: {}, multi: {}, rake: {}, gleaner: {}, ssweep: {}, srake: {}, cross: {}, xchg: {}, combine: {} }; mapReal = 0; mapAuto = autoplay; mapBuys = []; mapSpend = {};
   updateLogBox();
 }
@@ -4683,16 +4691,18 @@ function earlyTarget() {   // V11.1 (James, Dec 2): the early crew plan is a rat
   const E = S.target.early || {}, s0 = E.s ?? 8, r0 = E.r ?? 8, x0 = crossOpen() ? (E.x ?? 4) : 0, parts = Math.max(1, s0 + r0 + x0), room = 4 * perBase(), k = room / parts;   /* Dec 2 fix: scaled to all four bases' slots, like the late plan. Scaled to the bases built so far, the target never asked for more room than there was: the first base never filled, so rakes and the next base never unlocked */
   return { s: Math.max(s0 ? 1 : 0, Math.round(s0 * k)), r: Math.max(r0 ? 1 : 0, Math.round(r0 * k)), x: x0 ? Math.max(1, Math.round(x0 * k)) : (E.x ?? 4) };
 }
+const ssIdleLean = () => { const L = ((S && S.log) || []).slice(-3).map(r => r.SS_idle).filter(v => v != null); if (!L.length) return 1; const idle = L.reduce((a, b) => a + b, 0) / L.length / 100; return idle > BAL.ssIdleAt ? 1 + Math.min(BAL.ssIdleLeanMax, (idle - BAL.ssIdleAt) * 3) : 1; };   // Adric (Dec 4): super sweepers idle waiting for levelled cells lean the endgame mix toward rakes
 function autoTarget(room = 4 * perBase()) {
   const T = S.target, keys = ["s", "r", "m", "ss", "sr", ...(crossOpen() ? ["x", "xi"] : [])], wt = (k) => k === "m" ? BAL.multiSlots : 1;
   const chN = combineOpen() ? S.bases : 0; room -= chN * BAL.multiSlots;   // combines: one per built base, set aside before the ratio
   if (crossOpen() && T.x == null) { T.x = 1; T.xi = 2; }   // v7: crossroads join the endgame mix once they're hirable
-  const used = keys.reduce((a, k) => a + (T[k] || 0) * wt(k), 0);
+  const lean = ssIdleLean(), TW = (k) => (T[k] || 0) * (k === "sr" || k === "r" ? lean : 1);
+  const used = keys.reduce((a, k) => a + TW(k) * wt(k), 0);
   const out = { early: T.early, s: 0, r: 0, m: 0, ss: 0, sr: 0, x: 0, xi: 0, ch: chN };
   if (used <= 0) return out;
   const f = room / used, frac = [];
   let left = room;
-  for (const k of keys) { const x = (T[k] || 0) * f; out[k] = Math.floor(x); left -= out[k] * wt(k); if (T[k]) frac.push([k, x - out[k]]); }
+  for (const k of keys) { const x = TW(k) * f; out[k] = Math.floor(x); left -= out[k] * wt(k); if (T[k]) frac.push([k, x - out[k]]); }
   frac.sort((a, b) => b[1] - a[1]);   // hand out what's left to the biggest remainders
   for (const [k] of frac) if (left >= wt(k)) { out[k]++; left -= wt(k); }
   return out;
@@ -5240,12 +5250,14 @@ function updateStats() {
         <details class="st-sec" data-sec="recent"><summary>Recent maps</summary><div data-part="recent"></div></details>
         <details class="st-sec" data-sec="hist"><summary>Contract history</summary><div data-part="hist"></div></details>
         <details class="st-sec" data-sec="spill"><summary>Spill per map</summary><div data-part="spill"></div></details>
+        <details class="st-sec" data-sec="sbox" open><summary>Suggestion Box</summary><label class="chk"><input type="checkbox" id="sbChk"> Record each run and review it at the promotion (shown in the Office between runs)</label><p class="note">Keeps one short row per map in the save while it's on. The Office setting “Buy what the Suggestion Box suggests” records whether this is on or not.</p></details>
         <details class="st-sec" data-sec="pbar" open><summary>Promotion progress bar</summary><label class="chk"><input type="checkbox" id="promoBarChk"> Show how far through this promotion you are, in the header</label><p class="note">Counts maps: the maps each signed contract actually took, the rest at their opening map (plus this run's average extra maps before signing), the cap contract, and the overtime your autoplay setting will dig.</p></details>
         <details class="st-sec" data-sec="logs"><summary>Test logs</summary></details>
       </div>
       <div data-subpane="key" hidden></div>`;
     body.dataset.parts = "1";
     const lb = document.getElementById("logBox"); if (lb) body.querySelector('[data-sec="logs"]').appendChild(lb);
+    { const sc = body.querySelector("#sbChk"); if (sc) { sc.checked = sbAdmin(); sc.onchange = () => { try { localStorage.setItem("siftshift-sugbox", sc.checked ? "1" : "0"); } catch (e) {} }; } }
     { const pc = body.querySelector("#promoBarChk"); if (pc) { pc.checked = promoBarOn; pc.onchange = () => { promoBarOn = pc.checked; try { localStorage.setItem("siftshift-promobar", promoBarOn ? "1" : "0"); } catch (e) {} updatePromoChip(); }; } }
     { const pk = document.getElementById("paneKey"), kp = body.querySelector('[data-subpane="key"]'); if (pk && kp) while (pk.firstChild) kp.appendChild(pk.firstChild); }   // Nov 20: the legend lives under Stats
     body.addEventListener("click", (e) => {
@@ -9294,7 +9306,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 let fpsCap = 0, lastDrawT = 0, idleDrawn = false, idleKick = false, workEMA = 0;
-try { fpsCap = localStorage.getItem("siftshift-fps") === "30" ? 30 : 0; } catch (e) {}
+fpsCap = 30; try { fpsCap = localStorage.getItem("siftshift-fps") === "60" ? 0 : 30; } catch (e) {}   // Adric: 30 a second unless 60 was chosen
 for (const ev of ["pointerdown", "pointermove", "keydown", "wheel", "input", "change", "touchstart"]) document.addEventListener(ev, () => { idleKick = true; }, { capture: true, passive: true });   // any input wakes an idle screen for a frame
 
 function bootLog() {
@@ -9417,7 +9429,7 @@ function ttStart(id, auto) {
   TTSNAP = serialize(); TTSNAP.autoplayOn = autoplay;
   const deep = (x) => x == null ? x : JSON.parse(JSON.stringify(x));
   S = Object.assign(newState(), { contract: deep(TTSNAP.contract), research: deep(TTSNAP.research), auto: TTSNAP.auto, target: TTSNAP.target, gameTime: TTSNAP.gameTime, playTime: TTSNAP.playTime,
-    playSince: TTSNAP.playSince, view: TTSNAP.view, mg: deep(TTSNAP.mg), ach: deep(TTSNAP.ach), tt: deep(TTSNAP.tt), office: TTSNAP.office, runId: TTSNAP.runId, sup: TTSNAP.sup, logMoved: 1, storyMax: TTSNAP.storyMax, storyDone: TTSNAP.storyDone, bricks: TTSNAP.bricks, brickHouses: TTSNAP.brickHouses,
+    playSince: TTSNAP.playSince, sbRows: TTSNAP.sbRows, view: TTSNAP.view, mg: deep(TTSNAP.mg), ach: deep(TTSNAP.ach), tt: deep(TTSNAP.tt), office: TTSNAP.office, runId: TTSNAP.runId, sup: TTSNAP.sup, logMoved: 1, storyMax: TTSNAP.storyMax, storyDone: TTSNAP.storyDone, bricks: TTSNAP.bricks, brickHouses: TTSNAP.brickHouses,
     log: [], fieldLog: TTSNAP.fieldLog, personalLog: TTSNAP.personalLog, chatRecent: TTSNAP.chatRecent, seen: TTSNAP.seen, firsts: [], gagCaught: 1 });   // the main game's reports stay on view (nothing is added during a trial)
   S.trial = { id, start: S.gameTime, auto: !!auto, goal, reached: 0 };
   logEv("trial", { start: id, goal: tiersOf(id)[goal - 1], auto: !!auto });
@@ -11001,6 +11013,7 @@ function promote() {
   logEv("promo", { done: c, houses: h, hNat: hn, hBrick: hb, pts: got, overtime: overtimeMaps(), promo: O.promos + 1, ach: achCount(), gspd: +achSpeed().toFixed(3) });
   { const A = autoLearned(); if (Object.keys(A).length) logEv("autolearn", { unit: "rate", maps: A }); }   // v9: what Auto speed had learned by this promotion, map by map
   { const L = lifeO(); L.res = (L.res || 0) + resLevels(); L.fused = (L.fused || 0) + (S.fused || 0); }   // K9: lifetime research levels and fusions
+  try { const sg = sbReview(got, c, O.sug); O.sug = sg; if (sg) logEv("suggest", { review: 1, promo: sg.promo, keys: sg.keys, buys: sg.buys.map(b => b.key + "#" + b.tier + ":" + b.h), saved: sg.saved, pred: sg.pred, cut: sg.cut, base: sg.base, rebuild: sg.rebuild.gain, probs: sg.probs.map(p => p.title), check: sg.check || null }); } catch (e) { O.sug = { err: String(e && e.message || e), promo: O.promos + 1 }; }   // Adric: the Suggestion Box reviews the run that just ended
   O.pts += got; O.promos++; O.best = Math.max(O.best, c); O.respecs = 0; O.v++;
   O.playTotal = (O.playTotal || 0) + (S.playTime || 0);
   O.runs.push({ promo: O.promos, c, houses: h, pts: got, game: Math.round(S.gameTime || 0), play: Math.round(S.playTime || 0), at: new Date().toISOString(),
@@ -11045,10 +11058,421 @@ function officeToolsInit() {   // v9: save code and this run's log from the Offi
     downloadText(keys.length === 1 ? keys[0] : `slot${curSlot}-${supSlug()}-p${top}-all-days.log`, text);
   };
 }
+/* ====================== Adric (v11.5): the Suggestion Box and the priority list ======================
+   The Suggestion Box is the How It Went review built into the game (admin only in V11). While it's on, each map's numbers
+   are kept in the run (S.sbRows, one short row a map); at the promotion the review core reads them and plans the next run.
+   The review core below is a copy of review/review-core.js: change it there and paste it back here. */
+/*REVIEW_CORE_START*/
+/* Sift & Shift: "How it went" review core (v0.13, Dec 4: Adric, also built into the game as the Suggestion Box).
+   Reads one promotion's test log lines, measures where the game time went, names the problems,
+   and turns them into an Office shopping list ranked by estimated game hours saved per point.
+   Runs in node (calibration) and in the review page. No game code: everything comes from the log. */
+(function (root) {
+  "use strict";
+
+  /* ---------- tunables: every guess the review makes lives here ---------- */
+  const T = {
+    firstMaps: 3,            // "contract start" = each contract's first maps
+    fullAt: 0.92,            // slots used / slots open at or above this = slots full (dig-bound)
+    moneyAt: 0.8,            // below this = slots to spare (crew waits on money)
+    // problem thresholds (share of the run's game time)
+    p: { oneBase: 0.08, starts: 0.10, money: 0.15, late: 0.25, travel: 0.13, recall: 0.06, spill: 0.30, rakeLevel: 0.20, idle: 0.08 },
+    // how much of an affected stretch a lever can actually move (the rest is other limits)
+    // calibrated Dec 3 on SarahJane p0–p5 (predicted vs the next promotion's real change): dig speed pays across the whole run
+    // (digging faster also brings money in sooner), so it reaches all of the run's time; HR's start-of-contract picks did little
+    reach: { dig: 1.0, money: 0.5, starts: 0.12, travel: 0.6, garage: 0.2, photo: 0.02, packet: 0.25, syn: 0.008, jobBoard: 0.6 },   // jobBoard: Harry p4→p5 measured about 7 h where the raw estimate said 11.7 (removed maps are priced at this run's pace; the crew gets faster)
+    minWorth: 0.02,          // a piece must be worth at least this many game hours per 10 points to make the list
+    // pieces that remove their own problem: once owned, the log no longer shows what they fix, so a rebuild keeps them
+    keepInRebuild: ["log.garage", "hr.packet"],
+    lookAhead: 3             // the spender may buy up to this many tiers of one piece as a bundle (so a piece whose later tiers pay isn't skipped)
+  };
+
+  /* ---------- reading the log ---------- */
+  function parseLines(text) {
+    const out = [];
+    for (const line of String(text).split(/\r?\n/)) { const s = line.trim(); if (!s || s[0] !== "{") continue; try { out.push(JSON.parse(s)); } catch (e) {} }
+    return out;
+  }
+  // split every event into promotions: a run id plus the promotion number it was played at
+  function promotions(events) {
+    const runs = {}; let curPromo = {};
+    for (const e of events) {
+      if (!e.r) continue;
+      if (e.e === "day" && e.promo != null) curPromo[e.r] = e.promo;
+      if (e.e === "run" && e.promo != null) curPromo[e.r] = e.promo;
+      const pr = e.e === "promo" ? (e.promo - 1) : (curPromo[e.r] != null ? curPromo[e.r] : 0);
+      const k = e.r + "|" + pr;
+      (runs[k] = runs[k] || { id: k, r: e.r, promo: pr, ev: [] }).ev.push(e);
+      if (e.e === "promo") curPromo[e.r] = e.promo;
+    }
+    return Object.values(runs).map(P => {
+      P.ev.sort((a, b) => (a.g || 0) - (b.g || 0));
+      P.start = P.ev.find(e => e.e === "run") || null;
+      P.end = P.ev.find(e => e.e === "promo") || null;
+      const day = P.ev.find(e => e.e === "day"); P.v = (day && day.v) || (P.start && P.start.v) || (P.ev.find(e => e.v) || {}).v || "";
+      P.sup = (day && day.sup) || (P.start && P.start.sup) || "";
+      P.vGuess = !P.v; if (!P.v) P.v = "v11.2?";   // no version line in these files (it's written once a day): assume the newest build
+      // one row per map, timed by the game clock (the logs can hold the same map twice)
+      const seen = new Map(); for (const e of P.ev) if (e.e === "map") seen.set(e.c + ":" + e.m, e);
+      P.maps = [...seen.values()].sort((a, b) => a.g - b.g); let prevG = 0;
+      for (const r of P.maps) { r.game_s = Math.max(0, r.g - prevG); prevG = r.g; }
+      return P;
+    }).filter(P => P.maps.length).sort((a, b) => a.promo - b.promo);
+  }
+
+  /* ---------- measuring ---------- */
+  const sum = (a, f) => a.reduce((s, x) => s + (f(x) || 0), 0);
+  function wavg(rows, k) { const W = sum(rows, r => r.game_s); return W ? sum(rows, r => (r[k] || 0) * r.game_s) / W : 0; }
+  function measure(P) {
+    const M = P.maps, H = (x) => x / 3600, total = sum(M, r => r.game_s);
+    const byC = {}; for (const r of M) (byC[r.c] = byC[r.c] || []).push(r);
+    const cs = Object.keys(byC).map(Number).sort((a, b) => a - b);
+    const cap = P.end ? P.end.done : Math.max(...cs);
+    const capRows = byC[cap] || [];
+    const slotsOpen = (r) => Math.max(1, (r.slots_per_base || 6) * (r.bases || 1));
+    const fill = (r) => (r.slots_used || 0) / slotsOpen(r);
+    let first = 0; for (const c of cs) first += sum(byC[c].slice(0, T.firstMaps), r => r.game_s);
+    const st = {
+      total, hours: H(total), maps: M.length, contracts: cs.length, cap,
+      oneBase: sum(M, r => (r.bases || 1) < 2 ? r.game_s : 0),
+      fewBases: sum(M, r => (r.bases || 1) < 4 ? r.game_s : 0),
+      starts: first,
+      money: sum(M, r => fill(r) < T.moneyAt ? r.game_s : 0),
+      full: sum(M, r => fill(r) >= T.fullAt ? r.game_s : 0),
+      capContract: sum(capRows, r => r.game_s),
+      recall: sum(M, r => r.recall_s || 0)
+    };
+    // bases-at-start by contract tier: time spent with ≤ b bases, for the garage
+    // for the garage: time on ≤ b bases, counting fully only while the slots are full (with slots to spare, another base doesn't help)
+    st.basesLE = [1, 2, 3, 4].map(b => sum(M, r => (r.bases || 1) <= b ? r.game_s * (fill(r) >= T.fullAt ? 1 : 0.25) : 0));
+    // the late stretch: the last third of the run's contracts plus overtime
+    const lateFrom = cs[Math.floor(cs.length * 2 / 3)] || 1, late = M.filter(r => r.c >= lateFrom);
+    st.lateFrom = lateFrom; st.late = sum(late, r => r.game_s);
+    const fullRows = M.filter(r => fill(r) >= T.fullAt), base = fullRows.length ? fullRows : late;
+    // who digs in the slots-full stretch (counts of each family, game-time weighted)
+    const fam = { sw: ["S_inst", "SS_inst"], rk: ["R_inst", "SR_inst"], mx: ["M_inst"], x: ["X_inst", "XI_inst", "CH_inst"] };
+    const famN = {}; for (const f in fam) famN[f] = sum(fam[f], k => wavg(base, k));
+    const nAll = Math.max(1, famN.sw + famN.rk + famN.mx + famN.x);
+    st.share = { sw: (famN.sw + famN.mx * 0.5) / nAll, rk: (famN.rk + famN.mx * 0.5) / nAll, x: famN.x / nAll, super: (wavg(base, "SS_inst") + wavg(base, "SR_inst") + wavg(base, "XI_inst") + wavg(base, "CH_inst")) / nAll };
+    st.dig = { S: wavg(M, "S_dig") / 100, SS: wavg(base, "SS_dig") / 100, R: wavg(M, "R_dig") / 100 };
+    st.travelPct = wavg(M, "S_travel") / 100;
+    st.rakeLevel = Math.max(wavg(late, "R_level"), wavg(late, "SR_level")) / 100;
+    st.superIdle = wavg(late, "SS_idle") / 100;
+    st.gleanIdle = wavg(M, "G_idle") / 100;
+    st.maxSpill = Math.max(0, ...M.map(r => r.max_spill_pct || 0));
+    st.spilled = sum(M, r => r.spilled || 0); st.gleaned = sum(M, r => r.gleaned || 0);
+    st.maxStar = Math.max(0, ...M.map(r => r.max_star || 0));
+    st.fusions = sum(P.ev, e => e.e === "buy" && /fusion|fuse/i.test(e.what || "") ? 1 : 0);
+    st.gspd = P.end && P.end.gspd ? P.end.gspd : null;
+    // time per map near each contract's end (what a Job board map saved is worth)
+    // the cap contract's own maps stop where overtime starts (the promo line says how many overtime maps there were)
+    const otN = P.end && P.end.overtime ? P.end.overtime : 0;
+    st.contractH = cs.map(c => { const rows = c === cap && otN ? byC[c].slice(0, Math.max(1, byC[c].length - otN)) : byC[c]; return { c, h: H(sum(rows, r => r.game_s)), maps: rows.length, firstCrew: byC[c].slice(0, 3).map(r => r.slots_used), firstMoney: byC[c].slice(0, 3).map(r => Math.round(r.money_end || 0)) }; });   // the cap contract up to its completion map; overtime is its own entry
+    st.otH = otN && capRows.length > otN ? { h: H(sum(capRows.slice(capRows.length - otN), r => r.game_s)), maps: otN } : null;
+    st.tailMapS = {}; for (const c of cs) { let rows = byC[c]; if (c === cap && otN) rows = rows.slice(0, Math.max(1, rows.length - otN)); const tail = rows.slice(-3); st.tailMapS[c] = tail.length ? sum(tail, r => r.game_s) / tail.length : 0; }
+    st.tailMapS[cap + 1] = st.tailMapS[Math.max(...cs.filter(c => c < cap))] || st.tailMapS[cap];   // contracts past this run's cap: the last signed contract's pace
+    st.offlineAway = sum(P.ev, e => e.e === "offline" ? e.away || 0 : 0);
+    // overtime: what stopping at 75 maps instead of the full run would have changed (bonus = 0.1·ln(1 + maps/10), capped at +25%)
+    if (otN && capRows.length > otN) {
+      const ot = capRows.slice(capRows.length - otN), at = (n) => sum(ot.slice(0, n), r => r.game_s), bonus = (x) => Math.min(0.25, 0.1 * Math.log(1 + x / 10));
+      const pts = P.end.pts || 0, base = pts / (1 + bonus(otN)), stopAt = Math.min(75, otN);
+      st.ot = { maps: otN, time: at(otN), stopAt, timeStop: at(stopAt), saved: at(otN) - at(stopAt), ptsLost: Math.round(base * (bonus(otN) - bonus(stopAt))), pts };
+    }
+    return st;
+  }
+
+  /* ---------- the Office state this promotion starts the next one with ---------- */
+  function officeAfter(P, cat) {
+    const s = P.start || {}, furn = Object.assign({}, s.furn || {}), opened = {}; for (const id of s.opened || []) opened[id] = 1;
+    // buys and keys during the between-runs Office are logged as "office" events; the run event already holds the result
+    const spent = 0;
+    const promoNext = P.promo + 1;
+    const pts = (s.pts || 0) + (P.end ? P.end.pts : 0) - spent;
+    const best = Math.max(P.end ? P.end.done : 0, (P.ev.find(e => e.e === "day") || {}).best || 0);
+    const v112 = /11\.[2-9]|1[2-9]\./.test(P.v || "");
+    const keys = (v112 ? cat.keys : cat.keysV111).filter(k => k <= promoNext).length - Object.keys(opened).length;
+    return { furn, opened, pts, best, promo: promoNext, keys: Math.max(0, keys), v112 };
+  }
+  const floorOpen = (cat, opened, f) => f <= 1 ? Infinity : cat.rooms.filter(r => r.floor === f && !r.soon && opened[r.id]).length;
+  function canOpen(cat, O, room) {
+    if (room.id === "lobby" || room.soon || O.opened[room.id]) return false;
+    if (O.v112) return floorOpen(cat, O.opened, room.floor) + 1 <= floorOpen(cat, O.opened, room.floor - 1) && (!room.jb || room.floor <= 2 || !!O.opened["jb" + (room.floor - 1)]);   // Job boards open in order (Dec 3)
+    return room.floor <= Math.min(5, O.promo + 1) && !room.jb;   // V11.1: floors open by promotion, no Job board rooms
+  }
+
+  /* ---------- what each lever is worth: estimated game hours saved next run ---------- */
+  // next run is assumed to look like this one (same shape, +5 contracts); every estimate uses this run's measured stretches.
+  function worth(key, t, st, cat, O) {
+    const h = (s) => s / 3600, R = T.reach;
+    const step = (perTier) => perTier / (1 + perTier * t);   // a Base tier's gain on top of what's already bought
+    const mult = 1 - 1 / 1.05;                                  // a ×1.05 Mult tier
+    const digH = h(st.total) * R.dig, moneyH = h(st.money) * R.money;
+    switch (key) {
+      case "ops.chair": return { h: digH * step(0.05), why: "dig speed, every crew type, all run long" };
+      case "ops.shovel": return { h: digH * st.share.sw * mult, why: `sweepers (${pc(st.share.sw)} of the late crew)` };
+      case "ops.rake": { const idle = h(st.total) * st.share.sw * (st.superIdle || 0) * mult; return { h: digH * st.share.rk * mult + idle, why: `rakes (${pc(st.share.rk)} of the late crew)${st.superIdle >= T.p.idle ? `, and faster levelling frees super sweepers idle ${pc(st.superIdle)} of the late run` : ""}` }; }   // Adric: credit for the sweeper time rakes free
+      case "ops.road": return { h: digH * st.share.x * mult, why: `crossroads and interchanges (${pc(st.share.x)} of the late crew)` };
+      case "ops.syn": return { h: digH * R.syn * (1 / (1 + 0.5 * t)), why: "synergy bonuses (a guess: the logs can't show it yet)" };
+      case "ops.cab": return { h: digH * (Math.pow(1 + 0.002 / 1.06, st.maxStar / 2) - 1), why: `stars: about ${Math.round(st.maxStar / 2)} on the average late crew` };
+      case "lobby.chairs": return { h: h(st.total) * 0.05 / Math.max(1, st.gspd || 3), why: `game speed +5% on a ${(st.gspd || 3).toFixed(1)}× base` };
+      case "lobby.desk": return { h: 0, why: cat.deskGate ? "keeps settings through promotions" : "does nothing while the desk gate is off (testing)" };
+      case "lobby.photo": return { h: 0, real: st.offlineAway, why: "offline progress: real time, not game time" };
+      case "log.garage": { const b = t + 2; return { h: b <= 4 ? h(st.basesLE[b - 2] || 0) * R.garage : 0, why: `every contract starts with ${b} bases (time spent on fewer than ${b} with the slots full: about ${hh(st.basesLE[b - 2])})` }; }
+      case "log.gauge": return { h: h(st.total) * st.travelPct * R.travel * step(0.1), why: `tank size (sweepers travel ${pc(st.travelPct)} of the time)` };
+      case "log.dock": return { h: moneyH * step(0.05) * 0.6, why: "sale price on full tanks, while short of money" };
+      case "log.bricks": return { h: moneyH * 0.02, why: "brick value, while short of money (small)" };
+      case "log.radio": return { h: h(st.total) * st.travelPct * R.travel * 0.003 * st.contracts / 2, why: "travel speed, growing with contracts signed" };
+      case "hr.packet": return { h: moneyH * R.packet / (t + 1), why: `one more sweeper from the first map of every contract, while short of money (${hh(st.money)} with slots to spare)` };   // recalibrated Dec 3 on Harry p3 vs SarahJane p3: the packet is a money-stretch lever, not a first-maps one
+      case "hr.photo": return { h: digH * st.share.super * R.photo / (t + 1), why: `fusions keep stars (supers are ${pc(st.share.super)} of the late crew, stars reach ${st.maxStar})` };
+      case "hr.plaque": return { h: digH * st.share.sw * (Math.pow(1.065 / 1.06, st.maxStar / 2) - 1), why: "stars for one crew type (sweepers)" };
+      case "fin.till": return { h: moneyH * step(0.25), why: `dirt sale price, while short of money (${hh(st.money)} with slots to spare)` };
+      case "fin.coupon": { const g = cat.priceGrow, n = st.contracts / 2, f = 1 - Math.pow((g - 0.006 * (t + 1)) / (g - 0.006 * t), n); return { h: moneyH * f, why: `hire and shop prices about ${pc(f)} lower by mid-run` }; }
+      case "fin.piggy": return { h: moneyH * 0.02, why: "interest on cash (small: cash is spent fast early)" };
+      case "fin.plate": return { h: moneyH * 0.01, why: "contract bonus (late money isn't a limit)" };
+      case "fin.ticker": return { h: moneyH * 0.005 * st.contracts / 4, why: "sale price growing with contracts (late money isn't a limit)" };
+      default: return { h: 0, why: "not measured yet: the logs can't show what it does", unmeasured: true };
+    }
+  }
+  // a Job board room: maps saved in each contract × the time of that contract's last maps
+  function jobBoardWorth(id, st, cat, O) {
+    const has = { f2: !!O.opened.jb2, f3: !!O.opened.jb3, f4: !!O.opened.jb4 }, add = Object.assign({}, has, { [id.replace("jb", "f")]: true });
+    const stepFor = (k, J) => { if (k <= 10) return 1; if (k <= 20) return J.f4 ? 1 : 2; return Math.max(1, cat.contractStep - (J.f2 ? 1 : 0) - (J.f4 ? 1 : 0)) + (J.f3 ? 0 : Math.floor(k / cat.stepEvery)); };   // Dec 3 order: floor 2 third step −1, floor 3 no rise, floor 4 second and third −1
+    const capNext = Math.min(cat.capMax, cat.promoteAt + cat.capStep * O.promo);
+    let saved = 0, cum = 0, maps = 0;
+    for (let c = 1; c <= capNext; c++) {
+      if (c > 1) { cum += stepFor(c - 1, has) - stepFor(c - 1, add); }
+      const tm = st.tailMapS[c <= st.cap ? c : st.cap + 1] || 0; saved += cum * tm; maps += cum;
+    }
+    return { h: saved / 3600 * T.reach.jobBoard, why: `about ${maps} fewer maps across contracts 11–${capNext}`, maps };
+  }
+
+  /* ---------- problems ---------- */
+  function problems(st) {
+    const out = [], share = (x) => x / st.total;
+    if (share(st.oneBase) >= T.p.oneBase) out.push({ id: "oneBase", sev: share(st.oneBase), title: "Contracts start on one base", ev: `${pc(share(st.oneBase))} of the run (${hh(st.oneBase)}) had a single base. The second base competes with hiring for the first maps' money.`, fixes: ["log.garage"] });
+    const first = st.contractH.slice(0, 3);
+    if (share(st.starts) >= T.p.starts && share(st.money) >= T.p.money) out.push({ id: "starts", sev: share(st.starts), title: "The start of each contract waits on money", ev: `The first ${T.firstMaps} maps of each contract took ${hh(st.starts)} (${pc(share(st.starts))}). Crew in contract 1's first maps: ${first[0] ? first[0].firstCrew.join(", ") : "?"}; ${hh(st.money)} were spent with slots to spare.`, fixes: ["hr.packet", "fin.till", "fin.coupon", "log.dock", "log.garage"] });
+    else if (share(st.money) >= T.p.money) out.push({ id: "money", sev: share(st.money) * 0.7, title: "The crew waits on money", ev: `${hh(st.money)} (${pc(share(st.money))}) were spent with slots to spare.`, fixes: ["fin.till", "fin.coupon", "log.dock"] });
+    if (share(st.full) >= T.p.late) out.push({ id: "late", sev: share(st.full), title: "The late game is dig-bound", ev: `${hh(st.full)} (${pc(share(st.full))}) ran with the slots full, so only dig speed moves the clock. Contracts ${st.lateFrom}–${st.cap} plus overtime: ${hh(st.late)}.`, fixes: ["ops.chair", "ops.shovel", "ops.rake", "ops.road", "ops.cab", "hr.photo", "lobby.chairs", "ops.syn"] });
+    if (st.travelPct >= T.p.travel) out.push({ id: "travel", sev: st.travelPct * 0.5, title: "Sweepers spend a lot of time travelling", ev: `Sweepers travel ${pc(st.travelPct)} of the time.`, fixes: ["log.gauge", "log.radio"] });
+    if (share(st.recall) >= T.p.recall) out.push({ id: "recall", sev: share(st.recall) * 0.5, title: "Recalls cost time", ev: `Recall took ${pc(share(st.recall))} of the run.`, fixes: ["log.gauge"] });
+    out.sort((a, b) => b.sev - a.sev);
+    return out;
+  }
+  function notes(st) {   // things worth knowing that no Office piece fixes
+    const n = [];
+    if (st.rakeLevel >= T.p.rakeLevel) n.push(`Rakes spend up to ${pc(st.rakeLevel)} of their time levelling instead of digging late in the run (crew skills, not the Office).`);
+    if (st.superIdle >= T.p.idle) n.push(`Super sweepers sit idle ${pc(st.superIdle)} of the time late on, probably waiting for cells the rakes haven't levelled.`);
+    if (st.spilled > st.gleaned * 1.05 || st.maxSpill >= T.p.spill * 100) n.push(`Spill peaked at ${Math.round(st.maxSpill)}%${st.spilled > st.gleaned * 1.05 ? ", and not all of it was gleaned" : ""}.`);
+    else n.push(`Spill peaked at ${Math.round(st.maxSpill)}%, all gleaned: not a problem.`);
+    if (st.travelPct < T.p.travel) n.push(`Travel ${pc(st.travelPct)}: not a problem.`);
+    if (st.ot && st.ot.saved > 0) n.push(`Overtime: ${st.ot.maps} maps took ${hh(st.ot.time)}. With the full +25% bonus at ${st.ot.stopAt} maps instead, this promotion would have been ${hh(st.ot.saved)} shorter (${pc(st.ot.saved / st.total)} of its game time), for the same points.`);
+    if (st.offlineAway > 0) n.push(`Offline time this promotion: ${hh(st.offlineAway)} away (the Earthrise photo turns more of that into play).`);
+    return n;
+  }
+
+  /* ---------- the shopping list ---------- */
+  function plan(P, cat) {
+    const st = measure(P), O = officeAfter(P, cat), probs = problems(st);
+    const pieceBy = {}; for (const r of cat.rooms) for (const p of r.pieces) pieceBy[p.key] = Object.assign({ room: r.id }, p);
+    const cost = (p, t) => Math.round(p.base * Math.pow(cat.grow, t));
+    // every piece, next tier: worth per point (for the full ranked list)
+    const rank = [];
+    for (const r of cat.rooms) {
+      if (r.soon) continue;
+      if (r.jb) { if (!O.v112 || O.opened[r.id]) continue; const w = jobBoardWorth(r.id, st, cat, O); rank.push({ key: r.id, room: r.id, name: `Job board (floor ${r.floor})`, cost: 0, key_: true, h: w.h, why: w.why }); continue; }
+      for (const p of r.pieces) {
+        const t = O.furn[p.key] || 0; if (t >= p.tiers.length) continue;
+        const w = worth(p.key, t, st, cat, O), c = cost(p, t);
+        rank.push({ key: p.key, room: r.id, name: `${p.tiers[t]} (${p.name}${t ? ", tier " + (t + 1) : ""})`, tier: t + 1, cost: c, h: w.h, why: w.why, unmeasured: !!w.unmeasured, per10: c ? w.h / c * 10 : 0, need: p.need, open: r.id === "lobby" || !!O.opened[r.id], gated: p.need && O.best < p.need, fx: p.fx[t] });
+      }
+    }
+    rank.sort((a, b) => (b.per10 || 0) - (a.per10 || 0));
+    // key choice: the room whose pieces (or Job board) are worth the most hours this budget can reach
+    let keyRooms = [];
+    if (O.keys > 0) {
+      const cands = cat.rooms.filter(r => canOpen(cat, O, r));
+      keyRooms = cands.map(r => {
+        if (r.jb) { const w = jobBoardWorth(r.id, st, cat, O); return { room: r, h: w.h, why: w.why }; }
+        const furn = Object.assign({}, O.furn); let pts = O.pts, h = 0; const picks = [];
+        for (let guard = 0; guard < 30; guard++) {   // greedy inside the room alone, to value the key
+          let best = null;
+          for (const p of r.pieces) { const t = furn[p.key] || 0; if (t >= p.tiers.length || (p.need && O.best < p.need)) continue; const c = cost(p, t); if (c > pts) continue; const w = worth(p.key, t, st, cat, O); if (!best || w.h / c > best.v) best = { p, t, c, v: w.h / c, h: w.h }; }
+          if (!best || best.v * 10 < T.minWorth) break; furn[best.p.key] = best.t + 1; pts -= best.c; h += best.h; picks.push(best.p.key);
+        }
+        return { room: r, h, why: picks.length ? "best buys inside: " + [...new Set(picks)].map(k => pieceBy[k].name).join(", ") : "nothing affordable that fixes a problem" };
+      }).sort((a, b) => b.h - a.h);
+    }
+    // spend: open the best key room(s), then greedy by hours per point across open rooms
+    const opened = Object.assign({}, O.opened), keysUsed = [];
+    for (let k = 0; k < O.keys; k++) {
+      const c = cat.rooms.filter(r => canOpen(cat, Object.assign({}, O, { opened }), r)).map(r => keyRooms.find(x => x.room.id === r.id) || { room: r, h: 0 }).sort((a, b) => b.h - a.h)[0];
+      if (!c) break; opened[c.room.id] = 1; keysUsed.push(c);
+    }
+    // spend greedily by game hours per point, one tier at a time, from a starting layout
+    const spend = (furn0, pts0) => {
+      const furn = Object.assign({}, furn0); let pts = pts0; const buys = [];
+      for (let guard = 0; guard < 80; guard++) {
+        let best = null;
+        for (const r of cat.rooms) {
+          if (r.soon || r.jb || !(r.id === "lobby" || opened[r.id])) continue;
+          for (const p of r.pieces) {
+            const t0 = furn[p.key] || 0; if (t0 >= p.tiers.length || (p.need && O.best < p.need)) continue;
+            let c = 0, hsum = 0;
+            for (let t = t0; t < Math.min(p.tiers.length, t0 + T.lookAhead); t++) {   // a bundle of the next 1..lookAhead tiers
+              c += cost(p, t); if (c > pts) break; hsum += worth(p.key, t, st, cat, O).h; const v = hsum / c;
+              if (!best || v > best.v) best = { p, t0, n: t - t0 + 1, v, r };
+            }
+          }
+        }
+        if (!best || best.v * 10 < T.minWorth) break;
+        for (let t = best.t0; t < best.t0 + best.n; t++) {
+          const c = cost(best.p, t), w = worth(best.p.key, t, st, cat, O); furn[best.p.key] = t + 1; pts -= c;
+          buys.push({ key: best.p.key, name: best.p.name, tierName: best.p.tiers[t], tier: t + 1, cost: c, h: w.h, why: w.why, fx: best.p.fx[t], room: best.r.id });
+        }
+      }
+      return { furn, pts, buys };
+    };
+    const S1 = spend(O.furn, O.pts), buys = S1.buys, pts = S1.pts;
+    // the rebuild view: what if every owned piece came out (a redecorate) and all the points were spent again from nothing?
+    // a layout's value = the estimated hours of every tier in it, each priced as if bought in order on this run's numbers
+    const layoutValue = (furn) => { let h = 0; for (const k in furn) { const pc = pieceBy[k]; if (!pc) continue; for (let t = 0; t < furn[k]; t++) h += worth(k, t, st, cat, O).h; } return h; };
+    let owned = 0; const kept = {};
+    for (const k in O.furn) { const pc = pieceBy[k]; if (!pc) continue; if (T.keepInRebuild.includes(k)) { kept[k] = O.furn[k]; continue; } for (let t = 0; t < O.furn[k]; t++) owned += cost(pc, t); }
+    // V11.2: a free redecorate for each floor whose rooms are all unlocked (unused ones carry over); otherwise the fee (20%)
+    const floorsDone = [2, 3, 4].filter(f => { const rs = cat.rooms.filter(r => r.floor === f && !r.soon); return O.v112 && rs.length && rs.every(r => opened[r.id]); }).length;
+    const freeUsed = P.ev.filter(e => e.e === "office" && /^redecorate/.test(e.what || "") && e.free).length + ((P.start && P.start.freeUsed) || 0);
+    const free = Math.max(0, floorsDone - freeUsed) > 0, fee = free ? 0 : (cat.respecFee != null ? cat.respecFee : 0.2);
+    let S2 = spend(kept, O.pts + Math.floor(owned * (1 - fee))), vInc = layoutValue(S1.furn), vRe = layoutValue(S2.furn);
+    if (vRe <= vInc) { S2 = S1; vRe = vInc; }   // building on is always one way to rebuild
+    const diff = []; const keys = new Set([...Object.keys(S1.furn), ...Object.keys(S2.furn)]);
+    for (const k of keys) { const a = S1.furn[k] || 0, b = S2.furn[k] || 0; if (a !== b) diff.push({ key: k, name: pieceBy[k] ? pieceBy[k].name : k, room: pieceBy[k] ? pieceBy[k].room : "", from: a, to: b }); }
+    const rebuild = { points: O.pts + Math.floor(owned * (1 - fee)), refund: owned, valueBuild: vInc, valueRebuild: vRe, gain: vRe - vInc, diff, left: S2.pts, fee, free, floorsDone };
+    return { P: { r: P.r, promo: P.promo, sup: P.sup, v: P.v, hasStart: !!P.start, hasEnd: !!P.end }, st, O, probs, notes: notes(st), keyRooms: keyRooms.map(k => ({ id: k.room.id, name: k.room.name, floor: k.room.floor, h: k.h, why: k.why })), keysUsed: keysUsed.map(k => k.room.id), buys, left: pts, rank, rebuild, saved: buys.reduce((a, b) => a + b.h, 0) + keysUsed.reduce((a, k) => a + (k.room.jb ? k.h : 0), 0) };
+  }
+
+  const pc = (x) => Math.round(x * 100) + "%";
+  const hh = (s) => { const m = Math.round((s || 0) / 60); return m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m` : `${m}m`; };
+
+  root.SSReview = { T, parseLines, promotions, measure, problems, notes, plan, hh, pc };
+  if (typeof module !== "undefined") module.exports = root.SSReview;
+})(typeof window !== "undefined" ? window : globalThis);
+
+/*REVIEW_CORE_END*/
+const SB_K = ["bases", "slots_per_base", "slots_used", "money_end", "recall_s", "max_spill_pct", "spilled", "gleaned", "max_star", "S_inst", "SS_inst", "R_inst", "SR_inst", "M_inst", "X_inst", "XI_inst", "CH_inst", "S_dig", "SS_dig", "R_dig", "S_travel", "R_level", "SR_level", "SS_idle", "G_idle"];
+const sbAdmin = () => { try { return localStorage.getItem("siftshift-sugbox") === "1"; } catch (e) { return false; } };
+const sbOn = () => sbAdmin() || AP("office") === "suggest";
+function sbRecord(row) {
+  if (!S || S.trial || !row || !sbOn()) return;
+  const r3 = (v) => v == null || !isFinite(v) ? null : Math.abs(v) < 1000 ? Math.round(v * 10) / 10 : +(+v).toPrecision(3);
+  (S.sbRows = S.sbRows || []).push([(S.contract ? S.contract.n : 0) + 1, Math.round(S.gameTime || 0), ...SB_K.map(k => r3(row[k]))]);
+}
+let SB_CAT = null;
+function sbCatalog() {   // the Office as the review core reads it (the same shape as review/catalog.json)
+  if (SB_CAT) return SB_CAT;
+  SB_CAT = { rooms: ROOMS.map(r => ({ id: r.id, name: r.name, floor: r.floor, jb: !!r.jb, soon: !!r.soon, stat: r.stat,
+      pieces: r.pieces.map(p => ({ key: p.key, id: p.id, name: p.name, tiers: p.tiers, base: p.base, need: p.need || 0, layer: p.layer, fx: p.tiers.map((_, i) => { try { return p.fx(i + 1); } catch (e) { return ""; } }) })) })),
+    keys: OFFICE_KEYS, keysV111: [1, 2, 3, 5, 8, 13], grow: BAL.officeGrow, priceGrow: BAL.priceGrow, contractStep: BAL.contractStep, stepEvery: BAL.contractStepEvery,
+    promoteAt: BAL.promoteAt, capStep: BAL.capStep, capMax: BAL.capMax, deskGate: !!BAL.deskGate, neighbours: NEIGHBOURS, respecFee: BAL.respecFee };
+  return SB_CAT;
+}
+function sbReview(got, c, prev) {   // at the promotion, before the points are added: plan the next run from this one
+  const rows = (S && S.sbRows) || []; if (rows.length < 10 || typeof SSReview === "undefined") return null;
+  const maps = rows.map(a => { const o = { c: a[0], g: a[1] }; SB_K.forEach((k, i) => { if (a[i + 2] != null) o[k] = a[i + 2]; }); return o; });
+  let prevG = 0; for (const r of maps) { r.game_s = Math.max(0, r.g - prevG); prevG = r.g; }
+  const O = officeS(), freeUsed = Math.max(0, Object.keys(O.floorFree || {}).length - (O.freeRedo || 0));
+  const P = { id: S.runId, r: S.runId, promo: O.promos, v: LOG_V, sup: supName(), vGuess: false, ev: [], maps,
+    start: { furn: Object.assign({}, O.furn), opened: Object.keys(O.opened), pts: O.pts, freeUsed },
+    end: { done: c, pts: got, overtime: overtimeMaps(), gspd: +achSpeed().toFixed(3) } };
+  const out = SSReview.plan(P, sbCatalog()), st = out.st;
+  const hUpTo = (cut) => st.contractH.filter(x => x.c <= cut).reduce((a, x) => a + x.h, 0);
+  const cut = Math.max(1, c - 1), base = hUpTo(cut);
+  const sg = { promo: O.promos + 1, probs: out.probs.map(p => ({ title: p.title, ev: p.ev })), notes: out.notes.slice(),
+    keys: out.keysUsed.slice(), keyRooms: out.keyRooms.slice(0, 4).map(k => ({ id: k.id, h: +k.h.toFixed(2), why: k.why })),
+    buys: out.buys.map(b => ({ key: b.key, tier: b.tier, cost: b.cost, h: +b.h.toFixed(2) })), left: out.left, saved: +out.saved.toFixed(2),
+    rebuild: { gain: +out.rebuild.gain.toFixed(2), n: out.rebuild.diff.length, free: !!out.rebuild.free },
+    unmeasured: [...new Set(out.rank.filter(e => e.unmeasured).map(e => e.key))],
+    hours: +st.hours.toFixed(2), cut, base: +base.toFixed(2), pred: +(out.saved * (st.hours ? base / st.hours : 1)).toFixed(2) };
+  if (prev && prev.base && prev.cut && !prev.err) {   // last time's prediction against this run: the same contracts, before and after
+    const actual = hUpTo(prev.cut), expected = Math.max(0.1, prev.base - (prev.pred || 0));
+    sg.check = { cut: prev.cut, before: prev.base, pred: prev.pred, expected: +expected.toFixed(2), actual: +actual.toFixed(2), ratio: +(actual / expected).toFixed(3) };
+  }
+  return sg;
+}
+const sbRoomMeasured = (id, sg) => { const r = ROOM_BY[id]; if (!r) return false; if (r.jb) return id === "jb2"; return r.pieces.some(p => !sg.unmeasured.includes(p.key)); };
+function sbAuto(O) {   // admin: buy what the Suggestion Box suggests, then start the next run, unless a stop rule says wait
+  const sg = O.sug, go = O.sugGo === O.promos;
+  const stop = (why) => { if (O.sugStop === O.promos && O.sugWhy === why) return; O.sugStop = O.promos; O.sugWhy = why; logEv("suggest", { stop: why }); toast(`Suggestion Box: waiting in the Office. ${why}`); save(); try { if (!document.getElementById("officeBox").hidden) renderOffice(); } catch (e) {} };
+  if (!sg || sg.err || sg.promo !== O.promos) return stop(sg && sg.err ? `The review failed (${sg.err}).` : "There's no review of the run that just ended (it records only while the Suggestion Box is on).");
+  if (!go) {
+    if (sg.check && sg.check.ratio > 1 + BAL.sbWorse) return stop(`The last run came in ${Math.round((sg.check.ratio - 1) * 100)}% slower than predicted over contracts 1–${sg.check.cut}.`);
+    for (const id of sg.keys) if (!sbRoomMeasured(id, sg)) return stop(`Its key pick, ${ROOM_BY[id] ? ROOM_BY[id].name : id}, is a room it can't value yet.`);
+    if (keysLeft(O) > sg.keys.length) return stop("A room key is left that it has no pick for.");
+    if (sg.rebuild.gain > 0.25 && sg.rebuild.n) return stop(`A rebuild looks ${sg.rebuild.gain.toFixed(1)} h better than building on.`);
+    const lastPts = O.runs.length ? O.runs[O.runs.length - 1].pts : 0;
+    if (!sg.buys.length && O.pts >= Math.max(30, 0.3 * lastPts)) return stop("Nothing is worth buying, with points to spare.");
+  }
+  autoOffice.busy = true;
+  try {
+    for (const id of sg.keys) if (keysLeft(O) > 0 && !O.opened[id] && ROOM_BY[id] && towerOk(ROOM_BY[id], O)) { O.opened[id] = 1; O.v++; logEv("office", { what: "key " + id, auto: 1 }); }
+    creditFloors(O);
+    let explore = null; const budget = Math.floor(O.pts * BAL.sbExplore), cands = [];   // a share of the points tries a piece the review can't value yet
+    for (const r of ROOMS) { if (r.soon || !roomOpen(r.id)) continue; for (const p of r.pieces) { if (!sg.unmeasured.includes(p.key)) continue; const t = O.furn[p.key] || 0; if (t >= p.tiers.length || (p.need && O.best < p.need)) continue; const c = pieceCost(p, t); if (c <= budget) cands.push({ p, t, c }); } }
+    cands.sort((a, b) => a.t - b.t || a.c - b.c);
+    if (cands[0] && buyPiece(cands[0].p.key)) explore = cands[0].p.key + "#" + (cands[0].t + 1);
+    const bought = [];
+    for (const b of sg.buys) { const p = PIECE_BY[b.key]; if (!p || (O.furn[b.key] || 0) + 1 !== b.tier) continue; if (canBuy(p) === true && buyPiece(b.key)) bought.push(b.key + "#" + b.tier); }
+    logEv("suggest", { done: 1, promo: O.promos, keys: sg.keys, explore, bought, pred: sg.pred, saved: sg.saved, left: O.pts, go: go ? 1 : 0 });
+    save(); toast(`Autoplay bought what the Suggestion Box suggested${explore ? " (plus one piece to measure)" : ""} and started the next run.`);
+    officeStartRun();
+  } finally { autoOffice.busy = false; }
+}
+function prioKeySuggest(O) {   // which room the key should open: the Suggestion Box's pick if it has one, else the lowest floor first
+  if (O.sug && O.sug.promo === O.promos && O.sug.keys && O.sug.keys[0] && ROOM_BY[O.sug.keys[0]]) return ROOM_BY[O.sug.keys[0]];
+  const can = ROOMS.filter(r => towerOk(r, O)), regOpen = (f) => ROOMS.filter(x => x.floor === f && !x.jb && !x.soon).every(x => O.opened[x.id]);
+  return can.filter(r => !r.jb || regOpen(r.floor)).sort((a, b) => a.floor - b.floor || (a.jb ? 1 : 0) - (b.jb ? 1 : 0))[0] || can.sort((a, b) => a.floor - b.floor)[0] || null;
+}
+const prioNext = (O, x) => { const p = PIECE_BY[x.key]; if (!p || !roomOpen(p.room)) return false; const t = O.furn[x.key] || 0; return t < Math.min(p.tiers.length, x.cap || p.tiers.length) && canBuy(p) === true; };
+function prioAuto(O) {   // the player's priority list: the highest entry it can afford, again and again; a key waits for the player
+  if (keysLeft(O) > 0) { if (O.prioWait !== O.promos) { O.prioWait = O.promos; const r = prioKeySuggest(O); toast(`Autoplay is waiting in the Office: you have a room key to use${r ? `. Suggested: ${r.name}` : ""}.`); } return; }
+  autoOffice.busy = true;
+  try {
+    creditFloors(O); const L = O.prio || [], got = [];
+    for (let guard = 0; guard < 500; guard++) { const e = L.find(x => prioNext(O, x)); if (!e || !buyPiece(e.key)) break; got.push(e.key); }
+    logEv("office", { what: "priority list", bought: got.length, auto: 1 });
+    save(); toast(`Autoplay bought ${got.length} piece${got.length === 1 ? "" : "s"} from your priority list and started the next run.`);
+    officeStartRun();
+  } finally { autoOffice.busy = false; }
+}
+let prioOpenUI = false, sbOpenUI = true;
+function prioHTML(O) {
+  const L = O.prio || (O.prio = []);
+  const rows = L.map((x, i) => { const p = PIECE_BY[x.key]; if (!p) return "";
+    const t = O.furn[x.key] || 0, cap = Math.min(p.tiers.length, x.cap || p.tiers.length), open = roomOpen(p.room);
+    const state = t >= cap ? (cap < p.tiers.length ? `done up to tier ${cap}` : "all tiers bought") : !open ? "room not open" : `next: ${p.tiers[t]} · ${pieceCost(p, t)} pts`;
+    return `<li><span class="pr-n"><b>${p.name}</b> <span class="sub">${ROOM_BY[p.room].name} · ${state}</span></span><span class="pr-c"><label class="sub">up to <select data-prio-cap="${i}" aria-label="Up to which tier">${p.tiers.map((_, k) => `<option value="${k + 1}"${cap === k + 1 ? " selected" : ""}>tier ${k + 1}</option>`).join("")}</select></label><button class="btn" data-act="prio-up" data-k="${i}"${i ? "" : " disabled"} aria-label="Move up">↑</button><button class="btn" data-act="prio-dn" data-k="${i}"${i < L.length - 1 ? "" : " disabled"} aria-label="Move down">↓</button><button class="btn" data-act="prio-x" data-k="${i}" aria-label="Remove">✕</button></span></li>`; }).join("");
+  const avail = ROOMS.filter(r => !r.soon && !r.jb && roomOpen(r.id)).map(r => r.pieces.map(p => `<option value="${p.key}">${r.name}: ${p.name}</option>`).join("")).join("");
+  return `<details class="of-more of-prio"${prioOpenUI ? " open" : ""}><summary>Autoplay priority list (${L.length})</summary><p class="note">With Office between runs set to your priority list, Autoplay buys the highest entry it can afford, again and again, then starts the next run. If a room key is waiting, Autoplay waits for you to use it. A room's pieces can go on the list once it's open; add a piece twice with different “up to” tiers to come back to it later.${AP("office") === "list" ? "" : " Autoplay isn't using the list right now (Autoplay setup → Office between runs)."}</p>${L.length ? `<ol class="pr-list">${rows}</ol>` : ""}<div class="foot-btns"><select id="prioAdd" aria-label="Piece to add">${avail}</select><button class="btn" data-act="prio-add">Add to the list</button></div></details>`;
+}
+function sbHTML(O) {
+  if (!(sbAdmin() || AP("office") === "suggest")) return "";
+  const sg = O.sug && O.sug.promo === O.promos ? O.sug : null, nm = (k) => PIECE_BY[k] ? PIECE_BY[k].name : ROOM_BY[k] ? ROOM_BY[k].name : k;
+  if (!sg || sg.err) return `<details class="of-more of-sb"${sbOpenUI ? " open" : ""}><summary>Suggestion Box (admin)</summary><p class="note">${sg && sg.err ? "The review failed: " + escHtml(sg.err) : "No review for this promotion. The Suggestion Box records a run only while it's on (Admin → Suggestion Box, or Office between runs set to the Suggestion Box), and reviews it at the promotion."}</p></details>`;
+  const stopped = O.sugStop === O.promos && O.sugGo !== O.promos;
+  const buys = sg.buys.map(b => `<tr><td>${escHtml(nm(b.key))}${b.tier > 1 ? " tier " + b.tier : ""}</td><td class="n">${b.cost}</td><td class="n">${b.h.toFixed(2)} h</td></tr>`).join("");
+  const ck = sg.check ? `<p class="note">Last time's prediction: contracts 1–${sg.check.cut} should have taken ${sg.check.expected.toFixed(1)} h (${sg.check.before.toFixed(1)} h before, −${(sg.check.pred || 0).toFixed(1)} h); they took ${sg.check.actual.toFixed(1)} h (${sg.check.ratio > 1 ? "+" : ""}${Math.round((sg.check.ratio - 1) * 100)}%).</p>` : "";
+  return `<details class="of-more of-sb"${sbOpenUI ? " open" : ""}><summary>Suggestion Box (admin) · ${sg.saved.toFixed(1)} h predicted</summary>
+    ${stopped ? `<p class="of-sbstop"><b>Waiting:</b> ${escHtml(O.sugWhy || "")} <button class="btn" data-act="sb-go">Carry on anyway</button></p>` : ""}
+    ${sg.probs.length ? `<ul class="of-sbp">${sg.probs.map(p => `<li><b>${escHtml(p.title)}</b> <span class="sub">${escHtml(p.ev)}</span></li>`).join("")}</ul>` : `<p class="note">No problems found.</p>`}
+    ${sg.keys.length ? `<p class="note"><b>Key:</b> ${sg.keys.map(k => escHtml(nm(k))).join(", ")}${sg.keyRooms[0] ? ` <span class="sub">(${escHtml(sg.keyRooms[0].why)})</span>` : ""}</p>` : ""}
+    ${buys ? `<table class="of-runs"><tr><th>Buy</th><th>Points</th><th>Saves</th></tr>${buys}</table>` : `<p class="note">Nothing worth buying.</p>`}
+    <p class="note">${sg.left} points left over. ${sg.rebuild.gain > 0.25 && sg.rebuild.n ? `A rebuild looks ${sg.rebuild.gain.toFixed(1)} h better.` : "Building on beats a rebuild."} ${sg.notes.map(escHtml).join(" ")}</p>${ck}</details>`;
+}
 // Nov 27 (testing): autoplay's Office: open rooms with any keys, one piece in every open room, then the cheapest piece
 // until the points run out, then start the next run
 function autoOffice() {
-  const O = officeS(); if (!O || !O.between || !autoplay || AP("office") !== "cheap" || autoOffice.busy) return;
+  const O = officeS(); if (!O || !O.between || !autoplay || autoOffice.busy) return;
+  { const m = AP("office"); if (m === "suggest") { sbAuto(O); return; } if (m === "list") { prioAuto(O); return; } if (m !== "cheap") return; }   // Adric: the priority list, and the Suggestion Box (admin)
   autoOffice.busy = true;
   try {
     while (keysLeft(O) > 0) {   // V11.2 fallback: lowest floor first, its regular rooms before its Job board (a Job board only once both rooms beside it are open, unless nothing else can open)
@@ -11220,7 +11644,7 @@ function renderOffice() {
       : S.trial ? "Promotions wait until the trial is over." : `Promotion opens once contract ${promoAt()} is complete (${c} so far)${BAL.contractCap ? `, and that's also this run's cap: it's the run's last contract, so it completes at its sign map instead of signing` : ""}. Points = contracts completed × (1 + houses ÷ 25, with brick houses counting half), plus overtime: maps past the cap add up to +${Math.round(BAL.overtimeMax * 100)}%. Each promotion moves the next one ${BAL.capStep} contracts further.`} Furniture is bought and moved between runs; this is a look only.</div>`;
   box.innerHTML = `<div class="of-top"><div><b>${RANKS[Math.min(RANKS.length - 1, O.promos)]}</b><span>promotion ${O.promos}</span></div>
       <div><b>${O.pts}</b><span>promotion points</span></div><div><b>${kl}</b><span>room key${kl === 1 ? "" : "s"} to use${nextKey ? ` · next at promotion ${nextKey}` : ""}</span></div><div><b>${O.best}</b><span>best contract</span></div><div><b>${BAL.contractCap ? promoAt() : "—"}</b><span>contract cap this run</span></div></div>
-    ${head}
+    ${head}${sbHTML(O)}${prioHTML(O)}
     <div class="of-grid"><div class="of-bld">${floors}</div><div class="of-side">${side}</div></div>
     <details class="of-more"><summary>Loadouts and past promotions</summary>
       <p class="note">Save the furniture layout, then swap back to it later: applying one takes everything out (a redecorate: free if you hold one from finishing a floor, otherwise the fee) and buys the saved layout back as far as your points go.</p>
@@ -11235,7 +11659,8 @@ function wireOffice() {
   document.getElementById("mOffice").addEventListener("click", () => { document.getElementById("menuBox").hidden = true; open(); });
   document.getElementById("officeClose").addEventListener("click", () => { box.hidden = true; });
   let armed = null;
-  body.addEventListener("change", (e) => { const s = e.target.closest("[data-pick]"); if (!s || !officeS().between) return; officeS().pick[s.dataset.pick] = s.value; officeS().v++; save(); });
+  body.addEventListener("toggle", (e) => { const d = e.target; if (d.classList && d.classList.contains("of-prio")) prioOpenUI = d.open; if (d.classList && d.classList.contains("of-sb")) sbOpenUI = d.open; }, true);
+  body.addEventListener("change", (e) => { const pc = e.target.closest("[data-prio-cap]"); if (pc) { const O = officeS(), x = (O.prio || [])[+pc.dataset.prioCap]; if (x) { x.cap = +pc.value; O.v++; save(); renderOffice(); } return; } const s = e.target.closest("[data-pick]"); if (!s || !officeS().between) return; officeS().pick[s.dataset.pick] = s.value; officeS().v++; save(); });
   body.addEventListener("click", (e) => {
     const O = officeS(), rm = e.target.closest("[data-room]:not([data-act])"), b = e.target.closest("[data-buy]"), a = e.target.closest("[data-act]");
     if (b && !b.disabled) { buyPiece(b.dataset.buy); save(); renderOffice(); return; }
@@ -11246,6 +11671,9 @@ function wireOffice() {
         armed = null; save(); const ok = copySlot(curSlot, k); toast(ok ? `Copied to slot ${k}. Load it from the title screen to try the other way.` : "Couldn't copy that slot."); renderOffice(); return; }
       if ((act === "promote" || act === "redo" || act === "redo1" || act === "lapply") && armed !== tag) { armed = tag; a.textContent = "Click again to confirm"; a.classList.add("danger"); setTimeout(() => { if (armed === tag) { armed = null; renderOffice(); } }, 4000); return; }
       armed = null;
+      if (act === "prio-add") { const k = (document.getElementById("prioAdd") || {}).value; if (k && PIECE_BY[k]) { (O.prio = O.prio || []).push({ key: k, cap: PIECE_BY[k].tiers.length }); O.v++; } save(); renderOffice(); return; }
+      if (act === "prio-up" || act === "prio-dn" || act === "prio-x") { const L = O.prio || [], i = +a.dataset.k; if (act === "prio-x") L.splice(i, 1); else { const j = act === "prio-up" ? i - 1 : i + 1; if (j >= 0 && j < L.length) [L[i], L[j]] = [L[j], L[i]]; } O.v++; save(); renderOffice(); return; }
+      if (act === "sb-go") { O.sugGo = O.promos; save(); renderOffice(); return; }
       if (act === "promote") { promote(); return; }
       else if (act === "start") { officeStartRun(); return; }
       else if (act === "title") { save(); officeBetween(false); inGame = false; achDrop(); showTitle(); return; }
@@ -11273,7 +11701,7 @@ function officeUiTick() {
 // Every line has: at (clock time), e (what happened), r (the run id: a new game gets a new one, promotions keep it),
 // c (contract), m (map), g (game seconds); during Tech Testing also tr (the trial). Each file starts with a "day" line
 // (written whenever a session first writes to that file) giving the version, slot, run id, promotion and where things stood.
-const LOG_V = "v11.4";   /* V11 stage builds: v11.1 = Stage 1 (hiring, SarahJane) */
+const LOG_V = "v11.5";   /* V11 stage builds: v11.1 = Stage 1 (hiring, SarahJane) */
 let logBuf = [], logHeadKey = "", apNow = false, userAct = false;   // userAct: inside a click or key press (Nov 18: picks autoplay makes outside its own turn were being logged as yours)
 for (const ev of ["click", "keydown", "change"]) window.addEventListener(ev, () => { userAct = true; setTimeout(() => { userAct = false; }, 0); }, true);
 const logStat = { lines: 0, bytes: 0, last: "", fails: 0, where: "" };   // what this session has written (shown on the Stats tab)   // apNow: autoplay is the one buying
