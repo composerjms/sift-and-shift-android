@@ -1661,7 +1661,7 @@ async function benchRun() {
   }
   rafOn = false; benchBusy = false;
   autoAim = prev.aim; autoSpeed = prev.auto; speed = prev.speed; if (autoSpeed) { autoCeil = Infinity; autoSpeedStart(S.map); }
-  try { logEv("bench", { ach: +achSpeed().toFixed(3), crew: S.tools.length, cells: W * H, map0: map0on, view3d: !!(V3 && V3.on), rows: out.map(r => [r.label, +r.gps.toFixed(1), +r.fps.toFixed(1)]) }); } catch (e) {}
+  try { logEv("bench", { fpsCap: fpsCap || 60, steady: window.steadyOff ? 0 : 1, autoOtherMs: +(autoOther * 1000).toFixed(2), ach: +achSpeed().toFixed(3), crew: S.tools.length, cells: W * H, map0: map0on, view3d: !!(V3 && V3.on), rows: out.map(r => [r.label, +r.gps.toFixed(1), +r.fps.toFixed(1)]) }); } catch (e) {}
   const b = best(); show(b ? `Best on this computer right now: <b>${b.label}</b>, ${b.gps.toFixed(0)} game seconds per real second. Your speed setting is back to what it was; "Use the best" switches to it. Results depend on the crew and board, so later in a run the answer can change.` : "Stopped before anything was measured.");
 }
 let autoAim = 80; try { const v = +localStorage.getItem("siftshift-autoaim"); if ([60, 80, 95].includes(v)) autoAim = v; } catch (e) {}
@@ -5251,6 +5251,7 @@ function updateStats() {
         <details class="st-sec" data-sec="recent"><summary>Recent maps</summary><div data-part="recent"></div></details>
         <details class="st-sec" data-sec="hist"><summary>Contract history</summary><div data-part="hist"></div></details>
         <details class="st-sec" data-sec="spill"><summary>Spill per map</summary><div data-part="spill"></div></details>
+        <details class="st-sec" data-sec="steady" open><summary>Steady table columns</summary><label class="chk"><input type="checkbox" id="steadyChk"> Keep table columns from shifting as numbers change</label><p class="note">On by default. Turn it off to test whether it costs speed on this computer.</p></details>
         <details class="st-sec" data-sec="sbox" open><summary>Suggestion Box</summary><label class="chk"><input type="checkbox" id="sbChk"> Record each run and review it at the promotion (shown in the Office between runs)</label><p class="note">Keeps one short row per map in the save while it's on. The Office setting “Buy what the Suggestion Box suggests” records whether this is on or not.</p></details>
         <details class="st-sec" data-sec="pbar" open><summary>Promotion progress bar</summary><label class="chk"><input type="checkbox" id="promoBarChk"> Show how far through this promotion you are, in the header</label><p class="note">Counts maps: the maps each signed contract actually took, the rest at their opening map (plus this run's average extra maps before signing), the cap contract, and the overtime your autoplay setting will dig.</p></details>
         <details class="st-sec" data-sec="logs"><summary>Test logs</summary></details>
@@ -5258,6 +5259,7 @@ function updateStats() {
       <div data-subpane="key" hidden></div>`;
     body.dataset.parts = "1";
     const lb = document.getElementById("logBox"); if (lb) body.querySelector('[data-sec="logs"]').appendChild(lb);
+    { const tc = body.querySelector("#steadyChk"); if (tc) { tc.checked = !window.steadyOff; tc.onchange = () => { window.steadyOff = !tc.checked; try { localStorage.setItem("siftshift-steady", tc.checked ? "1" : "0"); } catch (e) {} if (window.steadyOff) for (const t of document.querySelectorAll("table[data-fx]")) unsteady(t); }; } }
     { const sc = body.querySelector("#sbChk"); if (sc) { sc.checked = sbAdmin(); sc.onchange = () => { try { localStorage.setItem("siftshift-sugbox", sc.checked ? "1" : "0"); } catch (e) {} }; } }
     { const pc = body.querySelector("#promoBarChk"); if (pc) { pc.checked = promoBarOn; pc.onchange = () => { promoBarOn = pc.checked; try { localStorage.setItem("siftshift-promobar", promoBarOn ? "1" : "0"); } catch (e) {} updatePromoChip(); }; } }
     { const pk = document.getElementById("paneKey"), kp = body.querySelector('[data-subpane="key"]'); if (pk && kp) while (pk.firstChild) kp.appendChild(pk.firstChild); }   // Nov 20: the legend lives under Stats
@@ -11474,6 +11476,7 @@ function sbHTML(O) {
 // table by its headings; a table that fills its box keeps filling it (shares of the width), others keep their pixel widths.
 // They widen again only if a number no longer fits.
 const TBL_W = new Map();
+try { window.steadyOff = localStorage.getItem("siftshift-steady") === "0"; } catch (e) {}
 function steadyOne(t) {
   if (!t.isConnected || !t.offsetParent || t.dataset.fx) return;
   const row = t.tHead && t.tHead.rows[0] ? t.tHead.rows[0] : t.rows[0]; if (!row || row.cells.length < 2) return;
@@ -11490,7 +11493,7 @@ function steadyOne(t) {
   t.dataset.fx = 1;
 }
 function unsteady(t) { delete t.dataset.fx; t.style.tableLayout = ""; t.style.width = ""; const row = t.rows[0]; if (row) for (const c of row.cells) c.style.width = ""; }
-function steadyTables() {   // every so often: a fixed table whose numbers no longer fit is measured again (it only ever widens)
+function steadyTables() { if (window.steadyOff) return;   // every so often: a fixed table whose numbers no longer fit is measured again (it only ever widens)
   for (const t of document.querySelectorAll("table")) {
     if (!t.offsetParent) continue;
     if (!t.dataset.fx) { steadyOne(t); continue; }
@@ -11500,6 +11503,7 @@ function steadyTables() {   // every so often: a fixed table whose numbers no lo
 }
 try {
   new MutationObserver((list) => {   // a table that was just drawn gets its columns before the screen shows it
+    if (window.steadyOff) return;
     const seen = new Set();
     for (const mu of list) for (const n of mu.addedNodes) { if (n.nodeType !== 1) continue; if (n.tagName === "TABLE") seen.add(n); else if (n.querySelectorAll) for (const t of n.querySelectorAll("table")) seen.add(t); }
     for (const t of seen) { try { steadyOne(t); } catch (e) {} }
