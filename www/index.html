@@ -94,7 +94,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); o
 .readout > div { background: var(--panel); padding: 5px 10px; display: grid; gap: 0; min-width: 0; }
 .readout .lbl { font-size: 0.62rem; }
 .readout .val { font-size: 0.95rem; }
-.readout .val small { display: block; font-size: 0.68rem; color: var(--muted); line-height: 1.2; margin-top: 1px; }
+.readout .val small { display: block; font-size: 0.68rem; color: var(--muted); line-height: 1.2; margin-top: 1px; white-space: normal; }
 .readout > div { text-align: center; }
 /* dig-per-second breakdown by tool type, last 60 seconds */
 .dps { display: grid; gap: 4px; margin-top: 6px; }
@@ -1205,7 +1205,7 @@ THE SOFTWARE.</pre></details>
     <div><span class="lbl">Money</span><span class="val big" id="rDust">0</span></div>
     <div><span class="lbl">Dirt carried</span><span class="val" id="rCarry">0</span></div>
     <div><span class="lbl" title="Promotion – contract – map">Prom-Cont-Map</span><span class="val" id="rMap">0-1-1</span></div>
-    <div><span class="lbl" title="Houses finished on your old lots: on schedule, plus any the bricks built early. Each one adds to promotion points.">Houses</span><span class="val" id="rHouses">0</span></div>
+    <div><span class="lbl" title="Houses finished this run: the ones on the lot schedule, plus the extra ones the company built with your bricks (those count half toward promotion points).">Houses</span><span class="val" id="rHouses">0</span></div>
     <div><span class="lbl" title="Layers of dirt still on the board, across every cell">Layers remaining</span><span class="val" id="rDepth">—</span></div>
     <div><span class="lbl">Cleared</span><span class="val" id="rProg">0%</span></div>
     <div><span class="lbl">Dirt / sec</span><span class="val" id="rRate">0</span></div>
@@ -7514,7 +7514,7 @@ function renderReadout(force) {
   const left = remaining();
   if (S.phase === "recall") { const el = document.getElementById("rEta"); el.textContent = "Recall"; el.dataset.h = ""; }
   else { const g = mapEta(); two("rEta", g, g == null ? null : realOf(g)); }
-  try { const el = document.getElementById("rHouses"); if (el && S) { const n = housesNatural(), all = housesDone(), b = Math.max(0, all - n); const t = b ? `${all} (${n} on schedule, ${b} from bricks)` : `${all}`; if (el.textContent !== t) el.textContent = t; } } catch (e) {}   // Dec 4
+  try { const el = document.getElementById("rHouses"); if (el && S) { const n = housesNatural(), all = housesDone(), b = Math.max(0, all - n); const t = b ? `${all}<small>${n} on lots + ${b} brick</small>` : `${all}`; if (el.innerHTML !== t) el.innerHTML = t; /* Dec 5: the breakdown on its own small line, so it fits */ } } catch (e) {}   // Dec 4
   try { if (S && S.contract && !S.trial && S.capAt == null && atCap() && S.map >= contractMapNow()) S.capAt = S.gameTime; updatePromoChip(); } catch (e) {}   // Dec 3: when the cap contract completed, for next promotion's overtime estimate
   { const cs = contractStatus(), chip = document.getElementById("cChip"), wc = document.getElementById("watchContract");
     chip.hidden = !cs; wc.hidden = !cs;
