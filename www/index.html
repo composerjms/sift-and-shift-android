@@ -1430,7 +1430,7 @@ const BAL = {
   masonFrom: 8,            // v7: the Mason (and the house bonus) arrive with contract 8
   masonShare: 0.4, masonSharePer: 0.1, masonShareMax: 6,   // share of a mason's base's gleaned spill pressed into bricks: 40%, +10% a Brick press level, up to 100%
   brickValue: 1.5, brickValuePer: 0.1,                     // bricks sell for this × the dirt in them, +0.1 a Kiln level
-  houseBricks: 1e6, houseBrickGrow: 1.2,                   // bricks for the next brick-built house (×1.2 each)
+  houseBricks: 1e6, houseBrickGrow: 1.08, brickHouseWorth: 0.5,   /* K9 (Dec 4): brick houses are extras, ×1.08 each, worth half a house in promotion points */                   // bricks for the next brick-built house (×1.2 each)
   hoaPer: 0.01,                                            // finished houses: dirt sells +1% each (HOA dues)
   cost: { mop: 3000, mason: { base: 5000, growth: 3 }, press: { base: 8000, growth: 2.2 }, kiln: { base: 10000, growth: 1.8 },
     single: { base: 40, growth: 1.5 },   // V11.1: each hire 1.5x the last (was 2x), so the crew can keep up with the slots
@@ -3260,12 +3260,12 @@ const BRICK_LINES = [
   "Audit found more bricks than were ever ordered. The audit has been reclassified as good news.",
   "Memo: the brick budget is under by 100%. Finance would like to know who to thank. Finance will not be finding out.",
 ];
-function brickHouseCheck() {   // enough bricks finishes a house on an old lot ahead of schedule (only on lots already sold)
+function brickHouseCheck() {   // K9: enough bricks and the company puts up another house, on top of the ones on the lot schedule
   let n = 0;
-  while ((S.bricks || 0) - (S.bricksSpent || 0) >= nextBrickHouse() && housesDone() < lotsSold()) {
+  while ((S.bricks || 0) - (S.bricksSpent || 0) >= nextBrickHouse()) {
     S.bricksSpent = (S.bricksSpent || 0) + nextBrickHouse(); S.brickHouses = (S.brickHouses || 0) + 1; n++;
   }
-  if (n && inGame) { toast(`Bricks built ${n === 1 ? "a house" : n + " houses"} on your old lots (${housesDone()} finished). Dirt sells +${Math.round(BAL.hoaPer * 100 * housesDone())}% in HOA dues.`);
+  if (n && inGame) { toast(`The company built ${n === 1 ? "another house" : n + " more houses"} with the extra bricks (${housesDone()} finished). Dirt sells +${Math.round(BAL.hoaPer * 100 * housesDone())}% in HOA dues.`);
     try { pushPersonal(BRICK_LINES[((S.brickHouses || 1) - 1) % BRICK_LINES.length]); } catch (e) {} firstTime("first brick house"); }
 }
 const salePrice = () => (1 + BAL.salePerLevel * S.up.sale + offTill()) * (S.contract ? S.contract.dustMult : 1) * R("market") * achB("sale") * offSale();
@@ -4935,7 +4935,7 @@ function buyOptions() {
       case "gZones": g = RM * clogM * 0.3 * price * FG; break;
       case "mason": case "press": case "kiln": {   // bricks: the spill coming home, worth more pressed; plus a share of a house (HOA dues) per brick
         const gl = dirt * Math.min(0.5, (S.totalGleaned || 0) / Math.max(1, S.totalDust || 0)), per = gl / Math.max(1, S.bases);
-        const hoa = housesDone() < lotsSold() ? dirt * price * BAL.hoaPer / nextBrickHouse() : 0;   // dirt-value gain per brick, roughly
+        const hoa = dirt * price * BAL.hoaPer / nextBrickHouse();   // dirt-value gain per brick, roughly
         if (u.id === "mason") g = per * pressShare() * ((brickMult() - 1) * price + hoa);
         else if (u.id === "press") g = per * (S.masons || 0) * BAL.masonSharePer * ((brickMult() - 1) * price + hoa);
         else g = per * (S.masons || 0) * pressShare() * BAL.brickValuePer * price;
@@ -7286,7 +7286,7 @@ function updatePromoChip() {
   const P = promoBarOn && inGame ? promoProgress() : null; chip.hidden = !P; if (!P) return;
   const hm = (x) => { x = Math.round(x / 60); return x >= 60 ? `${Math.floor(x / 60)}h ${String(x % 60).padStart(2, "0")}m` : `${x}m`; }, rr = promoRealRate();
   const tl = P.left != null ? ` · time ${((S.gameTime / (S.gameTime + P.left)) * 100).toFixed(0)}%, ~${hm(P.left)} game left${rr ? ` ≈ ${hm(P.left / rr)} real at ${rr.toFixed(1)}×` : ""}` : "";
-  let pt = ""; try { const c = contractsDone(), h = housesDone(); pt = ` · points now ${promoPts()} = ${c} contracts × (1 + ${h} houses ÷ 25)${overtimeB() ? ` × ${(1 + overtimeB()).toFixed(3)} overtime` : ""}`; } catch (e) {}   // Dec 4 (admin): what a promotion would pay right now
+  let pt = ""; try { const c = contractsDone(), h = promoHouses(); pt = ` · points now ${promoPts()} = ${c} contracts × (1 + ${fmtHouses(h)} houses ÷ 25, brick houses ×½)${overtimeB() ? ` × ${(1 + overtimeB()).toFixed(3)} overtime` : ""}`; } catch (e) {}   // Dec 4 (admin): what a promotion would pay right now
   const t = `Promotion: maps ${(P.frac * 100).toFixed(1)}% (${P.done.toLocaleString()} of ~${P.total.toLocaleString()}) · contract ${P.c} of ${P.cap}${P.ot ? ` + ${P.ot} OT` : ""}${tl}${pt}`;
   document.getElementById("pChipText").textContent = t; chip.title = t; document.getElementById("pChipBar").style.width = (P.frac * 100).toFixed(1) + "%";
 }
@@ -7792,7 +7792,9 @@ const lifetimeDirt = () => ((S.contract && S.contract.history) || []).reduce((a,
 const contractsSigned = () => (S.contract ? S.contract.n : 0);
 const resLevels = () => RESEARCH.reduce((a, r) => a + resLvl(r.id), 0);
 const lotsSold = () => Math.min(SITES.length * LOTS_PER_SITE, contractsSigned());   // one lot cleared per contract signed
-function housesDone(n = contractsSigned()) { return Math.min(lotsSold(), housesNatural(n) + (S.brickHouses || 0)); }   // v7: bricks finish houses early
+function housesDone(n = contractsSigned()) { return housesNatural(n) + (S.brickHouses || 0); }   // K9: natural houses on the lot schedule, plus brick houses the company built with the extra bricks
+const promoHouses = () => housesNatural() + (S.brickHouses || 0) * BAL.brickHouseWorth;   // K9: brick houses count half toward promotion points ("it was a team effort")
+const fmtHouses = (h) => Number.isInteger(h) ? String(h) : h.toFixed(1);
 function housesNatural(n = contractsSigned()) {   // finished houses across every site, as last seen on each site's latest visit
   let h = 0;
   for (let i = 0; i < SITES.length; i++) {
@@ -8112,7 +8114,7 @@ function storyChains() {
   const best = Math.max(0, ...SITES.map((_, i) => { if (i > n) return 0; const m = n - ((n - i) % SITES.length); return Math.floor(m / SITES.length); }));
   const lots = [
     { text: "A foundation on one of your old lots", done: best >= 1 }, { text: "A half-built house", done: best >= 2 }, { text: "The first family moves in", done: best >= 3 },
-    { text: "10 houses finished", done: housesDone() >= 10 }, { text: "Every lot on every site sold (100 houses)", done: housesDone() >= 100 },
+    { text: "10 houses finished", done: housesDone() >= 10 }, { text: "Every lot on every site sold (100 houses)", done: housesNatural() >= 100 },
   ];
   const ms = MILESTONE_KEYS.flatMap(k => STORY[k].map((_, i) => !!seen[k + ":" + i]));
   const chains = [
@@ -10975,17 +10977,17 @@ const contractCap = () => BAL.contractCap ? promoAt() : Infinity;
 const atCap = () => !(S && S.trial) && contractsSigned() >= contractCap() - 1;   // Nov 28: the cap contract is the run's last: you stay on it (it never signs); reaching its sign map completes it
 const overtimeMaps = () => atCap() ? Math.max(0, S.map - contractMapNow()) : 0;   // maps past the one that would have opened the next contract
 const overtimeB = () => Math.min(BAL.overtimeMax, 0.1 * Math.log(1 + overtimeMaps() * BAL.otFullMaps0 / BAL.otFullMaps / 10));   // V11.3 (Dec 3, James): the same curve squeezed so the +25% ceiling comes at 75 maps, not 112
-const promoBase = () => { const c = contractsDone(); let h = 0; try { h = housesDone(); } catch (e) {} return c * (1 + h / 25); };
+const promoBase = () => { const c = contractsDone(); let h = 0; try { h = promoHouses(); } catch (e) {} return c * (1 + h / 25); };
 const promoPts = () => Math.round(promoBase() * (1 + overtimeB()));
 const capDone = () => atCap() && (contractsSigned() >= contractCap() || S.map >= contractMapNow());   // the cap contract is complete (old saves already signed past it count too)
 const contractsDone = () => Math.min(contractsSigned() + (capDone() && contractsSigned() < contractCap() ? 1 : 0), BAL.contractCap ? promoAt() : Infinity);   // signed, plus the cap contract once it's complete
 const promoReady = () => !S.trial && (BAL.contractCap ? capDone() && contractsSigned() >= promoAt() - 1 : contractsSigned() >= promoAt());
 function promote() {
   if (!promoReady()) return false;
-  const O = officeS(), got = promoPts(), c = contractsDone(); let h = 0; try { h = housesDone(); } catch (e) {}
+  const O = officeS(), got = promoPts(), c = contractsDone(); let h = 0, hn = 0, hb = 0; try { h = housesDone(); hn = housesNatural(); hb = S.brickHouses || 0; } catch (e) {}
   if (mgOpen) MG.close();
   try { milestoneSave(c, true); } catch (e) {}   // Nov 28: the run's end, overtime included, as the cap contract's milestone save
-  logEv("promo", { done: c, houses: h, pts: got, overtime: overtimeMaps(), promo: O.promos + 1, ach: achCount(), gspd: +achSpeed().toFixed(3) });
+  logEv("promo", { done: c, houses: h, hNat: hn, hBrick: hb, pts: got, overtime: overtimeMaps(), promo: O.promos + 1, ach: achCount(), gspd: +achSpeed().toFixed(3) });
   { const A = autoLearned(); if (Object.keys(A).length) logEv("autolearn", { unit: "rate", maps: A }); }   // v9: what Auto speed had learned by this promotion, map by map
   O.pts += got; O.promos++; O.best = Math.max(O.best, c); O.respecs = 0; O.v++;
   O.playTotal = (O.playTotal || 0) + (S.playTime || 0);
@@ -11202,8 +11204,8 @@ function renderOffice() {
   const ch = O.between ? cheapestPiece() : null, chTxt = ch ? `<div class="of-cheapline">Cheapest now: <b>${ch.t ? ch.p.tiers[ch.t] : ch.p.tiers[0]}</b> (${ch.p.name}, ${ch.room.name}) · ${ch.cost} pts${ch.cost > O.pts ? " · not enough points yet" : ""}${keysLeft(O) > 0 ? " · you also have a room key to use" : ""} <button class="btn of-cheapbuy" data-buy="${ch.p.key}"${canBuy(ch.p) === true ? "" : " disabled"}>Buy it · ${ch.cost} pts</button></div>` : "";   // Nov 24: testing aid
   const head = O.between ? `${chTxt}<div class="of-promo of-start"><b>Between runs.</b> You're now ${RANKS[Math.min(RANKS.length - 1, O.promos)]}. Spend points, use any room key and rearrange, then start the new run. The game waits until you do.${(() => { const G = gameTotals(); return G.runs ? ` <span class="sub">Whole game so far: ${fmtTime(G.game)} game time, ${fmtTime(G.play)} played, over ${G.runs} run${G.runs > 1 ? "s" : ""}.</span>` : ""; })()}<button class="btn" data-act="start">Start the new run</button></div>
       <div class="of-copy sub">Try it more than one way: copy this moment to another slot first. <select id="ofCopyTo" aria-label="Slot to copy to">${SLOTS.filter(k => k !== curSlot).map(k => { const r = slotInfo(k); return `<option value="${k}" title="${r ? "Replaces " + escHtml(slotLine(r)) : "Empty slot"}">Slot ${k}${r ? " (replace)" : " (empty)"}</option>`; }).join("")}</select><button class="btn" data-act="copy">Copy</button><button class="btn" data-act="title" title="Saves here, in the Office. Loading this slot again brings you back to this screen.">Save &amp; return to title</button></div>`
-    : `<div class="of-promo">${ready ? `<b>Promotion available:</b> +${promoPts()} points (${c} contracts × (1 + ${(() => { try { return housesDone(); } catch (e) { return 0; } })()} houses ÷ 25)${overtimeB() > 0 ? `, +${Math.round(overtimeB() * 100)}% for ${overtimeMaps()} overtime maps` : ""}). The next run's cap and promotion: contract ${Math.min(BAL.capMax, promoAt() + BAL.capStep)}. The run starts over at contract 1: crew, research, contracts, the Break room, achievements and story all reset. You keep the office, its points, furniture and prototypes, and your Tech Testing records, and you arrange the office before the new run starts. <button class="btn danger" data-act="promote">Take the promotion</button>`
-      : S.trial ? "Promotions wait until the trial is over." : `Promotion opens once contract ${promoAt()} is complete (${c} so far)${BAL.contractCap ? `, and that's also this run's cap: it's the run's last contract, so it completes at its sign map instead of signing` : ""}. Points = contracts completed × (1 + houses ÷ 25), plus overtime: maps past the cap add up to +${Math.round(BAL.overtimeMax * 100)}%. Each promotion moves the next one ${BAL.capStep} contracts further.`} Furniture is bought and moved between runs; this is a look only.</div>`;
+    : `<div class="of-promo">${ready ? `<b>Promotion available:</b> +${promoPts()} points (${c} contracts × (1 + ${(() => { try { return fmtHouses(promoHouses()); } catch (e) { return 0; } })()} houses ÷ 25; brick houses count half)${overtimeB() > 0 ? `, +${Math.round(overtimeB() * 100)}% for ${overtimeMaps()} overtime maps` : ""}). The next run's cap and promotion: contract ${Math.min(BAL.capMax, promoAt() + BAL.capStep)}. The run starts over at contract 1: crew, research, contracts, the Break room, achievements and story all reset. You keep the office, its points, furniture and prototypes, and your Tech Testing records, and you arrange the office before the new run starts. <button class="btn danger" data-act="promote">Take the promotion</button>`
+      : S.trial ? "Promotions wait until the trial is over." : `Promotion opens once contract ${promoAt()} is complete (${c} so far)${BAL.contractCap ? `, and that's also this run's cap: it's the run's last contract, so it completes at its sign map instead of signing` : ""}. Points = contracts completed × (1 + houses ÷ 25, with brick houses counting half), plus overtime: maps past the cap add up to +${Math.round(BAL.overtimeMax * 100)}%. Each promotion moves the next one ${BAL.capStep} contracts further.`} Furniture is bought and moved between runs; this is a look only.</div>`;
   box.innerHTML = `<div class="of-top"><div><b>${RANKS[Math.min(RANKS.length - 1, O.promos)]}</b><span>promotion ${O.promos}</span></div>
       <div><b>${O.pts}</b><span>promotion points</span></div><div><b>${kl}</b><span>room key${kl === 1 ? "" : "s"} to use${nextKey ? ` · next at promotion ${nextKey}` : ""}</span></div><div><b>${O.best}</b><span>best contract</span></div><div><b>${BAL.contractCap ? promoAt() : "—"}</b><span>contract cap this run</span></div></div>
     ${head}
