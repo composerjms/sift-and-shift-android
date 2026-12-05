@@ -11469,28 +11469,44 @@ function sbHTML(O) {
     ${buys ? `<table class="of-runs"><tr><th>Buy</th><th>Points</th><th>Saves</th></tr>${buys}</table>` : `<p class="note">Nothing worth buying.</p>`}
     <p class="note">${sg.left} points left over. ${sg.rebuild.gain > 0.25 && sg.rebuild.n ? `A rebuild looks ${sg.rebuild.gain.toFixed(1)} h better.` : "Building on beats a rebuild."} ${sg.notes.map(escHtml).join(" ")}</p>${ck}</details>`;
 }
-// Dec 4 (James): live tables shouldn't jump about as their numbers change. Once a table has drawn, its columns are fixed
-// (each at the widest it has been, remembered per table by its headings); they only widen again if a number no longer fits.
+// Dec 4/5 (James): live tables shouldn't jump about as their numbers change, or flicker when they're redrawn. Each table's
+// columns are fixed the moment it's drawn (before the screen updates), at the widest each column has been, remembered per
+// table by its headings; a table that fills its box keeps filling it (shares of the width), others keep their pixel widths.
+// They widen again only if a number no longer fits.
 const TBL_W = new Map();
-function steadyTables() {
+function steadyOne(t) {
+  if (!t.isConnected || !t.offsetParent || t.dataset.fx) return;
+  const row = t.tHead && t.tHead.rows[0] ? t.tHead.rows[0] : t.rows[0]; if (!row || row.cells.length < 2) return;
+  const cells = [...row.cells]; if (cells.some(c => c.colSpan > 1) || t.classList.contains("no-steady")) return;   // spanned headings: leave to the browser
+  const key = (t.className || "") + "|" + cells.map(c => c.textContent.trim()).join("|");
+  let m = TBL_W.get(key); if (!m) TBL_W.set(key, m = { w: [], fill: false });
+  const box = t.parentElement, tw = t.getBoundingClientRect().width;
+  if (box && tw >= box.clientWidth - 2) m.fill = true;   // a full-width table
+  cells.forEach((c, i) => { const cw = c.getBoundingClientRect().width; if (cw > (m.w[i] || 0) + 1) m.w[i] = Math.ceil(cw) + 4; });   // whole pixels and a little room, so small changes don't nudge it
+  const sum = m.w.reduce((a, x) => a + (x || 0), 0); if (!sum) return;
+  t.style.tableLayout = "fixed";
+  if (m.fill || (box && sum > box.clientWidth)) { t.style.width = "100%"; cells.forEach((c, i) => { c.style.width = ((m.w[i] || 0) / sum * 100).toFixed(3) + "%"; }); }
+  else { t.style.width = Math.ceil(sum) + "px"; cells.forEach((c, i) => { c.style.boxSizing = "border-box"; c.style.width = Math.ceil(m.w[i] || 0) + "px"; }); }
+  t.dataset.fx = 1;
+}
+function unsteady(t) { delete t.dataset.fx; t.style.tableLayout = ""; t.style.width = ""; const row = t.rows[0]; if (row) for (const c of row.cells) c.style.width = ""; }
+function steadyTables() {   // every so often: a fixed table whose numbers no longer fit is measured again (it only ever widens)
   for (const t of document.querySelectorAll("table")) {
     if (!t.offsetParent) continue;
-    const row = t.tHead && t.tHead.rows[0] ? t.tHead.rows[0] : t.rows[0]; if (!row || row.cells.length < 2) continue;
-    const cells = [...row.cells]; if (cells.some(c => c.colSpan > 1) || t.classList.contains("no-steady")) continue;   // spanned headings: leave to the browser
-    if (t.dataset.fx) {   // fixed: let it be unless something no longer fits
-      let over = false; const rows = t.rows; for (let r = 0; r < rows.length && r < 80 && !over; r++) for (const c of rows[r].cells) if (c.scrollWidth > c.clientWidth + 1) { over = true; break; }
-      if (!over) continue;
-      delete t.dataset.fx; t.style.tableLayout = ""; t.style.minWidth = ""; cells.forEach(c => { c.style.width = ""; }); continue;   // measured again next time, from its natural widths
-    }
-    const key = (t.className || "") + "|" + cells.map(c => c.textContent.trim()).join("|");
-    let w = TBL_W.get(key); if (!w) TBL_W.set(key, w = []);
-    cells.forEach((c, i) => { const cw = c.getBoundingClientRect().width; if (cw > (w[i] || 0)) w[i] = cw; });
-    const sum = w.reduce((a, x) => a + (x || 0), 0); if (!sum) continue;
-    t.style.tableLayout = "fixed"; t.style.minWidth = Math.ceil(sum) + "px"; cells.forEach((c, i) => { c.style.boxSizing = "border-box"; c.style.width = Math.ceil(w[i] || 0) + "px"; }); t.dataset.fx = 1;
+    if (!t.dataset.fx) { steadyOne(t); continue; }
+    let over = false; const rows = t.rows; for (let r = 0; r < rows.length && r < 80 && !over; r++) for (const c of rows[r].cells) if (c.scrollWidth > c.clientWidth + 1) { over = true; break; }
+    if (over) { unsteady(t); steadyOne(t); }
   }
 }
-setInterval(() => { try { steadyTables(); } catch (e) {} }, 300);
-addEventListener("resize", () => { TBL_W.clear(); for (const t of document.querySelectorAll("table[data-fx]")) { delete t.dataset.fx; t.style.tableLayout = ""; t.style.minWidth = ""; for (const c of (t.rows[0] ? t.rows[0].cells : [])) c.style.width = ""; } });
+try {
+  new MutationObserver((list) => {   // a table that was just drawn gets its columns before the screen shows it
+    const seen = new Set();
+    for (const mu of list) for (const n of mu.addedNodes) { if (n.nodeType !== 1) continue; if (n.tagName === "TABLE") seen.add(n); else if (n.querySelectorAll) for (const t of n.querySelectorAll("table")) seen.add(t); }
+    for (const t of seen) { try { steadyOne(t); } catch (e) {} }
+  }).observe(document.documentElement, { childList: true, subtree: true });
+} catch (e) {}
+setInterval(() => { try { steadyTables(); } catch (e) {} }, 500);
+addEventListener("resize", () => { TBL_W.clear(); for (const t of document.querySelectorAll("table[data-fx]")) unsteady(t); });
 // Nov 27 (testing): autoplay's Office: open rooms with any keys, one piece in every open room, then the cheapest piece
 // until the points run out, then start the next run
 function autoOffice() {
