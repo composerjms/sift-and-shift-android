@@ -842,6 +842,7 @@ body.touch [title] { -webkit-touch-callout: none; }
 .logbox { display: grid; gap: 8px; margin-top: 8px; }
 .logbox textarea { width: 100%; font-family: var(--f-mono); font-size: 0.72rem; background: var(--panel-2); color: var(--fg); border: 1px solid var(--line); border-radius: 4px; padding: 8px; }
 table.st { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+table td.n, table th.n { font-variant-numeric: tabular-nums; }   /* Dec 4: digits all one width, so live numbers don't nudge their columns */
 .st th, .st td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
 .st th { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 500; }
 .st td.n { font-family: var(--f-mono); font-variant-numeric: tabular-nums; text-align: right; }
@@ -11468,6 +11469,28 @@ function sbHTML(O) {
     ${buys ? `<table class="of-runs"><tr><th>Buy</th><th>Points</th><th>Saves</th></tr>${buys}</table>` : `<p class="note">Nothing worth buying.</p>`}
     <p class="note">${sg.left} points left over. ${sg.rebuild.gain > 0.25 && sg.rebuild.n ? `A rebuild looks ${sg.rebuild.gain.toFixed(1)} h better.` : "Building on beats a rebuild."} ${sg.notes.map(escHtml).join(" ")}</p>${ck}</details>`;
 }
+// Dec 4 (James): live tables shouldn't jump about as their numbers change. Once a table has drawn, its columns are fixed
+// (each at the widest it has been, remembered per table by its headings); they only widen again if a number no longer fits.
+const TBL_W = new Map();
+function steadyTables() {
+  for (const t of document.querySelectorAll("table")) {
+    if (!t.offsetParent) continue;
+    const row = t.tHead && t.tHead.rows[0] ? t.tHead.rows[0] : t.rows[0]; if (!row || row.cells.length < 2) continue;
+    const cells = [...row.cells]; if (cells.some(c => c.colSpan > 1) || t.classList.contains("no-steady")) continue;   // spanned headings: leave to the browser
+    if (t.dataset.fx) {   // fixed: let it be unless something no longer fits
+      let over = false; const rows = t.rows; for (let r = 0; r < rows.length && r < 80 && !over; r++) for (const c of rows[r].cells) if (c.scrollWidth > c.clientWidth + 1) { over = true; break; }
+      if (!over) continue;
+      delete t.dataset.fx; t.style.tableLayout = ""; t.style.minWidth = ""; cells.forEach(c => { c.style.width = ""; }); continue;   // measured again next time, from its natural widths
+    }
+    const key = (t.className || "") + "|" + cells.map(c => c.textContent.trim()).join("|");
+    let w = TBL_W.get(key); if (!w) TBL_W.set(key, w = []);
+    cells.forEach((c, i) => { const cw = c.getBoundingClientRect().width; if (cw > (w[i] || 0)) w[i] = cw; });
+    const sum = w.reduce((a, x) => a + (x || 0), 0); if (!sum) continue;
+    t.style.tableLayout = "fixed"; t.style.minWidth = Math.ceil(sum) + "px"; cells.forEach((c, i) => { c.style.boxSizing = "border-box"; c.style.width = Math.ceil(w[i] || 0) + "px"; }); t.dataset.fx = 1;
+  }
+}
+setInterval(() => { try { steadyTables(); } catch (e) {} }, 300);
+addEventListener("resize", () => { TBL_W.clear(); for (const t of document.querySelectorAll("table[data-fx]")) { delete t.dataset.fx; t.style.tableLayout = ""; t.style.minWidth = ""; for (const c of (t.rows[0] ? t.rows[0].cells : [])) c.style.width = ""; } });
 // Nov 27 (testing): autoplay's Office: open rooms with any keys, one piece in every open room, then the cheapest piece
 // until the points run out, then start the next run
 function autoOffice() {
