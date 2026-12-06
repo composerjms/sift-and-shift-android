@@ -84,7 +84,9 @@ header.top {
 .btn.danger { color: var(--warn); }
 button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-html { scrollbar-gutter: stable; }   /* Dec 5: room for the page's scrollbar is always kept, so the layout doesn't jump when it comes and goes */
+html { scrollbar-gutter: stable; }
+#speedSeg, #phSpeed { display: none !important; }
+#autoBtn { min-width: 16ch; font-variant-numeric: tabular-nums; }   /* Dec 5 (James): one Autoplay button sets the speed: on = Auto, off = 1×. Admin can fix a speed (Stats → Admin) */   /* Dec 5: room for the page's scrollbar is always kept, so the layout doesn't jump when it comes and goes */
 /* 10 tiles: one row when there's room, otherwise 5 x 2; phones get 2 per row */
 .readout {
   display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 1px;
@@ -437,11 +439,6 @@ body.watching.still .cam-seg { opacity: 0; pointer-events: none; }   /* 3D: a wi
 .tgtplan .tgtrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 8px; margin: 4px 0; border: 1px solid var(--line); border-radius: 6px; }
 .tgtplan .tgtrow.on { border-color: var(--gold); } .tgtplan label.later { opacity: 0.55; } .tgtplan .tgtrow > b { min-width: 13em; font-weight: 600; } .tgtplan .tgtrow > b input { width: 4.5em; }
 body:not(.phone) .as-scroll { position: relative; max-height: 290px; overflow-y: auto; max-width: 780px; }
-.as-grid { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; margin: 8px 0; max-width: 760px; }
-.as-cell { display: flex; flex-direction: column; min-width: 0; overflow: hidden; padding: 3px 5px; border: 1px solid var(--line); border-radius: 4px; font-variant-numeric: tabular-nums; line-height: 1.2; }
-.as-cell b { color: var(--muted); font-weight: 500; font-size: 0.64rem; } .as-cell span { text-align: right; color: var(--fg); font-size: 0.86rem; font-weight: 600; } .as-cell small { text-align: right; color: var(--muted); font-size: 0.64rem; }
-.as-cell.now { border-color: var(--gold); } .as-cell.now span { color: var(--gold); }
-.as-cell.as-up span { color: var(--good); } .as-cell.as-down span { color: #ef7d7d; }
 .bulkbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0 0 10px; font-size: 0.8rem; color: var(--muted); }
 .bulkbar .btn { padding: 3px 10px; font-size: 0.75rem; } .bulkbar .btn[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); }
 .bulkbar .note { flex: 1 1 200px; }
@@ -1062,7 +1059,7 @@ table.kvt td.n { text-align: left; }
       <select id="phSpeed" class="ph-only ph-speed" aria-label="Game speed"></select><div class="seg" id="speedSeg" role="group" aria-label="Game speed"></div><span class="chip" id="offBankChip" hidden title="Game time banked while you were away. It plays out on top of your speed until it's used up; pausing pauses it too."></span>
       <button class="btn" id="pauseBtn" title="Space bar pauses and resumes too">Pause</button>
       <button class="btn" id="pctBtn" aria-pressed="false">Show %</button><button class="btn" id="crewVisBtn" aria-pressed="false" title="2D: hide the crew and just watch the board change">Hide crew</button>
-      <button class="btn" id="autoBtn" aria-pressed="false" title="Testing: buys the cheapest thing it can and spends points top-down">Autoplay off</button>
+      <button class="btn" id="autoBtn" aria-pressed="false" title="Autoplay plays for you at Auto speed: as fast as this computer comfortably runs. Off: you play by hand at 1×.">Autoplay off</button>
       <button class="btn" id="autoSetBtn" aria-expanded="false" aria-controls="autoBox">Autoplay setup</button>
       <button class="btn" id="musicBtn" aria-pressed="true" title="Background music">♪ Music on</button>
       <button class="btn" id="officeBtn" hidden title="The Office: promotions, room keys and furniture (perks)">Office</button>
@@ -1116,18 +1113,13 @@ table.kvt td.n { text-align: left; }
     </div>
     <div class="zoomrow"><label for="zoomSel">Game zoom</label> <select id="zoomSel"></select> <span class="note" id="zoomNow"></span></div>
     <div class="zoomrow"><label for="supInput">Supervisor name</label> <input id="supInput" maxlength="24" placeholder="Supervisor"> <span class="note">for this save; it goes on the log files from now on.</span></div>
-    <div class="zoomrow"><label><input type="checkbox" id="quietRepCb"> Quiet reports</label> <span class="note">admin: new daily reports and off-the-record notes don't pop up over the panel; they still collect in the Reports tab with its count.</span></div>
     <div class="zoomrow"><label><input type="checkbox" id="rdLeftCb"> Status column on the left</label> <span class="note">test layout: Money, Map, Layers and the rest as a column beside the board instead of a bar across the top.</span></div>
-    <div class="zoomrow"><button class="btn" type="button" id="autoLearnReset">Forget learned auto speeds</button> <span class="note" id="autoLearnNote"></span></div>
     <div class="zoomrow"><label><input type="checkbox" id="tutOnCb"> Show tutorials</label> <button class="btn" type="button" id="tutReset">Show them all again</button> <span class="note">a short note and Steve's explanation the first time something new turns up, once per save. Turning them off still marks them seen; "show them all again" clears this save's list.</span></div>
     <div class="zoomrow"><label>Depth colours <select id="depthPalSel"><option value="rainbow">Rainbow</option><option value="safe">Colour-safe: dark to bright</option></select></label> <span class="note">Colour-safe runs from dark purple at full depth through red and orange to pale yellow near clean, so depth reads by brightness alone. Easier with colour blindness or a colour filter.</span></div>
     <div class="zoomrow"><label><input type="checkbox" id="rampMarksChk"> Cell arrows on the depth scale</label> <span class="note">Little arrows beside the depth scale for every part-dug cell. Off saves redrawing; the board already shows each cell.</span></div>
-    <div class="zoomrow"><button class="btn" id="benchBtn" type="button">Speed benchmark</button> <span class="note">Testing: tries 10×, 25×, 50×, 100× and 200×, then Auto at Light, Balanced and Full, about 12 seconds each, and measures how much game time each really delivers on this computer. The game keeps playing while it runs; your speed setting comes back afterwards.</span></div>
-    <div class="zoomrow"><label>Auto speed may use <select id="autoAimSel"><option value="60">Light: 60% of the computer</option><option value="80">Balanced: 80%</option><option value="95">Full: 95%</option></select></label> <span class="note">How much of the computer Auto lets the game take. Higher runs faster; the screen updates less smoothly and power use goes up.</span></div>
-    <div class="zoomrow"><label>Frame rate <select id="fpsSel"><option value="60">60 a second</option><option value="30">30 a second</option></select></label> <span class="note">30 halves the drawing work (lower power use); the game itself runs the same, and game time is unaffected.</span></div>
-    <div class="zoomrow"><label><input type="checkbox" id="drawOffCb"> Don't draw the board</label> <span class="note">admin speed test: the game keeps running and the numbers keep updating, but the board (2D or 3D) isn't drawn. Not saved: it's back on next time the game opens.</span></div>
     <div class="zoomrow"><label><input type="checkbox" id="silentAchCb"> Silent repeat achievements</label> <span class="note">no pop-up for an achievement this save has earned in an earlier run. It still counts, and new ones still show.</span></div>
     <div class="zoomrow"><label><input type="checkbox" id="startPausedCb"> Start paused</label> <span class="note">a save you load (or a new game) opens paused, so you can set things up first. Space bar pauses and resumes any time.</span></div>
+    <div id="admHold" hidden><div class="zoomrow"><label><input type="checkbox" id="quietRepCb"> Quiet reports</label> <span class="note">admin: new daily reports and off-the-record notes don't pop up over the panel; they still collect in the Reports tab with its count.</span></div><div class="zoomrow"><button class="btn" type="button" id="autoLearnReset">Re-measure this computer</button> <span class="note" id="autoLearnNote"></span></div><div class="zoomrow"><button class="btn" id="benchBtn" type="button">Speed benchmark</button> <span class="note">Testing: tries 10×, 25×, 50×, 100× and 200×, then Auto at Light, Balanced and Full, about 12 seconds each, and measures how much game time each really delivers on this computer. The game keeps playing while it runs; your speed setting comes back afterwards.</span></div><div class="zoomrow"><label>Auto speed may use <select id="autoAimSel"><option value="60">Light: 60% of the computer</option><option value="80">Balanced: 80%</option><option value="95">Full: 95%</option></select></label> <span class="note">How much of the computer Auto lets the game take. Higher runs faster; the screen updates less smoothly and power use goes up.</span></div><div class="zoomrow"><label>Frame rate <select id="fpsSel"><option value="60">60 a second</option><option value="30">30 a second</option></select></label> <span class="note">30 halves the drawing work (lower power use); the game itself runs the same, and game time is unaffected.</span></div><div class="zoomrow"><label><input type="checkbox" id="drawOffCb"> Don't draw the board</label> <span class="note">admin speed test: the game keeps running and the numbers keep updating, but the board (2D or 3D) isn't drawn. Not saved: it's back on next time the game opens.</span></div></div>
     <div class="zoomrow"><label for="mileSel">Milestone saves</label> <select id="mileSel"><option value="0">Off</option><option value="5">Every 5 contracts</option><option value="10">Every 10 contracts</option><option value="20">Every 20 contracts</option></select>
       <span class="note">saves a code each time you sign one: in the Windows player straight into the saves folder; in a browser as a download (it may ask once to allow several)</span></div>
     <div class="zoomrow musicrow"><label for="musicVol">Music</label>
@@ -1424,10 +1416,8 @@ const BAL = {
   contractPreRamp: 0.03,   // ...and each map's step grows by this much (0.03: -5%, -8%, -11%...), so a contract riding a big speed-up still ends
   contractPreStep: 0.05,    // ...and that allowance tightens by this much per map after (+10%, +5%, 0%, -5%...), so every contract ends
   // v5a: the cushion comes from how far off "Next map in" has been at this point of the map (measured every map). Until there's
-  // enough history (projMinMaps maps at a checkpoint), the 3-minute cushion shrinks with the dirt left instead of staying flat.
-  projCheckpoints: [0.02, 0.05, 0.1, 0.25, 0.5, 0.75, 0.9, 0.97], projMinMaps: 5, projKeep: 60, projQuantile: 0.75,
-  projFallback: 0.2,
-  projMode: "shape",        // "shape": whole map ≈ time so far ÷ the usual share of time gone at this checkpoint; "ratio": raw projection × its usual error        // before there's history: cushion = this share of the last map's time, shrinking as the map clears
+  // enough history (5 maps at a checkpoint), the 3-minute cushion shrinks with the dirt left instead of staying flat.
+  projCheckpoints: [0.02, 0.05, 0.1, 0.25, 0.5, 0.75, 0.9, 0.97], projKeep: 60, projQuantile: 0.75,
   rakeUnlock: 4,            // sweepers you must own before rakes can be hired
   attLevel: 10,             // a tool can buy its attachment at this level (or after any prestige)
   mopStar: 3,               // Mop-up unlocks when any tool reaches this star; tier-2 fusion needs Mop-up
@@ -1482,13 +1472,12 @@ const BAL = {
   starSpeed: 1.06,            // each prestige star multiplies that tool's dig speed by this (v7: 1.05 → 1.06 alongside the star XP ramp)
   ttCrewGlean: 0.5,
   promoteAt: 25, capStep: 5, capMax: 110, contractCap: true, overtimeMax: 0.25, otFullMaps: 75, otFullMaps0: 10 * (Math.exp(2.5) - 1), otBrickMult: 2.6,   // the full 112 overtime maps dug 2.3–3.1× the dirt of their first 75 (Harry p0, p2, SarahJane p4), so overtime bricks ×2.6 keep the houses (and points)   // Nov 17: the first promotion at contract 25, each one after needs 5 more (30, 35 … up to 110), and a run stops signing at that cap; maps past it are overtime (up to +25% points)
-  officeGrow: 2, sbWorse: 0.15, sbRebuildStop: 1, sbExplore: 0.15, ssIdleAt: 0.08, ssIdleLeanMax: 0.5, respecFee: 0.2, offlineRate: 0.5, offlineSpeed: 10, canDiv: 3, roomSet: [0.03, 0.06, 0.15], roomNb: 0.03, roomFloor: 0.05, deskGate: false,   // v8 the Office: promotions from contract 25; furniture tier k costs base × 2^k; redecorating past the free one keeps 80%; offline time plays at half speed; Front desk gating off while we test           // Gleanless Gauntlet: share of a cell's spill the crew vacuum up as they leave it
+  officeGrow: 2, sbWorse: 0.15, sbRebuildStop: 1, sbExplore: 0.15, respecFee: 0.2, offlineRate: 0.5, offlineSpeed: 10, canDiv: 3, roomSet: [0.03, 0.06, 0.15], roomNb: 0.03, roomFloor: 0.05, deskGate: false,   // v8 the Office: promotions from contract 25; furniture tier k costs base × 2^k; redecorating past the free one keeps 80%; offline time plays at half speed; Front desk gating off while we test           // Gleanless Gauntlet: share of a cell's spill the crew vacuum up as they leave it
   ttLimit: 4 * 3600,          // Tech Testing: every trial run ends at lunch, four game hours after it starts
   hireMaps: 400,              // autoplay's hire scores: every map of this contract so far, dig phase only (Nov 16; was the last 3 maps, dig and mop-up)
   hudEvery: 100,             // Nov 28: the status numbers and the dig-rate chart redraw every 100 ms (10 a second), not every frame
   autoSpeedFrame: 1 / 30,     // Auto speed aims for about 30 frames a second
-  autoSpeedMapFloor: 50,
-  autoSpeedMax: 400, autoSpeedRoom: 0.6, autoSpeedBudget: 0.6,   /* Nov 30: anticipated Auto keeps each frame work to 60 percent of a 30 fps frame */   // v9: Auto climbs 1× at a time while frames stay under 60% of its target (about 50+ frames a second)   // v9: how much a map's latest ending speed moves what it has learned; how far a smooth map creeps up      // Nov 18: each new map climbs back to at least this, so one wall map doesn't drag the rest of the contract down
+  autoSpeedMax: 400,   /* Nov 30: anticipated Auto keeps each frame work to 60 percent of a 30 fps frame */   // v9: Auto climbs 1× at a time while frames stay under 60% of its target (about 50+ frames a second)   // v9: how much a map's latest ending speed moves what it has learned; how far a smooth map creeps up      // Nov 18: each new map climbs back to at least this, so one wall map doesn't drag the rest of the contract down
   starXPCurve: 0.017, starXPFrom: 10,   // star XP ramp: past 10★, levels at star s cost ×e^(curve·(s−from)²) more (×1.5 at 15★, ×4.6 at 20★, ×46 at 25★)
 };
 // ===================================================================
@@ -1572,51 +1561,13 @@ let owner = new Array(100).fill(null); // runtime claims
 let boardVer = 1;
 let speed = 1, paused = false, showPct = false, mgOpen = false;
 let autoSpeed = false, frameEMA = 1 / 60, apAcc = 0, autoSlowFor = 0, autoCutAt = 0;
-// v9 Auto speed learns: each map number remembers the speed it ended at (a running average, kept per computer, not in the save),
-// and the next time that map comes up it starts there. A map that ends where it started, with no cuts, creeps up 2× next time.
-let autoLearn = null, autoMapStart = 0, autoMapCuts = 0, autoMapAll = false, autoFastFor = 0, autoMapFt = 0, autoMapFr = 0;   // Nov 22: frame time and frames since the map started (or its last cut)
-// v9 (Nov 21) Auto speed learns a TOTAL rate per map (speed button × achievement game speed = game seconds per real second),
-// kept per computer. A map starts at its learned rate, whatever the achievements are worth right now. If it gets through the
-// map without slowing, next time it starts one notch faster; if it had to slow, next time it starts where it ended.
-// The button can go above 100× while Auto is on (up to BAL.autoSpeedMax).
-function autoLearned() { if (autoLearn) return autoLearn; try { autoLearn = JSON.parse(localStorage.getItem("siftshift-autorate") || "{}") || {}; } catch (e) { autoLearn = {}; }
-  { const L = autoLearn; for (const k in L) { const n = [L[+k - 1], L[+k + 1]].filter(x => x != null); if (n.length && L[k] > 2 * Math.max(...n)) L[k] = Math.max(...n); } }   // Nov 29: tidy up a map that ran away from its neighbours
-  return autoLearn; }
-let autoCurveK = "", autoCurveV = null;
-function autoCurve() {   // Nov 30: the learned rates smoothed into a curve that only goes down as the maps go on (pooled averages), so starting speeds don't bounce map to map
-  const L = autoLearned(), k = JSON.stringify(L); if (k === autoCurveK && autoCurveV) return autoCurveV;
-  const ms = Object.keys(L).map(Number).sort((x, y) => x - y), bl = [];   /* blocks of [sum, count] */
-  for (const m of ms) { bl.push([L[m], 1]); while (bl.length > 1) { const b = bl[bl.length - 1], a = bl[bl.length - 2]; if (a[0] / a[1] >= b[0] / b[1]) break; a[0] += b[0]; a[1] += b[1]; bl.pop(); } }
-  const out = {}; let i = 0; for (const b of bl) { const v = +(b[0] / b[1]).toFixed(1); for (let j = 0; j < b[1]; j++) out[ms[i++]] = v; }
-  autoCurveK = k; autoCurveV = out; return out;
-}
-const autoCurveAt = (m) => { const C = autoCurve(); if (C[m] != null) return C[m]; let best = null, bm = -1; for (const k in C) { const n = +k; if (n < m && n > bm) { bm = n; best = C[k]; } } return best; };
-function autoLearnSave() { try { localStorage.setItem("siftshift-autorate", JSON.stringify(autoLearn || {})); localStorage.setItem("siftshift-autorate-d", JSON.stringify(autoDelta || {})); } catch (e) {} }
-let autoDelta = null;   // Nov 22: how much each map's learned rate moved the last time it was learned (green up, red down in Stats)
-function autoDeltas() { if (autoDelta) return autoDelta; try { autoDelta = JSON.parse(localStorage.getItem("siftshift-autorate-d") || "{}") || {}; } catch (e) { autoDelta = {}; } return autoDelta; }
+let autoMapStart = 0, autoMapCuts = 0, autoMapAll = false, autoFastFor = 0, autoMapFt = 0, autoMapFr = 0;   // Nov 22: frame time and frames since the map started (or its last cut)
 function autoSpeedStart(m) {   // Nov 30: anticipated Auto: the speed this map's crew and board can afford on this computer, worked out before it starts
-  const p = autoPredict(); speed = p || 1; autoSearch = false; autoCeil = Infinity; autoNextAt = 0; autoHoldUp = 0; autoSlowMild = 0;
+  const p = autoPredict(); speed = p || 1; autoCeil = Infinity; autoNextAt = 0; autoHoldUp = 0; autoSlowMild = 0;
   frameEMA = autoT(); autoSlowFor = 0; autoFastFor = 0; autoDigSpeed = 0; autoMapStart = speed; autoGrace = performance.now() + 1500; autoMapCuts = 0; autoMapAll = true; autoMapFt = 0; autoMapFr = 0;
 }
-function autoSpeedLearn(m) {   // Nov 30: the old per-map table is no longer used; a finished map just saves what's been measured
-  autoSave();
-  if (autoSpeed && autoMapAll && !S.trial) {   /* still kept map by map, for the MapSpd grid: the total rate each map ran its main dig at (a running average) */
-    const sp = autoDigSpeed ? Math.min(autoDigSpeed, speed) : speed, now1 = sp * achSpeed(), L = autoLearned(), old = L[m], v = +(old == null ? now1 : old * 0.65 + now1 * 0.35).toFixed(1);
-    autoDeltas()[m] = old == null ? 0 : +(v - old).toFixed(1); L[m] = v; autoLearnSave(); }
-  return;
-  if (!autoSpeed || !autoMapAll || S.trial) return;
-  // Nov 22: judge the map as a whole too. Short maps can end before a cut has time to happen, so a map whose
-  // average frame (since its last cut) ran slow saves a lower speed in proportion, and only an on-target map counts as clean
-  const a = achSpeed(), T = BAL.autoSpeedFrame, avg = autoMapFr >= 2 ? autoMapFt / autoMapFr : autoMapCuts ? frameEMA : T,   /* too few frames since the last cut: go by the running average */ slow = avg > T * 1.25;
-  const sp = autoDigSpeed ? Math.min(autoDigSpeed, speed) : speed, clean = !slow && autoMapCuts === 0 && sp >= autoMapStart;
-  // Nov 29: a map whose main dig was over in a few frames (tiny early maps at high speed) proves nothing: it doesn't move what's learned.
-  // Before this, such maps counted as clean every time and kept climbing (map 2 reached a total rate of 1211 beside 174 and 139).
-  if (!slow && autoMapCuts === 0 && autoMapFr < 20) { const o = autoLearned()[m]; if (o != null) autoCarry = o; return; }
-  const s = slow ? Math.max(1, Math.floor(sp * Math.max(0.25, Math.sqrt(T / avg)))) : clean ? sp + Math.max(1, Math.round(sp * 0.03)) : sp;   // Nov 29: a clean map starts 3% faster next time (was +1×)
-  const L = autoLearned(), old = L[m], now1 = Math.min(BAL.autoSpeedMax, s) * a, v = +(old == null ? now1 : old * 0.65 + now1 * 0.35).toFixed(1); autoCarry = v;   // Nov 29: a running average (35% on the latest), so one bad map can't pin a map number low
-  autoDeltas()[m] = old == null ? 0 : +(v - old).toFixed(1); L[m] = v; autoLearnSave();
-}
-let autoGrace = 0, autoDigSpeed = 0, autoCarry = 0, autoSearch = false, autoSearchFor = 0;   // autoCarry: the total rate the last finished map learned, for a map not learned yet
+function autoSpeedLearn(m) { autoSave(); }   // a finished map saves what Auto has measured (Dec 5: the old per-map table is gone)
+let autoGrace = 0, autoDigSpeed = 0;
 function autoSpeedMap() { if (!autoSpeed) return; autoSpeedStart(S.map); }
 // Nov 30: anticipated Auto. It learns one thing about this computer, autoK: real seconds of simulation per game second per unit of
 // load (load = 4 + crew × cells ÷ 1000, from profiling Pertwee saves: tick cost tracks crew × board size). It also tracks the rest of
@@ -1642,9 +1593,10 @@ async function benchRun() {
   let stop = false;
   box.addEventListener("click", (e) => { const b = e.target.closest("[data-b]"); if (!b) return;
     if (b.dataset.b === "stop") { if (benchBusy) stop = true; else box.remove(); }
-    if (b.dataset.b === "use") { const r = best(); const seg = document.getElementById("speedSeg");
-      if (r.mode[0] === "auto") { autoAim = r.mode[1]; try { localStorage.setItem("siftshift-autoaim", String(autoAim)); } catch (e) {} const as = document.getElementById("autoAimSel"); if (as) as.value = String(autoAim); document.getElementById("autoSpdBtn").click(); }
-      else { const btn = [...seg.querySelectorAll("button")].find(o => o.textContent === r.mode[1] + "×"); if (btn) btn.click(); else { autoSpeed = false; speed = r.mode[1]; seg.querySelectorAll("button").forEach(o => o.setAttribute("aria-pressed", "false")); } }
+    if (b.dataset.b === "use") { const r = best();
+      if (r.mode[0] === "auto") { autoAim = r.mode[1]; try { localStorage.setItem("siftshift-autoaim", String(autoAim)); } catch (e) {} const as = document.getElementById("autoAimSel"); if (as) as.value = String(autoAim); try { localStorage.setItem("siftshift-admspeed", "auto"); } catch (e) {} }
+      else { try { localStorage.setItem("siftshift-admspeed", String(r.mode[1])); } catch (e) {} }
+      { const sel = document.getElementById("admSpeedSel"); if (sel) sel.value = String(admSpeed() || "auto"); } applyApSpeed(true); syncAutoBtn();
       box.remove(); toast(`Speed set to ${r.label}.`); } });
   for (let i = 0; i < modes.length && !stop; i++) {
     const m = modes[i];
@@ -1752,6 +1704,7 @@ const AUTO_OPTS = {
   promote:   { label: "Promotions (testing)", info: "Whether autoplay takes a promotion for you once this run's contract cap is reached (25 the first time, then 5 more each promotion). The run waits in the Office until you start the next one. Off by default. Overtime: maps dug past the cap add promotion points (+7% at 10 maps, +11% at 20, up to +25% at about 112), so the later choices keep digging first.", opts: [["manual", "Never: I'll promote myself in the Office"], ["asap", "As soon as one is available"], ["ot20", "After 20 maps of overtime (about +11%)"], ["ot50", "After 50 maps of overtime (about +18%)"], ["otmax", "At full overtime (+25%)"]] },
   office:    { label: "Office between runs (testing)", info: "What autoplay does in the Office after a promotion. Buy cheapest: uses any room keys first (lowest floor first), then buys one piece in every open room that has none, then keeps buying the cheapest piece anywhere until the points run out, and starts the next run. If a room's first piece can't be afforded yet, it saves the points for it and starts the run.", opts: [["manual", "Leave it to me: the Office waits for me"], ["list", "Buy from my priority list (set it in the Office); a room key waits for me"], ["cheap", "Buy cheapest: open rooms, one piece in each, then cheapest; then start the next run"], ["suggest", "Buy what the Suggestion Box suggests (admin, testing): carries on, and only waits before a rebuild"]] },
 };
+const ADMIN_AP = ["promote", "office"];   // Dec 5: the testing-only autoplay settings live in Stats → Admin
 const autoDefaults = () => ({ mg: "manual", mgAt: "n1", pdays: "breaks", canFirst: false, brain: "planner", style: "balanced", glean: "busy", layout: "type", hiring: "priced", rakes: "best", research: "lowest", summary: "stop", contracts: "auto", promote: "manual", office: "manual" });
 const AP = (k) => !deskLocked(k) && S.auto && S.auto[k] !== undefined ? S.auto[k] : autoDefaults()[k];   // v8: a setting the Front desk hasn't opened plays at its default
 function newState() {
@@ -2720,25 +2673,6 @@ function tutRender() {
 function seenBefore(k) {
   S.seen = S.seen || {};
   const was = !!S.seen[k]; S.seen[k] = 1; return was;
-}
-// the survey team's leftover spray paint ends up on the shed, every contract, in whatever color can they left behind
-// (Nov 17: the shed left the shop, so this and the "shed" report lines are parked, unused, until they find a new home)
-const SHED_PAINT = [
-  "Found a can of the survey team's {color} spray paint. Painted the shed. The crew tried to dig it.",
-  "New shed, new can. {Color} this time. The sweepers circled the shed for an hour.",
-  "Painted the shed {color}. Tradition now. A rake tried to level it. The shed won.",
-  "Shed's {color}. Don't ask. The Gleaner keeps checking it for spill.",
-  "I paint the shed so the crew has one {color} thing they're not allowed to dig. They keep forgetting.",
-];
-const PAINTS = [["purple", "#9a2fe6"], ["blue", "#2f6bff"], ["green", "#22b85a"], ["yellow", "#f2c230"], ["orange", "#ff8a1f"], ["red", "#e5302f"], ["teal", "#19c2b4"], ["pink", "#ff4fa8"]];
-function paintShed() {
-  if (S.trial) return;   // Tech Testing: reports and logs are for the main game only
-  S.shedPainted = true;
-  const n = S.contract ? S.contract.n : 0;
-  const pk = PAINTS[Math.floor(Math.random() * PAINTS.length)]; S.shedColor = pk[1];
-  S.fieldLog = S.fieldLog || [];
-  S.fieldLog.unshift({ c: n + 1, map: S.map, t: S.gameTime, text: SHED_PAINT[Math.min(SHED_PAINT.length - 1, n)].replaceAll("{color}", pk[0]).replaceAll("{Color}", capFirst(pk[0])), read: seenBefore("shedpaint:" + Math.min(SHED_PAINT.length - 1, n)), kind: "note" });
-  showReports();
 }
 function ramble() {
   if (S.trial) return;   // Tech Testing: reports and logs are for the main game only
@@ -3856,7 +3790,7 @@ function logMap(time) {
     avg_lv: act.length ? +(act.reduce((a, t) => a + t.level, 0) / act.length).toFixed(1) : 0,
     sSpeed: S.up.sSpeed, mSpeed: S.up.mSpeed, travel: S.up.travel, synS: S.syn.s, synR: S.syn.r || 0,
     multi_sizes: Object.entries(sizes).map(([k, v]) => k + ":" + v).join(" "),
-    S_dig: pct(mapAcc.single, "work"), S_travel: pct(mapAcc.single, "travel"), S_idle: pct(mapAcc.single, "idle"), rk_lean: +ssIdleLean().toFixed(2),
+    S_dig: pct(mapAcc.single, "work"), S_travel: pct(mapAcc.single, "travel"), S_idle: pct(mapAcc.single, "idle"),
     M_sweep: pct(mapAcc.multi, "sweep"), M_rake: pct(mapAcc.multi, "rake"), M_travel: pct(mapAcc.multi, "travel"), M_idle: pct(mapAcc.multi, "idle"),
     buys: Object.entries(buys).map(([k, v]) => v > 1 ? `${k} x${v}` : k).join("; "),
     spend: Object.fromEntries(Object.entries(mapSpend).map(([k, v]) => [k, { n: v.n, cost: Math.round(v.cost) }])),   // v9: grouped buys (see buyGroup)
@@ -4260,7 +4194,7 @@ function buildAutoBox() {
   const body = document.getElementById("autoBody"); if (!body) return;
   const T = S.target;
   const plannerOnly = ["style", "glean", "research"];
-  body.innerHTML = `<div class="autogrid">${Object.entries(AUTO_OPTS).map(([k, o]) => `<label for="ap-${k}"${isPersonal() && plannerOnly.includes(k) ? ' class="ap-off" title="Planner only: Personal autoplay ignores this"' : ""}>${o.label}${isPersonal() && plannerOnly.includes(k) ? ' <span class="sub">(Planner only)</span>' : ""}</label><select id="ap-${k}">${o.opts.map(([v, txt]) => `<option value="${v}">${txt}</option>`).join("")}</select>`).join("")}</div>
+  body.innerHTML = `<div class="autogrid">${Object.entries(AUTO_OPTS).filter(([k]) => !ADMIN_AP.includes(k)).map(([k, o]) => `<label for="ap-${k}"${isPersonal() && plannerOnly.includes(k) ? ' class="ap-off" title="Planner only: Personal autoplay ignores this"' : ""}>${o.label}${isPersonal() && plannerOnly.includes(k) ? ' <span class="sub">(Planner only)</span>' : ""}</label><select id="ap-${k}">${o.opts.map(([v, txt]) => `<option value="${v}">${txt}</option>`).join("")}</select>`).join("")}</div>
     <div class="settings tweaks"><span>Tweaks:</span>
       <label title="Autoplay won't build the next base until every tool on the crew has all the canisters it can hold"><input type="checkbox" id="twCanFirst"${AP("canFirst") ? " checked" : ""}> Canisters before bases</label></div>
     <div class="settings tgtplan"><span>Crew targets. Pre-fusion runs every contract until a tool reaches ${fuseReq()}★. After that, the Post-fusion row for the contract takes over (a ratio of base slots, so it grows as the bases do); each row covers its contract until the next row. The gold row is the one in use now.</span>
@@ -4273,8 +4207,8 @@ function buildAutoBox() {
       <div><button class="btn" type="button" id="tgtAdd">Add a Post-fusion row</button> ${combineOpen() ? `<span class="note">Plus one combine harvester per base (they're capped at one each), made from a multi-tool and an interchange.</span>` : ""}</div>
       <span class="note" id="tgtSlots"></span></div>
     <p class="note">Autoplay is in the ${endgamePhase() ? "post-fusion" : "pre-fusion"} phase. Rules that read the last map recalculate at the end of every map. <button class="btn" id="apReset" type="button">Restore defaults</button></p>`;
-  for (const k in AUTO_OPTS) if (deskLocked(k)) { const sel = body.querySelector(`#ap-${k}`); sel.disabled = true; sel.title = `Opens with Front desk tier ${DESK_GATE[k]} (Office lobby)`; }
-  for (const k in AUTO_OPTS) { const sel = body.querySelector(`#ap-${k}`); sel.value = AP(k); sel.addEventListener("change", () => { S.auto[k] = sel.value; if (k === "brain") { if (autoplay && anyLab() && resAuto()) resAutoFocus(); buildAutoBox(); } }); }
+  for (const k in AUTO_OPTS) if (!ADMIN_AP.includes(k) && deskLocked(k)) { const sel = body.querySelector(`#ap-${k}`); sel.disabled = true; sel.title = `Opens with Front desk tier ${DESK_GATE[k]} (Office lobby)`; }
+  for (const k in AUTO_OPTS) { if (ADMIN_AP.includes(k)) continue; const sel = body.querySelector(`#ap-${k}`); sel.value = AP(k); sel.addEventListener("change", () => { S.auto[k] = sel.value; if (k === "brain") { if (autoplay && anyLab() && resAuto()) resAutoFocus(); buildAutoBox(); } }); }
   body.insertAdjacentHTML("beforeend", `<section class="personal" id="personalBox" aria-labelledby="pTitle"></section>`);
   renderPersonalBox();
   const lbl = body.querySelector("#tgtSlots");
@@ -4694,12 +4628,11 @@ function earlyTarget() {   // V11.1 (James, Dec 2): the early crew plan is a rat
   const E = S.target.early || {}, s0 = E.s ?? 8, r0 = E.r ?? 8, x0 = crossOpen() ? (E.x ?? 4) : 0, parts = Math.max(1, s0 + r0 + x0), room = 4 * perBase(), k = room / parts;   /* Dec 2 fix: scaled to all four bases' slots, like the late plan. Scaled to the bases built so far, the target never asked for more room than there was: the first base never filled, so rakes and the next base never unlocked */
   return { s: Math.max(s0 ? 1 : 0, Math.round(s0 * k)), r: Math.max(r0 ? 1 : 0, Math.round(r0 * k)), x: x0 ? Math.max(1, Math.round(x0 * k)) : (E.x ?? 4) };
 }
-const ssIdleLean = () => { const L = ((S && S.log) || []).slice(-3).map(r => r.SS_idle).filter(v => v != null); if (!L.length) return 1; const idle = L.reduce((a, b) => a + b, 0) / L.length / 100; return idle > BAL.ssIdleAt ? 1 + Math.min(BAL.ssIdleLeanMax, (idle - BAL.ssIdleAt) * 3) : 1; };   // Adric (Dec 4): super sweepers idle waiting for levelled cells lean the endgame mix toward rakes
 function autoTarget(room = 4 * perBase()) {
   const T = S.target, keys = ["s", "r", "m", "ss", "sr", ...(crossOpen() ? ["x", "xi"] : [])], wt = (k) => k === "m" ? BAL.multiSlots : 1;
   const chN = combineOpen() ? S.bases : 0; room -= chN * BAL.multiSlots;   // combines: one per built base, set aside before the ratio
   if (crossOpen() && T.x == null) { T.x = 1; T.xi = 2; }   // v7: crossroads join the endgame mix once they're hirable
-  const lean = ssIdleLean(), TW = (k) => (T[k] || 0) * (k === "sr" || k === "r" ? lean : 1);
+  const TW = (k) => T[k] || 0;
   const used = keys.reduce((a, k) => a + TW(k) * wt(k), 0);
   const out = { early: T.early, s: 0, r: 0, m: 0, ss: 0, sr: 0, x: 0, xi: 0, ch: chN };
   if (used <= 0) return out;
@@ -5199,14 +5132,7 @@ function autoSpeedTable() {   // Nov 30: anticipated Auto: what it has measured 
     const row = (k, v, t) => `<tr><th scope="row" title="${t}">${k}</th><td class="n">${v}</td></tr>`;
     var R = `<p class="note">Auto works out its speed ahead of time. It measures how long this computer takes to simulate the crew, and picks the speed that lets the game use ${autoAim}% of the computer (Menu: Auto speed may use). It checks again every half second as the crew grows, and only cuts on its own if frames still run slow.</p>
 <table class="mt"><tbody>${row("Simulation cost", autoK ? (simMs).toFixed(2) + " ms per game second" : "not measured yet", "Real time to simulate one game second of this map's crew and board (" + (S.tools ? S.tools.length : 0) + " crew on " + W + "×" + H + ")")}${row("Rest of each frame", (autoOther * 1000).toFixed(1) + " ms", "Drawing and the panels, each frame")}${row("Speed for this map", p ? p + "× (total rate " + (p * a).toFixed(0) + ")" : "—", "At achievement speed ×" + a.toFixed(2) + (S.offBank > 0 ? ", with banked offline time playing on top" : ""))}${autoCeil < Infinity ? row("Capped this map at", autoCeil + "×", "Frames ran slow even so, so this map won't go above this") : ""}</tbody></table>`; }
-  // v9: what Auto speed has learned on this computer, map by map, and the button that means right now
-  const asCols = document.body.classList.contains("phone") ? 5 : 10;   // Nov 26: five to a row on a phone
-  const A = autoLearned(), D = autoDeltas(), a = achSpeed(), maps = Object.keys(A).map(Number).sort((x, y) => x - y);   /* Nov 30: what each map actually ran at */
-  const head = R + `<p class="note">Map by map: the total rate (speed button × achievement game speed) each map's main dig ran at, averaged over the contracts that reached it, and the button that comes to right now at game speed ×${a.toFixed(2)}. ${autoSpeed ? `Auto is on: <b>map ${S.map}, ${speed}×</b> right now.` : "Auto is off."}</p>`;
-  if (!maps.length) return head + `<p class="note">Nothing learned yet. Turn on Auto and play a few maps.</p>`;
-  const cells = maps.map((m) => { const r = A[m], btn = Math.max(1, Math.min(BAL.autoSpeedMax, Math.round(r / a))), now = m === S.map, d = D[m] || 0, dir = d >= 0.5 ? " as-up" : d <= -0.5 ? " as-down" : "";
-    return `<div class="as-cell${now ? " now" : ""}${dir}" data-m="${m}" style="grid-column:${(m - 1) % asCols + 1};grid-row:${Math.floor((m - 1) / asCols) + 1}" title="Map ${m}: ran at total rate ${r}${d ? ` (${d > 0 ? "+" : ""}${d} last time)` : ""}, button ${btn}× at game speed ×${a.toFixed(2)}"><b>${m}</b><span>${Math.round(r)}</span><small>${btn}×</small></div>`; }).join("");
-  return head + `<div class="tblwrap as-scroll"><div class="as-grid" style="grid-template-columns:repeat(${asCols},minmax(0,1fr))">${cells}</div></div><p class="note">Big number: the total rate that map ran at (game seconds per real second). Small number: the speed button that comes to right now. Green went up the last time that map was played, red came down. ${asCols === 5 ? "Five" : "Ten"} maps to a row. ${maps.length} map${maps.length > 1 ? "s" : ""} learned. Settings has a button to forget them.</p>`;
+  return R;   // Dec 5: the map-by-map grid is gone (Auto works its speed out from these measurements)
 }
 function fmtX(v) { return "×" + (v < 10 ? v.toFixed(2) : v < 1000 ? v.toFixed(v < 100 ? 1 : 0) : fmt(v)); }
 function multTable(share) {
@@ -5238,7 +5164,7 @@ function updateStats() {
   // the page is rebuilt a few times a second: each part is only replaced when it changed, and anything scrolled
   // sideways (the long tables) keeps its place
   if (!body.dataset.parts) {
-    body.innerHTML = `<div class="seg st-sub" role="tablist" aria-label="Stats views"><button type="button" role="tab" data-sub="cur"><span class="ph-hide">Current</span><span class="ph-only">Curr</span></button><button type="button" role="tab" data-sub="mult"><span class="ph-hide">Multipliers</span><span class="ph-only">Multi</span></button><button type="button" role="tab" data-sub="aspd"><span class="ph-hide">Map auto speed</span><span class="ph-only">MapSpd</span></button><button type="button" role="tab" data-sub="adm">Admin</button><button type="button" role="tab" data-sub="key">Legend</button></div>
+    body.innerHTML = `<div class="seg st-sub" role="tablist" aria-label="Stats views"><button type="button" role="tab" data-sub="cur"><span class="ph-hide">Current</span><span class="ph-only">Curr</span></button><button type="button" role="tab" data-sub="mult"><span class="ph-hide">Multipliers</span><span class="ph-only">Multi</span></button><button type="button" role="tab" data-sub="aspd"><span class="ph-hide">Auto speed</span><span class="ph-only">Speed</span></button><button type="button" role="tab" data-sub="adm">Admin</button><button type="button" role="tab" data-sub="key">Legend</button></div>
       <div data-subpane="cur"><div class="stat-grid">
         <details class="st-sec stat-card" data-sec="cmap" open><summary>Current map breakdown</summary><div class="tblwrap" data-part="map"></div></details>
         <details class="st-sec stat-card" data-sec="ccrew" open><summary>Crew</summary><div class="tblwrap" data-part="crew"></div></details>
@@ -5253,6 +5179,7 @@ function updateStats() {
         <details class="st-sec" data-sec="recent"><summary>Recent maps</summary><div data-part="recent"></div></details>
         <details class="st-sec" data-sec="hist"><summary>Contract history</summary><div data-part="hist"></div></details>
         <details class="st-sec" data-sec="spill"><summary>Spill per map</summary><div data-part="spill"></div></details>
+        <details class="st-sec" data-sec="admsw" open><summary>Testing switches</summary><div class="zoomrow"><label>Autoplay speed <select id="admSpeedSel"><option value="auto">Auto: as fast as this computer allows</option>${[10, 25, 50, 100, 200].map(v => `<option value="${v}">Fixed ${v}×</option>`).join("")}</select></label> <span class="note">admin only: a fixed speed for tests; players get Auto</span></div>${ADMIN_AP.map(k => `<div class="zoomrow"><label>${AUTO_OPTS[k].label} <select data-admap="${k}">${AUTO_OPTS[k].opts.map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select></label></div>`).join("")}<div id="admMoveHere"></div></details>
         <details class="st-sec" data-sec="steady" open><summary>Steady table columns</summary><label class="chk"><input type="checkbox" id="steadyChk"> Keep table columns from shifting as numbers change</label><p class="note">On by default. Turn it off to test whether it costs speed on this computer.</p></details>
         <details class="st-sec" data-sec="sbox" open><summary>Suggestion Box</summary><label class="chk"><input type="checkbox" id="sbChk"> Record each run and review it at the promotion (shown in the Office between runs)</label><p class="note">Keeps one short row per map in the save while it's on. The Office setting “Buy what the Suggestion Box suggests” records whether this is on or not.</p></details>
         <details class="st-sec" data-sec="pbar" open><summary>Promotion progress bar</summary><label class="chk"><input type="checkbox" id="promoBarChk"> Show how far through this promotion you are, in the header</label><p class="note">Counts maps: the maps each signed contract actually took, the rest at their opening map (plus this run's average extra maps before signing), the cap contract, and the overtime your autoplay setting will dig.</p></details>
@@ -5262,6 +5189,9 @@ function updateStats() {
     body.dataset.parts = "1";
     const lb = document.getElementById("logBox"); if (lb) body.querySelector('[data-sec="logs"]').appendChild(lb);
     { const tc = body.querySelector("#steadyChk"); if (tc) { tc.checked = !window.steadyOff; tc.onchange = () => { window.steadyOff = !tc.checked; try { localStorage.setItem("siftshift-steady", tc.checked ? "1" : "0"); } catch (e) {} if (window.steadyOff) for (const t of document.querySelectorAll("table[data-fx]")) unsteady(t); }; } }
+    { const sel = body.querySelector("#admSpeedSel"); if (sel) { sel.value = String(admSpeed() || "auto"); sel.onchange = () => { try { localStorage.setItem("siftshift-admspeed", sel.value); } catch (e) {} applyApSpeed(true); syncAutoBtn(); }; } }
+    body.querySelectorAll("[data-admap]").forEach(sel => { const k = sel.dataset.admap; sel.value = AP(k); sel.onchange = () => { S.auto = S.auto || {}; S.auto[k] = sel.value; save(); }; });
+    { const hold = document.getElementById("admHold"), to = body.querySelector("#admMoveHere"); if (hold && to) while (hold.firstChild) to.appendChild(hold.firstChild); }   // Dec 5: the admin switches from the Menu live here
     { const sc = body.querySelector("#sbChk"); if (sc) { sc.checked = sbAdmin(); sc.onchange = () => { try { localStorage.setItem("siftshift-sugbox", sc.checked ? "1" : "0"); } catch (e) {} }; } }
     { const pc = body.querySelector("#promoBarChk"); if (pc) { pc.checked = promoBarOn; pc.onchange = () => { promoBarOn = pc.checked; try { localStorage.setItem("siftshift-promobar", promoBarOn ? "1" : "0"); } catch (e) {} updatePromoChip(); }; } }
     { const pk = document.getElementById("paneKey"), kp = body.querySelector('[data-subpane="key"]'); if (pk && kp) while (pk.firstChild) kp.appendChild(pk.firstChild); }   // Nov 20: the legend lives under Stats
@@ -7811,7 +7741,6 @@ const ACH_UPS = ["sale", "gSuction", "train", "sSpeed", "rSpeed", "travel"];   /
 const lifetimeDirt = () => ((S.contract && S.contract.history) || []).reduce((a, h) => a + ((h.sum && h.sum.dirt) || 0), 0) + (S.totalDust || 0);
 const contractsSigned = () => (S.contract ? S.contract.n : 0);
 const resLevels = () => RESEARCH.reduce((a, r) => a + resLvl(r.id), 0);
-const lotsSold = () => Math.min(SITES.length * LOTS_PER_SITE, contractsSigned());   // one lot cleared per contract signed
 function housesDone(n = contractsSigned()) { return housesNatural(n) + (S.brickHouses || 0); }   // K9: natural houses on the lot schedule, plus brick houses the company built with the extra bricks
 const promoHouses = () => housesNatural() + (S.brickHouses || 0) * BAL.brickHouseWorth;   // K9: brick houses count half toward promotion points ("it was a team effort")
 const fmtHouses = (h) => Number.isInteger(h) ? String(h) : h.toFixed(1);
@@ -7848,7 +7777,6 @@ function saveGA() { try { localStorage.setItem("siftshift-global-ach", JSON.stri
 function achFlag(id) { GA.flags[id] = 1; saveGA(); achCheck(false, !inGame); }   // off the title screen, only the global ones are checked   // a one-off event: the tape, the clock, a 2D map
 const flagged = (id) => !!GA.flags[id];
 const bestPay = () => Math.max(S.totalSold || 0, ...((S.contract && S.contract.history) || []).map(h => (h.sum && h.sum.money) || 0));
-const maxSwift = () => S.tools.reduce((a, t) => Math.max(a, (t.spec && t.spec.swift) || 0), 0);
 const steps = (vals, names, unit, fmtV) => vals.map((v, k) => ({ name: names[k], need: v, how: unit.replace("{v}", (fmtV || fmt)(v)) }));
 const ACH_SERIES = [   // K9 (Dec 4): twenty steps a series, about one a promotion: 6 in run one, 9 by p5, 15 by p13, 19 by p20 (fitted to the Leela runs)
   { id: "dirt", name: "Dirt Moved", boost: "dirt sale price", per: 0.01, key: "sale", metric: () => lifetimeDirt(),
@@ -8313,7 +8241,7 @@ function wire() {
     cb.addEventListener("change", () => { try { localStorage.setItem("siftshift-rdleft", cb.checked ? "1" : "0"); } catch (e) {} setReadoutLeft(cb.checked); }); }
   { const b = document.getElementById("autoLearnReset"), n = document.getElementById("autoLearnNote");
     const show = () => { n.textContent = autoK ? `Auto speed has measured this computer: ${(autoK * 1000).toFixed(3)} ms per game second per load unit.` : "Auto speed hasn't measured this computer yet."; };
-    show(); b.addEventListener("click", () => { autoLearn = {}; autoDelta = {}; autoLearnSave(); autoK = 0; autoOther = 0.004; autoSave(); show(); toast("Auto speed will measure this computer again from scratch."); }); }
+    show(); b.addEventListener("click", () => { autoK = 0; autoOther = 0.004; autoSave(); show(); toast("Auto speed will measure this computer again from scratch."); }); }
   { const cb = document.getElementById("tutOnCb"); cb.checked = !tutOff;   // Nov 23: tutorials on or off (this computer)
     cb.addEventListener("change", () => { tutOff = !cb.checked; try { localStorage.setItem("ss_tutOff", tutOff ? "1" : "0"); } catch (e) {} if (tutOff) { tutQueue.length = 0; tutRender(); } });
     document.getElementById("tutReset").addEventListener("click", () => { if (!S || !S.seen) return; for (const k of Object.keys(S.seen)) if (k.startsWith("tut:") && k !== "tut:init") delete S.seen[k]; toast("Tutorials will show again as their moments come up."); }); }
@@ -9326,7 +9254,15 @@ function bootLog() {
   showReports();
   renderReportPane();   // Reports is the opening tab
 }
-function syncAutoBtn() { const ab = document.getElementById("autoBtn"); if (ab) { ab.setAttribute("aria-pressed", autoplay); ab.textContent = autoplay ? "Autoplay on" : "Autoplay off"; } }
+let apSpeedMode = null;   // Dec 5: what the Autoplay button last set the speed to ("auto", a fixed admin speed, or 1)
+const admSpeed = () => { try { const v = localStorage.getItem("siftshift-admspeed"); return v && v !== "auto" ? +v : null; } catch (e) { return null; } };
+function applyApSpeed(force) {   // Autoplay on: Auto (or the admin's fixed speed); off: 1×
+  const want = autoplay ? (admSpeed() || "auto") : 1; if (!force && want === apSpeedMode) return; apSpeedMode = want;
+  if (want === "auto") { autoSpeed = true; try { autoSpeedStart(S ? S.map : 1); } catch (e) {} autoMapAll = false; }
+  else { autoSpeed = false; speed = want; }
+}
+function syncAutoBtn() { applyApSpeed(); const ab = document.getElementById("autoBtn"); if (ab) { ab.setAttribute("aria-pressed", autoplay); const t = autoplay ? `Autoplay on ${Math.round(speed)}×` : "Autoplay off"; if (ab.textContent !== t) ab.textContent = t; } }
+setInterval(() => { try { syncAutoBtn(); } catch (e) {} }, 500);
 let viewCtlEl = null, watchHome = null;
 function syncViewSeg() { if (!viewCtlEl) return; const cur = map0on ? "off" : (typeof V3 !== "undefined" && V3.on ? "3d" : "2d"); for (const b of viewCtlEl.querySelectorAll("[data-mv]")) b.setAttribute("aria-pressed", String(b.dataset.mv === cur)); }
 function placeViewCtl() {   // Nov 30: the view choices live under the status column when it's on the left, and under the board otherwise
@@ -11019,7 +10955,6 @@ function promote() {
   if (mgOpen) MG.close();
   try { milestoneSave(c, true); } catch (e) {}   // Nov 28: the run's end, overtime included, as the cap contract's milestone save
   logEv("promo", { done: c, houses: h, hNat: hn, hBrick: hb, pts: got, overtime: overtimeMaps(), promo: O.promos + 1, ach: achCount(), gspd: +achSpeed().toFixed(3) });
-  { const A = autoLearned(); if (Object.keys(A).length) logEv("autolearn", { unit: "rate", maps: A }); }   // v9: what Auto speed had learned by this promotion, map by map
   { const L = lifeO(); L.res = (L.res || 0) + resLevels(); L.fused = (L.fused || 0) + (S.fused || 0); }   // K9: lifetime research levels and fusions
   try { const sg = sbReview(got, c, O.sug); O.sug = sg; if (sg) logEv("suggest", { review: 1, promo: sg.promo, keys: sg.keys, buys: sg.buys.map(b => b.key + "#" + b.tier + ":" + b.h), saved: sg.saved, pred: sg.pred, cut: sg.cut, base: sg.base, rebuild: sg.rebuild.gain, probs: sg.probs.map(p => p.title), check: sg.check || null }); } catch (e) { O.sug = { err: String(e && e.message || e), promo: O.promos + 1 }; }   // Adric: the Suggestion Box reviews the run that just ended
   O.pts += got; O.promos++; O.best = Math.max(O.best, c); O.respecs = 0; O.v++;
