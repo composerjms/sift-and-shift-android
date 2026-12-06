@@ -85,6 +85,7 @@ header.top {
 button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 html { scrollbar-gutter: stable; }
+table td.n { white-space: nowrap; }   /* Dec 6: a value never wraps; if it doesn't fit, the steady-table check sees it and widens the column */
 #speedSeg, #phSpeed { display: none !important; }
 #autoBtn { min-width: 16ch; font-variant-numeric: tabular-nums; }   /* Dec 5 (James): one Autoplay button sets the speed: on = Auto, off = 1×. Admin can fix a speed (Stats → Admin) */   /* Dec 5: room for the page's scrollbar is always kept, so the layout doesn't jump when it comes and goes */
 /* 10 tiles: one row when there's room, otherwise 5 x 2; phones get 2 per row */
@@ -11439,7 +11440,8 @@ function steadyOne(t) {
   t.style.tableLayout = "fixed";
   if (m.fill || (box && sum > box.clientWidth)) { t.style.width = "100%"; cells.forEach((c, i) => { c.style.width = ((m.w[i] || 0) / sum * 100).toFixed(3) + "%"; }); }
   else { t.style.width = Math.ceil(sum) + "px"; cells.forEach((c, i) => { c.style.boxSizing = "border-box"; c.style.width = Math.ceil(m.w[i] || 0) + "px"; }); }
-  t.dataset.fx = 1; m.h = m.h || {};
+  t.dataset.fx = 1;
+  { const sig = m.w.join(",") + (m.fill ? "f" : ""); if (m.sig !== sig) { m.sig = sig; m.h = {}; for (const R of t.rows) R.style.height = ""; } }   // Dec 6: new column widths: row heights start over (a row that wrapped in a narrower column shouldn't stay tall)
   steadyRows(t, m);
 }
 function steadyRows(t, m) {   // Dec 6: rows keep the tallest height they've needed (a label that wraps to two lines one second and one the next doesn't make the table jump)
@@ -11449,7 +11451,7 @@ function steadyRows(t, m) {   // Dec 6: rows keep the tallest height they've nee
     const k = r + ":" + c0.textContent.trim().slice(0, 40), h = Math.ceil(R.getBoundingClientRect().height);
     if (h > (m.h[k] || 0)) m.h[k] = h; if (m.h[k] > h) R.style.height = m.h[k] + "px"; }
 }
-function unsteady(t) { delete t.dataset.fx; t.style.tableLayout = ""; t.style.width = ""; const row = t.rows[0]; if (row) for (const c of row.cells) c.style.width = ""; }
+function unsteady(t) { delete t.dataset.fx; t.style.tableLayout = ""; t.style.width = ""; const row = t.rows[0]; if (row) for (const c of row.cells) c.style.width = ""; for (const R of t.rows) R.style.height = ""; }
 function steadyTables() { if (window.steadyOff) return;   // every so often: a fixed table whose numbers no longer fit is measured again (it only ever widens)
   for (const t of document.querySelectorAll("table")) {
     if (!t.offsetParent) continue;
