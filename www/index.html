@@ -88,7 +88,7 @@ html { scrollbar-gutter: stable; }
 table td.n { white-space: nowrap; }
 table.kvs { table-layout: fixed; width: 100%; }
 table.kvs tr.kvh th { color: var(--muted); font-weight: 400; text-transform: none; letter-spacing: 0; font-size: inherit; font-family: inherit; padding-top: 6px; padding-bottom: 0; border-bottom: 0; text-align: left; }
-table.kvs tr.kvd td { padding-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+table.kvs tr.kvd td, .stat-card table.kvs tr.kvd td.n { padding-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; max-width: 0; }
 table.kvs tr.kvd td.n { text-align: left; }   /* Dec 6: a value never wraps; if it doesn't fit, the steady-table check sees it and widens the column */
 #speedSeg, #phSpeed { display: none !important; }
 #autoBtn { min-width: 16ch; font-variant-numeric: tabular-nums; }   /* Dec 5 (James): one Autoplay button sets the speed: on = Auto, off = 1×. Admin can fix a speed (Stats → Admin) */   /* Dec 5: room for the page's scrollbar is always kept, so the layout doesn't jump when it comes and goes */
@@ -5087,7 +5087,7 @@ function statTables(hud) {   // hud: the full-screen view, which shows the contr
   const progRows = progArr.slice().reverse().join("");
   const progTable = progRows ? `<table class="st"><thead><tr><th>Contract</th><th>Site</th><th class="n" title="Furthest map reached">Furthest map</th><th class="n" title="Game time from map 1 to the start of map 10">To map 10</th><th class="n" title="Dirt cleared per hour of game time, finished maps only">Dirt / hour</th></tr></thead><tbody>${progRows}</tbody></table>
     <p class="note">Progress shows up three ways: further (furthest map), faster (time to map 10) and more (dirt per hour). Game time throughout.</p>` : "";
-  const srow = (k, v, note) => `<tr class="kvh"><th colspan="2" scope="rowgroup">${k}</th></tr><tr class="kvd"><td class="n">${v}</td><td class="sub" title="${String(note || "").replace(/<[^>]*>/g, "").replace(/"/g, "&quot;")}">${note || ""}</td></tr>`;   // Dec 6 (James): a heading line, then value and note, every row the same height
+  const srow = (k, v, note) => `<tr class="kvh"><th colspan="2" scope="rowgroup">${k}</th></tr><tr class="kvd"><td class="n" title="${String(v || "").replace(/<[^>]*>/g, "").replace(/"/g, "&quot;")}">${v}</td><td class="sub" title="${String(note || "").replace(/<[^>]*>/g, "").replace(/"/g, "&quot;")}">${note || ""}</td></tr>`;   // Dec 6 (James): a heading line, then value and note, every row the same height
   const gameRows = ((row) => `<table class="st kvt kvs no-steady"><colgroup><col style="width:9.5em"><col></colgroup>` + (
     row("Game speed", `×${gameRate().toFixed(2)}`, `${speed}× button × ${achSpeed().toFixed(2)} · ${achCount()} achievements (${achEverN()} ever)`) +
     row("Next auto purchase", nextBuyText()[0], nextBuyText()[1]) +
