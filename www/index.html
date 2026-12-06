@@ -1482,7 +1482,7 @@ const BAL = {
   starSpeed: 1.06,            // each prestige star multiplies that tool's dig speed by this (v7: 1.05 → 1.06 alongside the star XP ramp)
   ttCrewGlean: 0.5,
   promoteAt: 25, capStep: 5, capMax: 110, contractCap: true, overtimeMax: 0.25, otFullMaps: 75, otFullMaps0: 10 * (Math.exp(2.5) - 1), otBrickMult: 2.6,   // the full 112 overtime maps dug 2.3–3.1× the dirt of their first 75 (Harry p0, p2, SarahJane p4), so overtime bricks ×2.6 keep the houses (and points)   // Nov 17: the first promotion at contract 25, each one after needs 5 more (30, 35 … up to 110), and a run stops signing at that cap; maps past it are overtime (up to +25% points)
-  officeGrow: 2, sbWorse: 0.15, sbExplore: 0.15, ssIdleAt: 0.08, ssIdleLeanMax: 0.5, respecFee: 0.2, offlineRate: 0.5, offlineSpeed: 10, canDiv: 3, roomSet: [0.03, 0.06, 0.15], roomNb: 0.03, roomFloor: 0.05, deskGate: false,   // v8 the Office: promotions from contract 25; furniture tier k costs base × 2^k; redecorating past the free one keeps 80%; offline time plays at half speed; Front desk gating off while we test           // Gleanless Gauntlet: share of a cell's spill the crew vacuum up as they leave it
+  officeGrow: 2, sbWorse: 0.15, sbRebuildStop: 1, sbExplore: 0.15, ssIdleAt: 0.08, ssIdleLeanMax: 0.5, respecFee: 0.2, offlineRate: 0.5, offlineSpeed: 10, canDiv: 3, roomSet: [0.03, 0.06, 0.15], roomNb: 0.03, roomFloor: 0.05, deskGate: false,   // v8 the Office: promotions from contract 25; furniture tier k costs base × 2^k; redecorating past the free one keeps 80%; offline time plays at half speed; Front desk gating off while we test           // Gleanless Gauntlet: share of a cell's spill the crew vacuum up as they leave it
   ttLimit: 4 * 3600,          // Tech Testing: every trial run ends at lunch, four game hours after it starts
   hireMaps: 400,              // autoplay's hire scores: every map of this contract so far, dig phase only (Nov 16; was the last 3 maps, dig and mop-up)
   hudEvery: 100,             // Nov 28: the status numbers and the dig-rate chart redraw every 100 ms (10 a second), not every frame
@@ -1750,7 +1750,7 @@ const AUTO_OPTS = {
   pdays:     { label: "Personal days", info: "Personal days come one per contract once the Meaner Gleaner unlocks: triple spill and charge, no cap, but they start over at each promotion. With breaks: whenever autoplay takes time off (unseen or on screen), it plays up to this many personal days first, then jumps over to the banked vacation runs; any left over wait for the next break (and are lost at promotion). Unseen breaks pause the main game while each run plays out, so a big number there means a longer pause. Has no effect if Meaner Gleaner breaks are left to you.", opts: [["b1", "With breaks: up to 1 personal day first, then vacation"], ["b2", "With breaks: up to 2 personal days first, then vacation"], ["breaks", "With breaks: up to 3 personal days first, then vacation"], ["b5", "With breaks: up to 5 personal days first, then vacation"], ["b10", "With breaks: up to 10 personal days first, then vacation"], ["b20", "With breaks: up to 20 personal days first, then vacation"], ["ball", "With breaks: all personal days first, then vacation"], ["never", "Never: leave them for me to play"]] },
   contracts: { label: "New contracts", info: "When it signs a new contract (a fresh start with permanent bonuses). It signs immediately, mid-map: it does not wait for the current map to finish.", opts: [["auto", "When the main dig slows: opening map +10%, then tighter each map (5, 8, 11 points…)"], ["asap", "Immediately, as soon as one is available"], ["never", "Never: you sign them"]] },
   promote:   { label: "Promotions (testing)", info: "Whether autoplay takes a promotion for you once this run's contract cap is reached (25 the first time, then 5 more each promotion). The run waits in the Office until you start the next one. Off by default. Overtime: maps dug past the cap add promotion points (+7% at 10 maps, +11% at 20, up to +25% at about 112), so the later choices keep digging first.", opts: [["manual", "Never: I'll promote myself in the Office"], ["asap", "As soon as one is available"], ["ot20", "After 20 maps of overtime (about +11%)"], ["ot50", "After 50 maps of overtime (about +18%)"], ["otmax", "At full overtime (+25%)"]] },
-  office:    { label: "Office between runs (testing)", info: "What autoplay does in the Office after a promotion. Buy cheapest: uses any room keys first (lowest floor first), then buys one piece in every open room that has none, then keeps buying the cheapest piece anywhere until the points run out, and starts the next run. If a room's first piece can't be afforded yet, it saves the points for it and starts the run.", opts: [["manual", "Leave it to me: the Office waits for me"], ["list", "Buy from my priority list (set it in the Office); a room key waits for me"], ["cheap", "Buy cheapest: open rooms, one piece in each, then cheapest; then start the next run"], ["suggest", "Buy what the Suggestion Box suggests (admin, testing): carries on unless a stop rule says wait"]] },
+  office:    { label: "Office between runs (testing)", info: "What autoplay does in the Office after a promotion. Buy cheapest: uses any room keys first (lowest floor first), then buys one piece in every open room that has none, then keeps buying the cheapest piece anywhere until the points run out, and starts the next run. If a room's first piece can't be afforded yet, it saves the points for it and starts the run.", opts: [["manual", "Leave it to me: the Office waits for me"], ["list", "Buy from my priority list (set it in the Office); a room key waits for me"], ["cheap", "Buy cheapest: open rooms, one piece in each, then cheapest; then start the next run"], ["suggest", "Buy what the Suggestion Box suggests (admin, testing): carries on, and only waits before a rebuild"]] },
 };
 const autoDefaults = () => ({ mg: "manual", mgAt: "n1", pdays: "breaks", canFirst: false, brain: "planner", style: "balanced", glean: "busy", layout: "type", hiring: "priced", rakes: "best", research: "lowest", summary: "stop", contracts: "auto", promote: "manual", office: "manual" });
 const AP = (k) => !deskLocked(k) && S.auto && S.auto[k] !== undefined ? S.auto[k] : autoDefaults()[k];   // v8: a setting the Front desk hasn't opened plays at its default
@@ -11071,7 +11071,7 @@ function officeToolsInit() {   // v9: save code and this run's log from the Offi
    are kept in the run (S.sbRows, one short row a map); at the promotion the review core reads them and plans the next run.
    The review core below is a copy of review/review-core.js: change it there and paste it back here. */
 /*REVIEW_CORE_START*/
-/* Sift & Shift: "How it went" review core (v0.13, Dec 4: Adric, also built into the game as the Suggestion Box).
+/* Sift & Shift: "How it went" review core (v0.14, Dec 5: every room has an estimate; game speed counts no game hours. Built into the game as the Suggestion Box).
    Reads one promotion's test log lines, measures where the game time went, names the problems,
    and turns them into an Office shopping list ranked by estimated game hours saved per point.
    Runs in node (calibration) and in the review page. No game code: everything comes from the log. */
@@ -11088,7 +11088,7 @@ function officeToolsInit() {   // v9: save code and this run's log from the Offi
     // how much of an affected stretch a lever can actually move (the rest is other limits)
     // calibrated Dec 3 on SarahJane p0–p5 (predicted vs the next promotion's real change): dig speed pays across the whole run
     // (digging faster also brings money in sooner), so it reaches all of the run's time; HR's start-of-contract picks did little
-    reach: { dig: 1.0, money: 0.5, starts: 0.12, travel: 0.6, garage: 0.2, photo: 0.02, packet: 0.25, syn: 0.008, jobBoard: 0.6 },   // jobBoard: Harry p4→p5 measured about 7 h where the raw estimate said 11.7 (removed maps are priced at this run's pace; the crew gets faster)
+    reach: { rd: 1.0, fac: 1.0, dig: 1.0, money: 0.5, starts: 0.12, travel: 0.6, garage: 0.2, photo: 0.02, packet: 0.25, syn: 0.008, jobBoard: 0.6 },   // jobBoard: Harry p4→p5 measured about 7 h where the raw estimate said 11.7 (removed maps are priced at this run's pace; the crew gets faster)
     minWorth: 0.02,          // a piece must be worth at least this many game hours per 10 points to make the list
     // pieces that remove their own problem: once owned, the log no longer shows what they fix, so a rebuild keeps them
     keepInRebuild: ["log.garage", "hr.packet"],
@@ -11222,7 +11222,17 @@ function officeToolsInit() {   // v9: save code and this run's log from the Offi
       case "ops.road": return { h: digH * st.share.x * mult, why: `crossroads and interchanges (${pc(st.share.x)} of the late crew)` };
       case "ops.syn": return { h: digH * R.syn * (1 / (1 + 0.5 * t)), why: "synergy bonuses (a guess: the logs can't show it yet)" };
       case "ops.cab": return { h: digH * (Math.pow(1 + 0.002 / 1.06, st.maxStar / 2) - 1), why: `stars: about ${Math.round(st.maxStar / 2)} on the average late crew` };
-      case "lobby.chairs": return { h: h(st.total) * 0.05 / Math.max(1, st.gspd || 3), why: `game speed +5% on a ${(st.gspd || 3).toFixed(1)}× base` };
+      case "lobby.chairs": return { h: 0, why: "game speed: shortens real time at a fixed speed, not game time; under Auto the computer sets the pace" };   // Dec 5: game speed never changes game hours
+      case "fac.gym": return { h: 0, why: "game speed: real time only (see the Waiting room chairs)" };
+      // Dec 5 (Adric): first estimates for the rooms the review couldn't value. Each is the piece's effect applied to this run's
+      // time; R.rd and R.fac are the calibration knobs, to be set from the promotions that own them.
+      case "rd.conv": return { h: digH * R.rd * 0.05 * step(0.1), why: "Dirt Conversion XP: research levels come sooner, and research lifts every stat (a first estimate)" };
+      case "rd.grant": return { h: digH * R.rd * 0.015 / (t + 1), why: "one research track's XP ×1.25 a tier: a few more levels on that track, +0.5% each (a first estimate)" };
+      case "rd.kit": return { h: digH * R.rd * 0.02 * step(0.2), why: "Tech Testing boosts stronger (a first estimate)" };
+      case "rd.super": return { h: digH * R.rd * 0.002, why: "research levels past 100 on a track: tracks top out around 60 in a run so far, so almost nothing yet" };
+      case "fac.trophy": return { h: digH * R.fac * 0.05 * step(0.25), why: "every achievement boost ×1.25 a tier, dig speed and crew XP among them (a first estimate)" };
+      case "fac.heater": return { h: 0.05 * (t + 1) * R.fac, why: "Break room overclock cap: the Meaner Gleaner, which feeds conversion through the battery (small)" };
+      case "fac.lunch": return { h: 0, why: "Tech Testing time limits: not the main run" };
       case "lobby.desk": return { h: 0, why: cat.deskGate ? "keeps settings through promotions" : "does nothing while the desk gate is off (testing)" };
       case "lobby.photo": return { h: 0, real: st.offlineAway, why: "offline progress: real time, not game time" };
       case "log.garage": { const b = t + 2; return { h: b <= 4 ? h(st.basesLE[b - 2] || 0) * R.garage : 0, why: `every contract starts with ${b} bases (time spent on fewer than ${b} with the slots full: about ${hh(st.basesLE[b - 2])})` }; }
@@ -11407,19 +11417,18 @@ function sbReview(got, c, prev) {   // at the promotion, before the points are a
   }
   return sg;
 }
-const sbRoomMeasured = (id, sg) => { const r = ROOM_BY[id]; if (!r) return false; if (r.jb) return id === "jb2"; return r.pieces.some(p => !sg.unmeasured.includes(p.key)); };
+const sbRoomMeasured = (id, sg) => { const r = ROOM_BY[id]; if (!r) return false; if (r.jb) return true; return r.pieces.some(p => !sg.unmeasured.includes(p.key)); };   // Dec 5: every room has an estimate now
 function sbAuto(O) {   // admin: buy what the Suggestion Box suggests, then start the next run, unless a stop rule says wait
   const sg = O.sug, go = O.sugGo === O.promos;
   const stop = (why) => { if (O.sugStop === O.promos && O.sugWhy === why) return; O.sugStop = O.promos; O.sugWhy = why; logEv("suggest", { stop: why }); toast(`Suggestion Box: waiting in the Office. ${why}`); save(); try { if (!document.getElementById("officeBox").hidden) renderOffice(); } catch (e) {} };
   if (!sg || sg.err || sg.promo !== O.promos) return stop(sg && sg.err ? `The review failed (${sg.err}).` : "There's no review of the run that just ended (it records only while the Suggestion Box is on).");
-  if (!go) {
-    if (sg.check && sg.check.ratio > 1 + BAL.sbWorse) return stop(`The last run came in ${Math.round((sg.check.ratio - 1) * 100)}% slower than predicted over contracts 1–${sg.check.cut}.`);
-    for (const id of sg.keys) if (!sbRoomMeasured(id, sg)) return stop(`Its key pick, ${ROOM_BY[id] ? ROOM_BY[id].name : id}, is a room it can't value yet.`);
-    if (keysLeft(O) > sg.keys.length) return stop("A room key is left that it has no pick for.");
-    if (sg.rebuild.gain > 0.25 && sg.rebuild.n) return stop(`A rebuild looks ${sg.rebuild.gain.toFixed(1)} h better than building on.`);
-    const lastPts = O.runs.length ? O.runs[O.runs.length - 1].pts : 0;
-    if (!sg.buys.length && O.pts >= Math.max(30, 0.3 * lastPts)) return stop("Nothing is worth buying, with points to spare.");
-  }
+  const flags = [];   // Dec 5 (James): only a rebuild stops it now; the rest are flags in the log for the review afterwards
+  if (sg.check && sg.check.ratio > 1 + BAL.sbWorse) flags.push(`slower than predicted: +${Math.round((sg.check.ratio - 1) * 100)}% over contracts 1–${sg.check.cut}`);
+  for (const id of sg.keys) if (!sbRoomMeasured(id, sg)) flags.push(`key pick ${id} has no estimate`);
+  if (keysLeft(O) > sg.keys.length) flags.push("a room key left with no pick");
+  { const lastPts = O.runs.length ? O.runs[O.runs.length - 1].pts : 0; if (!sg.buys.length && O.pts >= Math.max(30, 0.3 * lastPts)) flags.push("nothing worth buying, points banked"); }
+  if (sg.rebuild.n && sg.rebuild.gain > 0.25 && sg.rebuild.gain <= BAL.sbRebuildStop) flags.push(`a rebuild looked ${sg.rebuild.gain.toFixed(1)} h better: built on instead`);
+  if (!go && sg.rebuild.gain > BAL.sbRebuildStop && sg.rebuild.n) return stop(`A rebuild looks ${sg.rebuild.gain.toFixed(1)} h better than building on.`);   // Dec 5: only a rebuild worth an hour or more stops it
   autoOffice.busy = true;
   try {
     for (const id of sg.keys) if (keysLeft(O) > 0 && !O.opened[id] && ROOM_BY[id] && towerOk(ROOM_BY[id], O)) { O.opened[id] = 1; O.v++; logEv("office", { what: "key " + id, auto: 1 }); }
@@ -11430,8 +11439,8 @@ function sbAuto(O) {   // admin: buy what the Suggestion Box suggests, then star
     if (cands[0] && buyPiece(cands[0].p.key)) explore = cands[0].p.key + "#" + (cands[0].t + 1);
     const bought = [];
     for (const b of sg.buys) { const p = PIECE_BY[b.key]; if (!p || (O.furn[b.key] || 0) + 1 !== b.tier) continue; if (canBuy(p) === true && buyPiece(b.key)) bought.push(b.key + "#" + b.tier); }
-    logEv("suggest", { done: 1, promo: O.promos, keys: sg.keys, explore, bought, pred: sg.pred, saved: sg.saved, left: O.pts, go: go ? 1 : 0 });
-    save(); toast(`Autoplay bought what the Suggestion Box suggested${explore ? " (plus one piece to measure)" : ""} and started the next run.`);
+    logEv("suggest", { done: 1, promo: O.promos, keys: sg.keys, explore, bought, pred: sg.pred, saved: sg.saved, left: O.pts, go: go ? 1 : 0, flags });
+    save(); toast(`Autoplay bought what the Suggestion Box suggested${explore ? " (plus one piece to measure)" : ""}${flags.length ? ` (flagged: ${flags.join("; ")})` : ""} and started the next run.`);
     officeStartRun();
   } finally { autoOffice.busy = false; }
 }
