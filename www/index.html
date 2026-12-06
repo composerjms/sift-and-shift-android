@@ -11439,13 +11439,22 @@ function steadyOne(t) {
   t.style.tableLayout = "fixed";
   if (m.fill || (box && sum > box.clientWidth)) { t.style.width = "100%"; cells.forEach((c, i) => { c.style.width = ((m.w[i] || 0) / sum * 100).toFixed(3) + "%"; }); }
   else { t.style.width = Math.ceil(sum) + "px"; cells.forEach((c, i) => { c.style.boxSizing = "border-box"; c.style.width = Math.ceil(m.w[i] || 0) + "px"; }); }
-  t.dataset.fx = 1;
+  t.dataset.fx = 1; m.h = m.h || {};
+  steadyRows(t, m);
+}
+function steadyRows(t, m) {   // Dec 6: rows keep the tallest height they've needed (a label that wraps to two lines one second and one the next doesn't make the table jump)
+  if (!m) { const row = t.tHead && t.tHead.rows[0] ? t.tHead.rows[0] : t.rows[0]; if (!row) return; m = TBL_W.get((t.className || "") + "|" + [...row.cells].map(c => c.textContent.trim()).join("|")); if (!m) return; m.h = m.h || {}; }
+  const rows = t.rows;
+  for (let r = 0; r < rows.length && r < 120; r++) { const R = rows[r], c0 = R.cells[0]; if (!c0) continue;
+    const k = r + ":" + c0.textContent.trim().slice(0, 40), h = Math.ceil(R.getBoundingClientRect().height);
+    if (h > (m.h[k] || 0)) m.h[k] = h; if (m.h[k] > h) R.style.height = m.h[k] + "px"; }
 }
 function unsteady(t) { delete t.dataset.fx; t.style.tableLayout = ""; t.style.width = ""; const row = t.rows[0]; if (row) for (const c of row.cells) c.style.width = ""; }
 function steadyTables() { if (window.steadyOff) return;   // every so often: a fixed table whose numbers no longer fit is measured again (it only ever widens)
   for (const t of document.querySelectorAll("table")) {
     if (!t.offsetParent) continue;
     if (!t.dataset.fx) { steadyOne(t); continue; }
+    steadyRows(t);
     let over = false; const rows = t.rows; for (let r = 0; r < rows.length && r < 80 && !over; r++) for (const c of rows[r].cells) if (c.scrollWidth > c.clientWidth + 1) { over = true; break; }
     if (over) { unsteady(t); steadyOne(t); }
   }
@@ -11454,8 +11463,8 @@ try {
   new MutationObserver((list) => {   // a table that was just drawn gets its columns before the screen shows it
     if (window.steadyOff) return;
     const seen = new Set();
-    for (const mu of list) for (const n of mu.addedNodes) { if (n.nodeType !== 1) continue; if (n.tagName === "TABLE") seen.add(n); else if (n.querySelectorAll) for (const t of n.querySelectorAll("table")) seen.add(t); }
-    for (const t of seen) { try { steadyOne(t); } catch (e) {} }
+    for (const mu of list) for (const n of mu.addedNodes) { if (n.nodeType !== 1) continue; if (n.tagName === "TABLE") seen.add(n); else if (n.closest && n.closest("table")) seen.add(n.closest("table")); else if (n.querySelectorAll) for (const t of n.querySelectorAll("table")) seen.add(t); }
+    for (const t of seen) { try { if (t.dataset.fx) steadyRows(t); else steadyOne(t); } catch (e) {} }
   }).observe(document.documentElement, { childList: true, subtree: true });
 } catch (e) {}
 setInterval(() => { try { steadyTables(); } catch (e) {} }, 500);
