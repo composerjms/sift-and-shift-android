@@ -49,17 +49,17 @@ body {
 header.top {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px;
 }
-.brand { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; flex: 1 1 100%; min-width: 0; }   /* Nov 26: always the full first row (it used to be pushed there by the long sub line) */
+.brand { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; flex: 1 1 100%; min-width: 0; }   /* Nov 26: always the full first row (it used to be pushed there by the long sub line) */
 .brand h1 {
   font-family: var(--f-display); font-weight: 700; font-size: 1.6rem; letter-spacing: 0.04em;
   margin: 0; text-transform: uppercase; text-wrap: balance;
 }
-.brand .sub { color: var(--muted); font-size: 0.9rem; flex: 1 0 100%; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; contain: inline-size; }   /* Nov 26: contain keeps the long line from widening the page on phones */   /* Nov 18: always its own line, never wrapping (hover for all of it) */
-.brand .contract-chip { max-width: calc(100% - 300px); min-width: 0; }
+.brand .sub { color: var(--muted); font-size: 0.85rem; flex: 0 1 auto; max-width: 45%; order: 5; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* Dec 5: on the title row, after the contract chip; the long version on hover */   /* Nov 26: contain keeps the long line from widening the page on phones */   /* Nov 18: always its own line, never wrapping (hover for all of it) */
+.brand .contract-chip { min-width: 0; }
 .brand .promo-chip { flex: 1 1 100%; max-width: 100%; order: 9; } .promo-chip > i { background: rgba(120, 200, 150, 0.22) !important; }   /* Dec 3: admin promotion progress */
 .brand .contract-chip > span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.brand .contract-chip { flex: 1 1 24ch; } .brand .contract-chip > span { flex: 1 1 auto; contain: inline-size; }   /* Nov 26: the chip shrinks with the page instead of widening it */
-@media (max-width: 640px) { .brand .contract-chip { max-width: 100%; flex-basis: 100%; } }
+.brand .contract-chip { flex: 1 1 0; min-width: 12ch; } .brand .contract-chip > span { flex: 1 1 auto; }   /* Dec 5: the chip takes the room left on the title row, so the figures beside it stay on the same line */   /* Nov 26: the chip shrinks with the page instead of widening it */
+@media (max-width: 640px) { .brand .contract-chip { max-width: 100%; flex-basis: 100%; } .brand .sub { flex: 1 0 100%; } }
 /* how close this map is to autoplay's contract trigger (dig phase 10% slower than the last map's) */
 .contract-chip { position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 6px; font-family: var(--f-mono); font-size: 0.75rem;
   padding: 3px 9px; border: 1px solid var(--line); border-radius: 999px; color: var(--fg); background: var(--panel); white-space: nowrap; }
@@ -1056,7 +1056,7 @@ table.kvt td.n { text-align: left; }
     <div class="brand">
       <h1>Sift &amp; Shift <span style="color:var(--gold)">v11.5</span></h1>
       <span class="contract-chip" id="cChip" hidden><i id="cChipBar"></i><span id="cChipText"></span></span><span class="contract-chip promo-chip" id="pChip" hidden><i id="pChipBar"></i><span id="pChipText"></span></span>
-      <span class="sub" id="subLine">Contract 1 · The Moon · Map <i>n</i> is <i>n</i>² layers deep, plus 2% more per map (map 50 is twice as deep). The board starts at 10×10 and can grow.</span>
+      <span class="sub" id="subLine">The Moon · map n is n² layers deep</span>
     </div>
     <div class="controls">
       <select id="phSpeed" class="ph-only ph-speed" aria-label="Game speed"></select><div class="seg" id="speedSeg" role="group" aria-label="Game speed"></div><span class="chip" id="offBankChip" hidden title="Game time banked while you were away. It plays out on top of your speed until it's used up; pausing pauses it too."></span>
@@ -7485,10 +7485,12 @@ function renderReadout(force) {
   document.getElementById("rCarry").textContent = fmt(S.tools.reduce((a, t) => a + t.carry, 0));
   { const rc = document.getElementById("rCon"), rm = document.getElementById("rMap"); let cap = false; try { cap = atCap(); } catch (e) {} const ot = cap && capDone(), tr = !!S.trial, t = `${(S.office && S.office.promos) || 0}-${tr ? "TT" : ot ? contractsDone() : S.contract ? S.contract.n + 1 : 1}-${S.map}${ot && !tr ? " OT" : ""}`, tip = tr ? `Tech Testing trial, map ${S.map} (your contract ${S.contract ? S.contract.n + 1 : 1} is paused)` : ot ? `Contract ${contractsDone()} (the cap) is complete: these maps are overtime` : "";   // Nov 28: Prom-Cont-Map on the PC too
     for (const el of [rc, rm]) if (el && el.textContent !== t) { el.textContent = t; el.title = tip; } }
-  if (S.trial) document.getElementById("subLine").textContent = `Tech Testing · ${TT_BY[S.trial.id].name} on ${siteName(ttPlanet())} · crew ×${statMult().toFixed(2)} · no site conditions while testing · your contract ${S.contract.n + 1} is paused`;
-  else if (S.contract.n > 0) document.getElementById("subLine").textContent = `Contract ${S.contract.n + 1} · ${capFirst(siteName(S.contract.n))} · dirt ×${fmtX(S.contract.dustMult)} · crew ×${statMult().toFixed(2)} · ${perBase()} slots per base${siteQuirk() ? ` · ${siteQuirk().name}: ${siteQuirk().desc}` : ""}`;
-  else { const el = document.getElementById("subLine"), t = "Contract 1 · The Moon · Map n is n² layers deep, plus 2% more per map (map 50 is twice as deep). The board starts at 10×10 and can grow."; if (el.textContent !== t) el.textContent = t; }   // Nov 17: contract 1 after a promotion (or a new game) resets the line too
-  { const el = document.getElementById("subLine"); if (el.title !== el.textContent) el.title = el.textContent; }
+  { const el = document.getElementById("subLine"); let t, tip;   // Dec 5: one header row: short figures here, the long version on hover
+    if (S.trial) { t = `Tech Testing · ${TT_BY[S.trial.id].name} · ${siteName(ttPlanet())} · crew ×${statMult().toFixed(2)}`; tip = `Tech Testing · ${TT_BY[S.trial.id].name} on ${siteName(ttPlanet())} · crew ×${statMult().toFixed(2)} · no site conditions while testing · your contract ${S.contract.n + 1} is paused`; }
+    else if (S.contract.n > 0) { const q = siteQuirk(); t = `${capFirst(siteName(S.contract.n))} · dirt ×${fmtX(S.contract.dustMult)} · crew ×${statMult().toFixed(2)} · ${perBase()} slots${q ? ` · ${q.name}` : ""}`;
+      tip = `Contract ${S.contract.n + 1} · ${capFirst(siteName(S.contract.n))} · dirt ×${fmtX(S.contract.dustMult)} · crew ×${statMult().toFixed(2)} · ${perBase()} slots per base${q ? ` · ${q.name}: ${q.desc}` : ""}`; }
+    else { t = "The Moon · map n is n² layers deep"; tip = "Contract 1 · The Moon · Map n is n² layers deep, plus 2% more per map (map 50 is twice as deep). The board starts at 10×10 and can grow."; }
+    if (el.textContent !== t) el.textContent = t; if (el.title !== tip) el.title = tip; }
   { const e = epsU(); let left = 0; for (let i = 0; i < W * H; i++) if (S.cells[i] > e) left += S.cells[i];
     left = Math.ceil(left);   // only reads 0 once the last layer is gone
     const el = document.getElementById("rDepth");
