@@ -8576,7 +8576,7 @@ const T = {
                         // head start: each level starts runs 5% of your best wave further in; spill follows contracts ×(main multiplier ^ 0.75)
   clockPer: 1.12, clockBase: 150, clockGrow: 1.55,   // Overclock (Nov 16): every attachment ×1.12 damage a level
   coneWPer: 0.08, coneLPer: 0.08, orbitPer: 0.12, armorPer: 0.92, blastPer: 0.12, moonsMax: 4,
-  staticBonus: 2, pushCap: 120, pushFade: 0.04, fieldCap: 400, tiers: false /* Dec 7: heavy dirt, tested; switches on in the batch after Susan */, tierTarget: 150, splitAt: 0.5, tierSpd: 0.95,   // each push on the same dirt is half the last (no holding a crowd off forever); past 400 on the field, the next wave waits   // slowed dirt takes +25%; the blower shoves only out to 120 and weakens 4% a wave
+  staticBonus: 2, pushCap: 120, pushFade: 0.04, fieldCap: 400, tiers: true, tierTarget: 150, splitAt: 0.5, tierSpd: 0.95,   // each push on the same dirt is half the last (no holding a crowd off forever); past 400 on the field, the next wave waits   // slowed dirt takes +25%; the blower shoves only out to 120 and weakens 4% a wave
     // workshop: cone width/length +8% a level, orbit +12%, enemy damage ×0.92, shaker blast +12%
 };
 const ATT = {
