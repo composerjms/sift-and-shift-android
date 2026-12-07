@@ -3748,6 +3748,8 @@ function tick(dt) {
     const boardClean = S.spill.every(v => v <= 0) && S.cells.every(v => v <= epsU());
     const allHome = S.tools.every(t => (t.base < 0 ? t.loc === "shed" : t.loc === "docked") && t.carry <= 0);
     if (boardClean && allHome) advanceMap();
+    else if (allHome && !boardClean && S.cells.every(v => v <= epsU()))   // Dec 7: everyone docked but some spill was missed (James's save sat here for hours): the Gleaners go back out for it
+      for (const t of S.tools) if (isG(t) && t.base >= 0 && t.loc === "docked") { t.loc = "field"; t.mode = "idle"; t.recallSweep = true; t.sweepOut = true; t.gt = null; t.mowRow = null; }
     return;
   }
   const eps = epsU();
