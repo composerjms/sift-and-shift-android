@@ -8555,7 +8555,7 @@ const T = {
                           // time off: one run per 30 main-game minutes, up to 6 banked (any more is forfeited)
   permPerDecade: 0.25,                                 // permanent Conversion ×(1 + 0.25 per power of ten past 10 dirt cleared, lifetime): 100 → ×1.25, 1,000 → ×1.5
   mountsBase: 1, mountsMax: 9,
-  headPer: 0.05, spillPow: 0.75, defLoad: ["static", "suction", "shaker"],   // Break room autoplay's loadout when you haven't picked one
+  headPer: 0.05, pickBack: 50, pickPer: 2.5, pickMin: 25, spillPow: 0.75, defLoad: ["static", "suction", "shaker"],   // Break room autoplay's loadout when you haven't picked one
                         // head start: each level starts runs 5% of your best wave further in; spill follows contracts ×(main multiplier ^ 0.75)
   clockPer: 1.12, clockBase: 150, clockGrow: 1.55,   // Overclock (Nov 16): every attachment ×1.12 damage a level
   coneWPer: 0.08, coneLPer: 0.08, orbitPer: 0.12, armorPer: 0.92, blastPer: 0.12, moonsMax: 4,
@@ -8608,7 +8608,7 @@ const attRate = (k) => Math.pow(1.05, G.up.att[k]);   // fire rate multiplier
 const SPIN_NOTE = "Spins clockwise: mount 1 leads, each mount sweeps right behind the one before it.";
 const unlocked = (k) => mounts() >= ATT[k].unlock;   // each new mount brings the next attachment
 const runPay = () => (R && R.pday ? T.pdayPay : T.pay);   // V10: fewer, bigger breaks
-const chargeAdd = (x) => { for (let k = 0; k < runPay(); k++) G.charge += x * (1 - G.charge); };   // the battery fills as if the wave counted runPay() times
+const chargeAdd = (x) => { for (let k = 0; k < runPay(); k++) G.charge += x * (1 - G.charge); if (R && R.rec) R.rec.ch.push(x); };   // Dec 6: a run keeps its charges, so a later run that picks up partway can repay them   // the battery fills as if the wave counted runPay() times
 const permMult = () => 1 + T.permPerDecade * Math.max(0, Math.log10(Math.max(1, G.cleared)) - 1);
 const boost = () => T.battMax * G.charge;
 const cost = {
@@ -8656,10 +8656,31 @@ const spillMult = () => { try { return Math.pow(Math.max(1, (S.contract ? S.cont
 let R;
 const C = T.arena / 2;
 function newRun() {
-  R = { wave: 0, waveT: 0, queue: [], foes: [], shots: [], fx: [], hp: hullMax(), rot: 0, dead: false, cool: 0, kills: 0, cd: {}, sat: 0, earned: 0, best0: G.best || 0 };
+  R = { wave: 0, waveT: 0, queue: [], foes: [], shots: [], fx: [], hp: hullMax(), rot: 0, dead: false, cool: 0, kills: 0, cd: {}, sat: 0, earned: 0, best0: G.best || 0, rec: { snaps: {}, ch: [] } };
   startWave();
 }
+// Dec 6 (James): picking up. Runs in a break replay almost the same ground, so after the first one each run starts from the room exactly as the last
+// run had it N waves before the best (hull, the dirt on the board, the wave timer), and the waves before that pay what the last run earned on them
+// (its spill, kills and battery charge). N is 50, and Head start levels bring it down by 2.5 each, to 25.
+let lastRec = null;   // the last finished run's record: { snaps: wave -> room, ch: battery charges in order, best }
+const pickBack = () => Math.max(T.pickMin, Math.round(T.pickBack - T.pickPer * G.up.head));
+const pickWave = () => (G.best || 0) - pickBack();
+const SNAP_SKIP = { fx: 1, rec: 1 };
+function snapRoom() { const o = {}; for (const k in R) if (!SNAP_SKIP[k]) o[k] = R[k]; return structuredClone({ room: o, chN: R.rec.ch.length, earnedN: R.earned / Math.max(1e-300, spillMult() * runPay()), hullMax: hullMax() }); }
+function pickUp() {
+  const w = pickWave(); if (!lastRec || w <= 1 || R.wave !== 1) return false;
+  const sn = lastRec.snaps[w]; if (!sn) return false;
+  const keep = { best0: R.best0, pday: R.pday, auto: R.auto, rec: R.rec, fx: [] };
+  const C2 = structuredClone(sn);
+  Object.assign(R, C2.room, keep); R.dead = false; R.ended = false;
+  for (let i = 0; i < C2.chN; i++) chargeAdd(lastRec.ch[i]);   // the battery charge those waves gave (recorded again, for the next run)
+  const got = C2.earnedN * spillMult() * runPay(); G.spill += got; R.earned = got; G.cleared += Math.round(R.kills || 0);
+  R.hp = Math.min(hullMax(), R.hp + Math.max(0, hullMax() - C2.hullMax));   // a bigger hull bought since gets its extra
+  R.head = w; R.picked = true; R.rec.snaps[w] = sn;
+  return true;
+}
 function headStart() {   // skip ahead: the skipped waves count as cleared and pay their spill (and battery charge) up front
+  if (pickUp()) return;
   const to = headWave(); if (to <= 1 || R.wave !== 1) return;
   let got = 0, n = 0;
   for (let w = 1; w < to; w++) {
@@ -8686,6 +8707,7 @@ function startWave() {
   R.queue = list.map((type, i) => ({ type, at: (i / list.length) * T.spawnSpan, ang: Math.random() * Math.PI * 2 }));
   // packs of bunnies arrive together
   for (let i = 1; i < R.queue.length; i++) if (R.queue[i].type === "bunny" && R.queue[i - 1].type === "bunny") { R.queue[i].ang = R.queue[i - 1].ang + 0.08; R.queue[i].at = R.queue[i - 1].at + 0.15; }
+  if (R.rec && R.wave >= pickWave() && R.wave > 1) { R.rec.snaps[R.wave] = snapRoom(); delete R.rec.snaps[R.wave - 80]; }   // Dec 6: the room at each wave a later run might pick up from
 }
 function spawn(type, ang, x, y) {
   const F = FOES[type], w = R.wave, hpMul = Math.pow(T.hpGrow, w - 1) * (1 + depthNow() / T.depthHp);
@@ -8723,7 +8745,8 @@ function startRun(pday) {   // a banked run, or a personal day (its own slot: no
   if (pday) { if (G.pdays <= 0) return false; G.pdays--; newRun(); R.pday = true; headStart(); return true; }
   if (G.bank <= 0) return false; G.bank--; newRun(); headStart(); return true;
 }
-function endRun() { if (!R || R.ended) return; R.ended = true; G.runs++; try { logEv("break", { wave: R.wave, spill: Math.round(R.earned), kills: R.kills, pday: !!R.pday, head: R.head || 0 }); } catch (e) {} if (R.wave - 1 > G.best) G.best = R.wave - 1; G.runSpills = G.runSpills.concat(R.earned).slice(-5); }
+function endRun() { if (!R || R.ended) return; R.ended = true; G.runs++; try { logEv("break", { wave: R.wave, spill: Math.round(R.earned), kills: R.kills, pday: !!R.pday, head: R.head || 0, picked: R.picked ? 1 : 0 }); } catch (e) {}
+  if (R.rec && R.wave > 1) { lastRec = { snaps: R.rec.snaps, ch: R.rec.ch, best: R.wave }; R.rec = null; } if (R.wave - 1 > G.best) G.best = R.wave - 1; G.runSpills = G.runSpills.concat(R.earned).slice(-5); }
 // how likely is it to survive this wave? Line up the dirt still coming by when it would arrive, spend the Gleaner's
 // effective damage on them in that order, and add up what gets through before it's cleared. Through ÷ hull left = mood.
 // body color follows the mood, blending smoothly: green → yellow → orange → red
@@ -8984,7 +9007,7 @@ function renderShop() {
     ["clock", `Overclock ${G.up.clock || 0} / ${MAXLV.clock}`, `every attachment ×${clockMult().toFixed(2)} → ×${(clockMult() * T.clockPer).toFixed(2)} damage`],
     ["hull", `Hull ${G.up.hull}`, `${fmt(hullMax())} → ${fmt(hullMax() * hullGrowNow())} hull${hullBonus() ? ` (×${hullGrowNow().toFixed(3)} a level, +${(hullBonus() * 100).toFixed(1)}% from promotions)` : ""}`],
     ["regen", `Self-repair ${G.up.regen}`, `${fmt(regenRate())} → ${fmt(regenRate(G.up.regen + 1))} hull/s`],
-    ["head", `Head start ${G.up.head}`, `start at wave ${Math.max(1, headWave())} → ${Math.max(1, Math.floor(G.best * T.headPer * (G.up.head + 1)))} (${Math.round(T.headPer * 100 * G.up.head)}% → ${Math.round(T.headPer * 100 * (G.up.head + 1))}% of best ${G.best}); skipped waves pay out`],
+    ["head", `Head start ${G.up.head}`, `first run of a break starts at wave ${Math.max(1, headWave())} → ${Math.max(1, Math.floor(G.best * T.headPer * (G.up.head + 1)))} (${Math.round(T.headPer * 100 * G.up.head)}% → ${Math.round(T.headPer * 100 * (G.up.head + 1))}% of best ${G.best}); later runs pick up ${pickBack()} → ${Math.max(T.pickMin, Math.round(T.pickBack - T.pickPer * (G.up.head + 1)))} waves before the best, where the last run was`],
     ["armor", `Defense ${G.up.armor} / ${MAXLV.armor}`, `hits for ${pct(armorMult())} → ${pct(armorMult() * T.armorPer)}`],
     ["coneW", `Cone width ${G.up.coneW}`, `+${pct(T.coneWPer * G.up.coneW)} → +${pct(T.coneWPer * (G.up.coneW + 1))} wider`],
     ["coneL", `Reach ${G.up.coneL}`, `+${pct(T.coneLPer * G.up.coneL)} → +${pct(T.coneLPer * (G.up.coneL + 1))} further`],
@@ -9101,7 +9124,7 @@ function frame(real) {   // called by the game's frame loop while the room is op
   if (steps >= maxSt) acc = 0;
   seenTick(); if (!open) return;
   draw();
-  uiT += real; if (uiT > 0.2) { uiT = 0; { const el = document.getElementById("mgRamp"); if (el) { el.textContent = ramp > 1.005 ? `Ramp ×${ramp.toFixed(1)}` : ""; el.title = (R && R.best0 >= RAMP_AT) ? "The ramp: each boss beaten this break multiplies the room's speed by 1.15 through waves you've already beaten, as fast as this computer keeps up, easing back to normal over the last 20 before your best" : ""; } } renderStats(); renderShop(); renderLoadout(); drawSpark(); }
+  uiT += real; if (uiT > 0.2) { uiT = 0; { const el = document.getElementById("mgRamp"); if (el) { el.textContent = (R && R.picked && !R.dead ? `Picked up at wave ${R.head}` : "") + (ramp > 1.005 ? `${R && R.picked ? " · " : ""}Ramp ×${ramp.toFixed(1)}` : ""); el.title = (R && R.best0 >= RAMP_AT) ? "The ramp: each boss beaten this break multiplies the room's speed by 1.15 through waves you've already beaten, as fast as this computer keeps up, easing back to normal over the last 20 before your best" : ""; } } renderStats(); renderShop(); renderLoadout(); drawSpark(); }
 }
 function quickRun(pday) {   // autoplay's break: one banked run (or a personal day), played out at once with the Gleaner's own autoplay
   bind(); if (!G.unlocked || !startRun(!!pday)) return null;
@@ -9125,7 +9148,14 @@ function personalDay() {   // one per contract signed once the Break room exists
   G.pdaysGiven++; return line;
 }
 return { hullInfo: () => (bind(), { lv: G.up.hull, grow: hullGrowNow(), bonus: hullBonus(), max: hullMax() }), cap: () => (gagTune(), T.bankCap), nextIn: () => (bind(), G.bank >= T.bankCap ? -1 : Math.max(0, T.earnEvery - G.workT)), bind, work, open: openRoom, close, frame, quickRun, watchBreak, unlock, personalDay, isOpen: () => open, run: () => R, redraw: () => built && draw(),
-  boost: () => (bind(), boost()), permMult: () => (bind(), permMult()), state: () => bind() };
+  boost: () => (bind(), boost()), permMult: () => (bind(), permMult()), state: () => bind(),
+  _sim: (runs, pick) => {   // test only: runs back to back unseen, timed at 1× and with the ramp; puts everything back after
+    bind(); const keep = JSON.stringify(S.mg), lr = lastRec; if (!pick) lastRec = null; const out = [];
+    try { for (let i = 0; i < runs; i++) { if (!pick) lastRec = null; if (G.bank <= 0) G.bank = 1; if (!startRun(false)) break; G.auto = true; let k = 0, t = 0; const sp0 = G.spill, ch0 = G.charge;
+      for (; k < 30 * 60 * 60 && !R.dead; k++) { const r = rampMul(); step(DT); t += DT / r; if (k % 30 === 0) autoplay(); }
+      if (!R.dead) { R.dead = true; endRun(); } out.push({ wave: R.wave, head: R.head || 0, picked: !!R.picked, best0: R.best0, spill: R.earned, simS: k * DT, realS: t, charge: G.charge }); } }
+    finally { S.mg = JSON.parse(keep); bind(); lastRec = lr; }
+    return out; } };
 })();
 function mgToast(text) {
   if (typeof document === "undefined" || !document.body) return;
