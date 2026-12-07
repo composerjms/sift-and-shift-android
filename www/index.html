@@ -8636,10 +8636,13 @@ const regenRate = (lv = G.up.regen) => lv * T.regenPer + hullMax() * T.regenPct 
 // already beaten; over the last 20 waves before the run's starting best it eases back to normal, and new ground plays at normal speed.
 const RAMP_AT = 250;
 function rampMul() {
-  if (!R || R.ended || (R.best0 || 0) < RAMP_AT) return 1;
-  const w = R.wave, b = R.best0, beaten = Math.max(0, Math.floor((w - 1) / 5) - Math.floor((R.head || 0) / 5));
-  const up = Math.pow(1.15, beaten)   /* Dec 1: ×1.15 per boss, compounding; no cap (James): the per-frame time budget is what holds it back */, ease = Math.max(0, Math.min(1, (b - w) / 20));
-  return Math.pow(up, ease);   /* eases down evenly in steps of speed, so halfway through the last 20 waves it's the square root of the peak */
+  if (!R || R.ended || (!R.picked && (R.best0 || 0) < RAMP_AT)) return 1;
+  const w = R.wave, b = R.best0, done = Math.max(0, w - 1 - (R.head || 0));
+  /* Dec 7 (James): ×1.10 for every wave cleared since the start, compounding (was ×1.15 a boss); no cap, the per-frame time budget holds it back.
+     It eases off over the last 20 waves before the best, or 40% of the pick-up window when a run picks up (20 at 50 back, 10 at 25 back). */
+  const zone = R.picked ? Math.max(5, Math.round(0.4 * (b - (R.head || 0)))) : 20;
+  const up = Math.pow(1.1, done), ease = Math.max(0, Math.min(1, (b - w) / zone));
+  return Math.pow(up, ease);   /* eases down evenly in steps of speed, so halfway through the easing zone it's the square root of the peak */
 }
 const headWave = () => Math.floor(G.best * T.headPer * G.up.head);   // the wave a run skips to (0: none)
 const moonHit = (w) => 1.1 * Math.pow(1.2, G.up.moonDmg) * (1 + boost());   // per touch: flat like the attachments, so later waves outgrow the moons (w kept for callers)
