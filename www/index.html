@@ -1880,7 +1880,7 @@ const tgtLabel = (r) => `${r.s}s ${r.r}r ${r.m}m ${r.ss}ss ${r.sr}sr ${r.x}x ${r
 function freshRun() {
   try { applyTargetPlan(); } catch (e) {}
   applyBoardSize(10, 10, true); addTool("single"); addGleaner(0); owner.fill(null); boardVer++;
-  mapAcc = { single: {}, multi: {}, rake: {}, gleaner: {}, ssweep: {}, srake: {}, cross: {}, xchg: {}, combine: {} }; mapReal = 0; mapAuto = false; mapBuys = []; mapSpend = {}; mapSpill = 0; mapGlean = 0;
+  mapAcc = { single: {}, multi: {}, rake: {}, gleaner: {}, ssweep: {}, srake: {}, cross: {}, xchg: {}, combine: {} }; mapGSell = { n: 0, fill: 0, park: 0 }; mapWhy = {}; mapReal = 0; mapAuto = false; mapBuys = []; mapSpend = {}; mapSpill = 0; mapGlean = 0;
   resetCellTiming(); mopVer = -1; dpsKeyStr = ""; mapMaxSpill = 0;
 }
 function signContract() {
@@ -3117,6 +3117,7 @@ function travel(t, rem) {
   if (!t.target) {
     const none = t.failVer === boardVer || !pickTarget(t);
     if (none) {
+      if (t.failVer !== boardVer) t.idleWhy = idleReason(t);   // Dec 7: why it found nothing (logged per map)
       t.failVer = boardVer; t.mode = "idle";
       // nothing to do for a few seconds: fly home, sell what it carries and stand by at the base until a cell opens up
       if (t.idleSince == null) t.idleSince = S.gameTime;
@@ -3138,6 +3139,13 @@ function travel(t, rem) {
     } else unreserve(t);
   }
   return used;
+}
+function idleReason(t) {   // Dec 7: what's on the cells that still have dirt: spill, someone else's claim, research cells, or open but no strip fits
+  const e = epsU(); let dirt = 0, sp = 0, cl = 0, lab = 0, open = 0;
+  for (let i = 0; i < W * H; i++) { if (!(S.cells[i] > e)) continue; dirt++;
+    if (S.spill[i] > 0) sp++; else if (owner[i] && owner[i] !== t.uid) cl++; else if (labLock && labLock[i]) lab++; else open++; }
+  if (!dirt) return "nodirt"; if (open) return "shape";
+  return sp >= cl && sp >= lab ? "spill" : cl >= lab ? "claimed" : "lab";
 }
 function release(t) {
   if (t.claim) for (const i of t.claim) if (owner[i] === t.uid) owner[i] = null;
@@ -3220,6 +3228,7 @@ function brickHouseCheck() {   // K9: enough bricks and the company puts up anot
 }
 const salePrice = () => (1 + BAL.salePerLevel * S.up.sale + offTill()) * (S.contract ? S.contract.dustMult : 1) * R("market") * achB("sale") * offSale();
 function sellCarry(t) {
+  if (t.carry > 0 && isG(t)) { mapGSell.n++; mapGSell.fill += Math.min(1, t.carry / Math.max(1e-9, capacity(t))); if (t.parked) mapGSell.park++; }   // Dec 7: how often Gleaners sell, and how full
   if (t.carry > 0) {
     t.salesSinceSwap = (t.salesSinceSwap || 0) + 1;
     let m = (t.carry + (t.carryLucky || 0) * R("prospect") * achB("lucky")) * salePrice();   // lucky dirt counts twice (more with Prospecting)
@@ -3725,8 +3734,12 @@ function tick(dt) {
   if (S.phase === "dig") { if (!S.dpsCur) S.dpsCur = dpsNew(); (S.tailOn ? S.dpsCur.tail : S.dpsCur.dig).t += dt; }
   countDiggers();
   if (S.phase === "dig") trackCells();
+  let spillAny = null;
   for (const t of stepOrder()) {
-    if (t.loc !== "shed") { const a = mapAcc[t.type]; const m = t.benched && t.loc === "docked" ? "benched" : t.loc === "sell" || t.loc === "return" ? "haul" : t.loc !== "field" ? "travel" : (t.mode || "idle"); a[m] = (a[m] || 0) + dt; }
+    if (t.loc !== "shed") { const a = mapAcc[t.type]; const m = t.benched && t.loc === "docked" ? "benched" : t.loc === "sell" || t.loc === "return" ? "haul" : t.loc !== "field" ? "travel" : (t.mode || "idle"); a[m] = (a[m] || 0) + dt;
+      if (m === "idle" && S.phase === "dig" && t.base >= 0) {   // Dec 7: why
+        let why; if (isG(t)) { if (spillAny == null) spillAny = S.spill.some(v => v > 0); why = !spillAny ? "none" : endgame ? "endgame" : "spillElsewhere"; } else why = (t.idleWhy || "unknown") + (endgame ? "@end" : "");
+        const k = t.type + "." + why; mapWhy[k] = (mapWhy[k] || 0) + dt; } }
     stepTool(t, dt);
   }
   if (S.tools.some(t => isG(t) && hasAtt(t))) stepMinis(dt);
@@ -3758,6 +3771,7 @@ function tick(dt) {
   startRecall();
 }
 // ---------- test log ----------
+let mapGSell = { n: 0, fill: 0, park: 0 }, mapWhy = {};   // Dec 7 (James): Gleaner sales this map; why each idle second happened (dig phase)
 let mapAcc = { single: {}, multi: {}, rake: {}, gleaner: {}, ssweep: {}, srake: {}, cross: {}, xchg: {}, combine: {} }, mapReal = 0, mapAuto = false, mapBuys = [], mapSaw3D = true;   // mapSaw3D: the 3D view was on at some point this map
 function firstTime(key) {   // milestones: the first time something ever happens in this save (kept across contracts), for pacing checks
   if (!S.firsts) S.firsts = [];
@@ -3793,6 +3807,7 @@ function logMap(time) {
     R_level: pct(mapAcc.rake, "rake"), R_dig: pct(mapAcc.rake, "sweep"), R_haul: pct(mapAcc.rake, "haul"), R_travel: pct(mapAcc.rake, "travel"), R_idle: pct(mapAcc.rake, "idle"), R_clog: pct(mapAcc.rake, "clogged"), S_clog: pct(mapAcc.single, "clogged"), M_clog: pct(mapAcc.multi, "clogged"),
     spilled: Math.round(mapSpill), gleaned: Math.round(mapGlean), max_spill_pct: mapMaxSpill,
     G_glean: pct(mapAcc.gleaner, "glean"), G_travel: pct(mapAcc.gleaner, "travel"), G_haul: pct(mapAcc.gleaner, "haul"), G_idle: pct(mapAcc.gleaner, "idle"),
+    G_sells: mapGSell.n, G_fill: mapGSell.n ? Math.round(mapGSell.fill / mapGSell.n * 100) : 0, G_parkSells: mapGSell.park, idleWhy: Object.fromEntries(Object.entries(mapWhy).map(([k, v]) => [k, Math.round(v)])),
     bases: S.bases, shed: S.shed, S_inst: inst("single"), R_inst: inst("rake"), M_inst: inst("multi"), SS_inst: inst("ssweep"), SR_inst: inst("srake"), X_inst: inst("cross"), XI_inst: inst("xchg"), CH_inst: inst("combine"), G_inst: inst("gleaner"), slots_used: slotsUsed(), crew: S.tools.filter(t => t.base >= 0).length,   /* Dec 1: the whole crew and slots in use, to follow how the crew keeps up with the slots */ S_shed: shed("single"), R_shed: shed("rake"), M_shed: shed("multi"),
     avg_lv: act.length ? +(act.reduce((a, t) => a + t.level, 0) / act.length).toFixed(1) : 0,
     sSpeed: S.up.sSpeed, mSpeed: S.up.mSpeed, travel: S.up.travel, synS: S.syn.s, synR: S.syn.r || 0,
@@ -3806,7 +3821,7 @@ function logMap(time) {
       if (tot > 0) for (const k of PCREW) { const v = ((m.dig.d[k] || 0) + (m.tail.d[k] || 0)) / tot * 100; if (v >= 0.05) o[k] = +v.toFixed(1); } return o; })(),
   });
   { const row = S.log[S.log.length - 1]; logEv("map", row); progAdd(row); try { sbRecord(row); } catch (e) {} if (S.log.length > LOG_KEEP) S.log.splice(0, S.log.length - LOG_KEEP); }   // v8: every map to the day's log file; the save keeps the last few
-  mapAcc = { single: {}, multi: {}, rake: {}, gleaner: {}, ssweep: {}, srake: {}, cross: {}, xchg: {}, combine: {} }; mapReal = 0; mapAuto = autoplay; mapBuys = []; mapSpend = {};
+  mapAcc = { single: {}, multi: {}, rake: {}, gleaner: {}, ssweep: {}, srake: {}, cross: {}, xchg: {}, combine: {} }; mapGSell = { n: 0, fill: 0, park: 0 }; mapWhy = {}; mapReal = 0; mapAuto = autoplay; mapBuys = []; mapSpend = {};
   updateLogBox();
 }
 // lucky cells: each added row gives every cell +0.5% chance; added columns raise the cap (1, 1, 2, 2, 3...)
@@ -9403,7 +9418,7 @@ function ttBlocks(id) {   // shop items a trial takes away
 function ttVisuals() {
   owner.fill(null); boardVer++; cellKey.fill("");
   for (const k in claimEls) { claimEls[k].remove(); delete claimEls[k]; }
-  mapAcc = { single: {}, multi: {}, rake: {}, gleaner: {}, ssweep: {}, srake: {}, cross: {}, xchg: {}, combine: {} }; mapReal = 0; mapAuto = false; mapBuys = []; mapSpend = {};
+  mapAcc = { single: {}, multi: {}, rake: {}, gleaner: {}, ssweep: {}, srake: {}, cross: {}, xchg: {}, combine: {} }; mapGSell = { n: 0, fill: 0, park: 0 }; mapWhy = {}; mapReal = 0; mapAuto = false; mapBuys = []; mapSpend = {};
   rateAcc = 0; rateWin = 0; totalRate = 0; paceSecs = 0; projMarks = [];
   needCrewRebuild = true;
   try { buildUpgrades(); buildCrew(); updateStats(); render(); } catch (e) {}
@@ -9545,7 +9560,7 @@ function applyLoaded(obj) {
   for (let b = 0; b < S.bases; b++) addGleaner(b);
   owner.fill(null); boardVer++; cellKey.fill("");
   for (const k in claimEls) { claimEls[k].remove(); delete claimEls[k]; }
-  mapAcc = { single: {}, multi: {}, rake: {}, gleaner: {}, ssweep: {}, srake: {}, cross: {}, xchg: {}, combine: {} }; mapReal = 0; mapAuto = false; mapBuys = []; mapSpend = {};
+  mapAcc = { single: {}, multi: {}, rake: {}, gleaner: {}, ssweep: {}, srake: {}, cross: {}, xchg: {}, combine: {} }; mapGSell = { n: 0, fill: 0, park: 0 }; mapWhy = {}; mapReal = 0; mapAuto = false; mapBuys = []; mapSpend = {};
   rateAcc = 0; rateWin = 0; totalRate = 0; paceSecs = 0;
   autoplay = !!S.autoplayOn; syncAutoBtn();
   try { for (const t of S.tools) { const sw = SPECS[t.type] && SPECS[t.type].find(x => x.grows); if (!sw || !t.spec) continue; const mx = specMax(t, sw), have = t.spec.swift || 0; if (have > mx) { t.spec.swift = mx; t.points = (t.points || 0) + have - mx; } } } catch (e) {}   // V11.3: Swift above its new cap comes back as skill points
