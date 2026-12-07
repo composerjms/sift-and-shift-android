@@ -8669,6 +8669,7 @@ const SNAP_SKIP = { fx: 1, rec: 1 };
 function snapRoom() { const o = {}; for (const k in R) if (!SNAP_SKIP[k]) o[k] = R[k]; return structuredClone({ room: o, chN: R.rec.ch.length, earnedN: R.earned / Math.max(1e-300, spillMult() * runPay()), hullMax: hullMax() }); }
 function pickUp() {
   const w = pickWave(); if (!lastRec || w <= 1 || R.wave !== 1) return false;
+  if (typeof S !== "undefined" && S && lastRec.gt !== S.gameTime) { lastRec = null; return false; }   // only within one break: the main game has moved on since (deeper maps, new upgrades), so the first run plays in full
   const sn = lastRec.snaps[w]; if (!sn) return false;
   const keep = { best0: R.best0, pday: R.pday, auto: R.auto, rec: R.rec, fx: [] };
   const C2 = structuredClone(sn);
@@ -8746,7 +8747,7 @@ function startRun(pday) {   // a banked run, or a personal day (its own slot: no
   if (G.bank <= 0) return false; G.bank--; newRun(); headStart(); return true;
 }
 function endRun() { if (!R || R.ended) return; R.ended = true; G.runs++; try { logEv("break", { wave: R.wave, spill: Math.round(R.earned), kills: R.kills, pday: !!R.pday, head: R.head || 0, picked: R.picked ? 1 : 0 }); } catch (e) {}
-  if (R.rec && R.wave > 1) { lastRec = { snaps: R.rec.snaps, ch: R.rec.ch, best: R.wave }; R.rec = null; } if (R.wave - 1 > G.best) G.best = R.wave - 1; G.runSpills = G.runSpills.concat(R.earned).slice(-5); }
+  if (R.rec && R.wave > 1) { lastRec = { snaps: R.rec.snaps, ch: R.rec.ch, best: R.wave, gt: typeof S !== "undefined" && S ? S.gameTime : 0 }; R.rec = null; } if (R.wave - 1 > G.best) G.best = R.wave - 1; G.runSpills = G.runSpills.concat(R.earned).slice(-5); }
 // how likely is it to survive this wave? Line up the dirt still coming by when it would arrive, spend the Gleaner's
 // effective damage on them in that order, and add up what gets through before it's cleared. Through ÷ hull left = mood.
 // body color follows the mood, blending smoothly: green → yellow → orange → red
