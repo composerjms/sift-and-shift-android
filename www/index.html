@@ -8576,7 +8576,7 @@ const T = {
                         // head start: each level starts runs 5% of your best wave further in; spill follows contracts ×(main multiplier ^ 0.75)
   clockPer: 1.12, clockBase: 150, clockGrow: 1.55,   // Overclock (Nov 16): every attachment ×1.12 damage a level
   coneWPer: 0.08, coneLPer: 0.08, orbitPer: 0.12, armorPer: 0.92, blastPer: 0.12, moonsMax: 4,
-  staticBonus: 2, pushCap: 120, pushFade: 0.04, fieldCap: 400,   // each push on the same dirt is half the last (no holding a crowd off forever); past 400 on the field, the next wave waits   // slowed dirt takes +25%; the blower shoves only out to 120 and weakens 4% a wave
+  staticBonus: 2, pushCap: 120, pushFade: 0.04, fieldCap: 400, tiers: false /* Dec 7: heavy dirt, tested; switches on in the batch after Susan */, tierTarget: 150, splitAt: 0.5, tierSpd: 0.95,   // each push on the same dirt is half the last (no holding a crowd off forever); past 400 on the field, the next wave waits   // slowed dirt takes +25%; the blower shoves only out to 120 and weakens 4% a wave
     // workshop: cone width/length +8% a level, orbit +12%, enemy damage ×0.92, shaker blast +12%
 };
 const ATT = {
@@ -8725,32 +8725,80 @@ function startWave() {
     list.push(w >= 6 && Math.random() < 0.22 ? "blob" : "clod");
   }
   if (w % 5 === 0) list.push("boss");
+  if (T.tiers && list.length > T.tierTarget) { R.queue = tierQueue(list); return snapAfterWave(); }
   R.queue = list.map((type, i) => ({ type, at: (i / list.length) * T.spawnSpan, ang: Math.random() * Math.PI * 2 }));
   // packs of bunnies arrive together
   for (let i = 1; i < R.queue.length; i++) if (R.queue[i].type === "bunny" && R.queue[i - 1].type === "bunny") { R.queue[i].ang = R.queue[i - 1].ang + 0.08; R.queue[i].at = R.queue[i - 1].at + 0.15; }
-  if (R.rec && R.wave >= pickWave() && R.wave > 1) { R.rec.snaps[R.wave] = snapRoom(); delete R.rec.snaps[R.wave - 80]; }   // Dec 6: the room at each wave a later run might pick up from
+  snapAfterWave();
 }
-function spawn(type, ang, x, y) {
-  const F = FOES[type], w = R.wave, hpMul = Math.pow(T.hpGrow, w - 1) * (1 + depthNow() / T.depthHp);
+function snapAfterWave() { if (R.rec && R.wave >= pickWave() && R.wave > 1) { R.rec.snaps[R.wave] = snapRoom(); delete R.rec.snaps[R.wave - 80]; } }   // Dec 6: the room at each wave a later run might pick up from
+// Dec 7 (James): heavy dirt. A big wave comes as fewer, heavier pieces: a piece of tier k is 3^k ordinary pieces in one (health, spill and hull
+// damage all ×3^k), a bit bigger and a bit slower. The wave holds the same dirt as before, in about tierTarget pieces. When a heavy piece is down
+// to half its health it breaks into three of the tier below, which share what it had left; they break again at half of that, and so on.
+function tierQueue(list) {
+  const cnt = {}; for (const t of list) cnt[t] = (cnt[t] || 0) + 1;
+  const f = list.length / T.tierTarget, top = Math.max(1, Math.pow(3, Math.floor(Math.log(f) / Math.log(3) + 0.5))), out = [];
+  for (const type in cnt) {
+    let n = cnt[type]; if (type === "boss") { for (let i = 0; i < n; i++) out.push({ type, mul: 1 }); continue; }
+    for (let m = top; m >= 1 && n > 0; m /= 3) { const k = Math.floor(n / m); for (let i = 0; i < k; i++) out.push({ type, mul: m }); n -= k * m; }   // as many of the top tier as fit, the rest in smaller ones
+  }
+  for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
+  return out.map((q, i) => ({ type: q.type, mul: q.mul, at: (i / out.length) * T.spawnSpan, ang: Math.random() * Math.PI * 2 }));
+}
+function spawn(type, ang, x, y, mul = 1) {
+  const F = FOES[type], w = R.wave, hpMul = Math.pow(T.hpGrow, w - 1) * (1 + depthNow() / T.depthHp), tier = Math.round(Math.log(mul) / Math.log(3));
   const px = x ?? C + Math.cos(ang) * T.spawnR, py = y ?? C + Math.sin(ang) * T.spawnR;
-  const e = { type, x: px, y: py, hp: F.hp * hpMul, max: F.hp * hpMul, spd: F.spd, dmg: F.dmg * Math.pow(T.dmgGrow, w - 1), r: F.r, slow: 0, flash: 0, wob: Math.random() * 6 };
+  const e = { type, x: px, y: py, hp: F.hp * hpMul * mul, max: F.hp * hpMul * mul, spd: F.spd * Math.pow(T.tierSpd, tier), dmg: F.dmg * Math.pow(T.dmgGrow, w - 1), r: F.r * (1 + 0.35 * tier), slow: 0, flash: 0, wob: Math.random() * 6 };
+  if (mul > 1) e.mul = mul;
+  if (mul >= 9 && !G.sawBrick) { G.sawBrick = true; try { toast("The company has started throwing bricks at the Gleaner. It wants you back at work."); } catch (e) {} }
+  if (mul >= 27 && !G.sawHouse) { G.sawHouse = true; try { toast("Now they're throwing houses. Somebody upstairs is very keen to get you back to work."); } catch (e) {} }
   if (type === "boss") e.name = BOSSES[(w / 5 - 1) % BOSSES.length];
   R.foes.push(e); return e;
 }
-function hurt(e, d, src) {   // src: the attachment kind dealing it (none for moons)
+function hurt(e, d, src, area) {   // src: the attachment kind dealing it (none for moons); area: it hits everything in range
   if (e.hp <= 0) return;
+  if (area && e.mul > 1) d *= e.mul;
   if (src && src !== "static") {   // static marks dirt; the first attachment to hit marked dirt owns the bonus on it, and the hit shakes the slow off
     if (e.marked && !e.owner) e.owner = src;
     e.slowLeft = 0;
   }
   if (src && e.owner === src) d *= T.staticBonus;
   e.hp -= d; e.flash = 0.08;
+  if (e.mul > 1 && e.hp > 0 && e.hp <= e.max * T.splitAt) {   // Dec 7: a heavy piece at half health breaks into three of the tier below, sharing what's left
+    const m = e.mul / 3, each = e.hp / 3; e.hp = 0; e.split = true;
+    for (let k = 0; k < 3; k++) { const a = k * 2.094 + e.wob, c = spawn(e.type, 0, e.x + Math.cos(a) * e.r * 0.6, e.y + Math.sin(a) * e.r * 0.6, m); c.hp = c.max = each; c.dmg = e.dmg; if (e.marked) { c.marked = true; c.owner = e.owner; } c.slowLeft = e.slowLeft || 0; c.slowAmt = e.slowAmt || 0; c.slow = e.slow; c.pushed = e.pushed; }
+    R.fx.push({ x: e.x, y: e.y, r: e.r, t: 0, life: 0.25, color: FOES[e.type].color, pop: true });
+    return;
+  }
   if (e.hp <= 0) {
-    R.kills++; G.cleared++;
-    const got = FOES[e.type].spill * Math.pow(T.spillGrow, R.wave - 1) * spillMult() * runPay(); G.spill += got; R.earned += got;   // V10: every run pays double, personal days triple
-    if (e.type === "blob") for (let k = 0; k < 2; k++) spawn("mini", 0, e.x + (k ? 8 : -8), e.y + (k ? -6 : 6));
+    const mu = e.mul || 1; R.kills += mu; G.cleared += mu;
+    const got = FOES[e.type].spill * mu * Math.pow(T.spillGrow, R.wave - 1) * spillMult() * runPay(); G.spill += got; R.earned += got;   // V10: every run pays double, personal days triple
+    if (e.type === "blob") for (let k = 0; k < 2; k++) spawn("mini", 0, e.x + (k ? 8 : -8), e.y + (k ? -6 : 6), mu);
     R.fx.push({ x: e.x, y: e.y, r: e.r, t: 0, life: 0.35, color: FOES[e.type].color, pop: true });
   }
+}
+const fieldW = () => { let n = 0; for (const e of R.foes) n += e.mul || 1; return n; };   // Dec 7: the field's dirt counted in ordinary pieces (a heavy piece counts as all it holds)
+// heavy dirt shapes (James): tier 1 a packed clump, tier 2 a brick (compacted dirt), tier 3 and up a house (compacted bricks; one more floor per tier).
+// In the story it's the company throwing everything it has at you to get you back to work. The colour still says what kind of dirt it is.
+function drawHeavy(e, tier) {
+  const r = e.r, x = e.x, y = e.y, rot = e.wob;
+  const tf = (px, py, a = rot) => [x + px * Math.cos(a) - py * Math.sin(a), y + px * Math.sin(a) + py * Math.cos(a)];
+  const poly = (pts, a) => { ctx.beginPath(); pts.forEach(([px, py], i) => { const [X, Y] = tf(px, py, a); i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); }); ctx.closePath(); };
+  const line = (pts, a) => { ctx.beginPath(); pts.forEach(([px, py], i) => { const [X, Y] = tf(px, py, a); i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); }); ctx.stroke(); };
+  ctx.strokeStyle = "rgba(0,0,0,0.45)"; ctx.lineWidth = 1.3;
+  if (tier === 1) { poly([0, 1, 2, 3, 4, 5, 6].map(k => [Math.cos(k / 7 * 6.283) * r * (k % 2 ? 0.8 : 1.05), Math.sin(k / 7 * 6.283) * r * (k % 2 ? 0.8 : 1.05)])); ctx.fill(); return; }
+  if (tier === 2) {   // a brick: long face with a mortar seam and the two holes
+    const w = r * 1.25, h = r * 0.62; poly([[-w, -h], [w, -h], [w, h], [-w, h]]); ctx.fill(); ctx.stroke();
+    const sv = ctx.fillStyle; ctx.fillStyle = "rgba(0,0,0,0.35)"; for (const px of [-w * 0.4, w * 0.4]) { const [X, Y] = tf(px, 0); ctx.beginPath(); ctx.arc(X, Y, h * 0.32, 0, 7); ctx.fill(); } ctx.fillStyle = sv; return; }
+  // a house, upright: walls, a roof, a door; each tier past 3 adds a floor
+  const floors = tier - 2, w = r * 1.0, fh = r * 0.8, H = fh * floors, top = -H / 2 + r * 0.25, a = 0;
+  poly([[-w, top], [w, top], [w, top + H], [-w, top + H]], a); ctx.fill(); ctx.stroke();
+  poly([[-w * 1.2, top], [0, top - r * 0.95], [w * 1.2, top]], a); ctx.fill(); ctx.stroke();
+  for (let f = 1; f < floors; f++) line([[-w, top + fh * f], [w, top + fh * f]], a);
+  const sv = ctx.fillStyle; ctx.fillStyle = "rgba(0,0,0,0.4)";
+  poly([[-w * 0.22, top + H], [w * 0.22, top + H], [w * 0.22, top + H - fh * 0.62], [-w * 0.22, top + H - fh * 0.62]], a); ctx.fill();
+  for (let f = 0; f < floors - 1; f++) for (const px of [-w * 0.55, w * 0.55]) poly([[px - w * 0.17, top + fh * f + fh * 0.25], [px + w * 0.17, top + fh * f + fh * 0.25], [px + w * 0.17, top + fh * f + fh * 0.58], [px - w * 0.17, top + fh * f + fh * 0.58]], a), ctx.fill();
+  ctx.fillStyle = sv;
 }
 const angDiff = (a, b) => { let d = (a - b) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return Math.abs(d); };
 
@@ -8804,23 +8852,23 @@ function step(dt) {
   R.rot += T.spin * dt; R.waveT += dt;
   R.hp = Math.min(hullMax(), R.hp + regenRate() * dt);
   // spawns, and the next wave once this one has had its time
-  while (R.queue.length && R.queue[0].at <= R.waveT) { const q = R.queue.shift(); spawn(q.type, q.ang); }
+  while (R.queue.length && R.queue[0].at <= R.waveT) { const q = R.queue.shift(); spawn(q.type, q.ang, undefined, undefined, q.mul || 1); }
   // the next wave comes after waveLen, or sooner if the board is clear; a boss wave holds until it's cleared (never two bosses at once),
   // with a safety valve so a boss held off by blowers can't stall the run forever
   const bossWave = R.wave % 5 === 0;
-  if (!R.queue.length && R.foes.length < T.fieldCap && (!R.foes.length || (R.waveT >= T.waveLen && (!bossWave || !R.foes.some(e => e.type === "boss"))))) startWave();
+  if (!R.queue.length && fieldW() < T.fieldCap && (!R.foes.length || (R.waveT >= T.waveLen && (!bossWave || !R.foes.some(e => e.type === "boss"))))) startWave();
   // dirt moves in
   for (const e of R.foes) {
     const dx = C - e.x, dy = C - e.y, d = Math.hypot(dx, dy) || 1, sp = e.spd * (1 - slowOn(e));
     e.x += dx / d * sp * dt; e.y += dy / d * sp * dt; if (e.slowLeft > 0) e.slowLeft -= dt; e.flash = Math.max(0, e.flash - dt);
-    if (d <= 22 + e.r) { const hit = e.dmg * armorMult(); R.hp -= hit; R.hurtNow = (R.hurtNow || 0) + hit; e.hp = 0; R.fx.push({ x: e.x, y: e.y, r: e.r * 1.6, t: 0, life: 0.3, color: "#ef6a5b", pop: true }); }
+    if (d <= 22 + e.r) { const hit = e.dmg * (e.mul || 1) * armorMult(); R.leak = (R.leak || 0) + (e.mul || 1); R.hp -= hit; R.hurtNow = (R.hurtNow || 0) + hit; e.hp = 0; R.fx.push({ x: e.x, y: e.y, r: e.r * 1.6, t: 0, life: 0.3, color: "#ef6a5b", pop: true }); }
   }
   // attachments
   const n = mounts();
   for (let i = 0; i < n; i++) {
     const k = G.load[i]; if (!k || !ATT[k]) continue;
     const A = ATT[k], face = R.rot - i * Math.PI * 2 / n, mx = C + Math.cos(face) * 24, my = C + Math.sin(face) * 24;
-    if (A.kind === "ring") { for (const e of R.foes) if (Math.hypot(e.x - C, e.y - C) <= A.radius + e.r) hurt(e, A.dps * attDmg(k) * dt, k); continue; }
+    if (A.kind === "ring") { for (const e of R.foes) if (Math.hypot(e.x - C, e.y - C) <= A.radius + e.r) hurt(e, A.dps * attDmg(k) * dt, k, true); continue; }
     const reach = rangeOf(A), arc = arcOf(A), key = i + k; R.cd[key] = (R.cd[key] || 0) - dt;
     if (A.kind === "beam") {   // a radius all the way round; it holds its target until that dirt is gone or out of reach
       R.lock = R.lock || {}; let t = R.lock[key];
@@ -8836,18 +8884,18 @@ function step(dt) {
       R.shots.push({ x: mx, y: my, vx: Math.cos(face) * A.speed, vy: Math.sin(face) * A.speed, dmg: A.dmg * attDmg(k), splash: blastOf(A), life: reach / A.speed, color: A.color, shell: true, k });
       continue; }
     const inArc = R.foes.filter(e => e.hp > 0 && Math.hypot(e.x - mx, e.y - my) <= reach && angDiff(Math.atan2(e.y - my, e.x - mx), face) <= arc);
-    if (A.kind === "slow") { for (const e of inArc) { if (!e.owner) { e.marked = true; e.slowAmt = Math.max(slowOn(e), A.slow); e.slowLeft = A.linger; } hurt(e, A.dps * attDmg(k) * dt, k); } continue; }   // claimed dirt can't be re-slowed
+    if (A.kind === "slow") { for (const e of inArc) { if (!e.owner) { e.marked = true; e.slowAmt = Math.max(slowOn(e), A.slow); e.slowLeft = A.linger; } hurt(e, A.dps * attDmg(k) * dt, k, true); } continue; }   // claimed dirt can't be re-slowed
     if (R.cd[key] > 0 || !inArc.length) continue;
     R.cd[key] = 1 / (A.rate * attRate(k));
     if (A.kind === "push") {
-      for (const e of inArc) { const dx = e.x - C, dy = e.y - C, d = Math.hypot(dx, dy) || 1, kb0 = (e.type === "boss" ? A.push * 0.25 : A.push) / (1 + T.pushFade * (R.wave - 1)) * Math.pow(0.5, e.pushed || 0), kb = Math.max(0, Math.min(kb0, T.pushCap - d)); if (kb > 0) e.pushed = (e.pushed || 0) + 1; e.x += dx / d * kb; e.y += dy / d * kb; hurt(e, A.dmg * attDmg(k), k); }
+      for (const e of inArc) { const dx = e.x - C, dy = e.y - C, d = Math.hypot(dx, dy) || 1, kb0 = (e.type === "boss" ? A.push * 0.25 : A.push) / (1 + T.pushFade * (R.wave - 1)) * Math.pow(0.5, e.pushed || 0), kb = Math.max(0, Math.min(kb0, T.pushCap - d)); if (kb > 0) e.pushed = (e.pushed || 0) + 1; e.x += dx / d * kb; e.y += dy / d * kb; hurt(e, A.dmg * attDmg(k), k, true); }
       R.fx.push({ cone: true, x: mx, y: my, a: face, arc, r: reach, t: 0, life: 0.25, color: A.color }); continue;
     }
     const t = nearest(inArc, mx, my), a = Math.atan2(t.y - my, t.x - mx);
     R.shots.push({ x: mx, y: my, vx: Math.cos(a) * A.speed, vy: Math.sin(a) * A.speed, dmg: A.dmg * attDmg(k), splash: 0, life: reach / A.speed + 0.1, color: A.color, shell: false, k });
   }
   // shots fly; a hit ends them (shells burst)
-  const burst = (s) => { for (const e of R.foes) if (Math.hypot(e.x - s.x, e.y - s.y) <= s.splash + e.r) hurt(e, s.dmg, s.k); R.fx.push({ x: s.x, y: s.y, r: s.splash, t: 0, life: 0.3, color: s.color, ring: true }); };
+  const burst = (s) => { for (const e of R.foes) if (Math.hypot(e.x - s.x, e.y - s.y) <= s.splash + e.r) hurt(e, s.dmg, s.k, true); R.fx.push({ x: s.x, y: s.y, r: s.splash, t: 0, life: 0.3, color: s.color, ring: true }); };
   for (const s of R.shots) {
     s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
     const hit = R.foes.find(e => e.hp > 0 && Math.hypot(e.x - s.x, e.y - s.y) <= e.r + 3);
@@ -8861,7 +8909,7 @@ function step(dt) {
     for (const e of R.foes) {
       if (e.hp <= 0 || Math.hypot(e.x - sx, e.y - sy) > e.r + 9) continue;
       const ck = "s" + j + ":" + R.foes.indexOf(e); if ((R.cd[ck] || 0) > G.gameTime) continue;
-      R.cd[ck] = G.gameTime + 0.4; hurt(e, moonHit(R.wave));   // battery boosts the annexes here too
+      R.cd[ck] = G.gameTime + 0.4; hurt(e, moonHit(R.wave), undefined, true);   // battery boosts the annexes here too
     }
   }
   R.foes = R.foes.filter(e => e.hp > 0);
@@ -8931,10 +8979,12 @@ function draw() {
   // dirt
   for (const e of R.foes) {
     ctx.fillStyle = e.flash > 0 ? "#fff" : FOES[e.type].color;
-    if (e.type === "bunny") { for (let k = 0; k < 5; k++) { const a = k * 1.256 + e.wob; ctx.beginPath(); ctx.arc(e.x + Math.cos(a) * 3, e.y + Math.sin(a) * 3, e.r * 0.75, 0, 7); ctx.fill(); } }
+    const tier = e.mul > 1 ? Math.round(Math.log(e.mul) / Math.log(3)) : 0;
+    if (tier) { drawHeavy(e, tier); }   // Dec 7 (James): heavy dirt has its own shape per tier; the colour still says the type
+    else if (e.type === "bunny") { for (let k = 0; k < 5; k++) { const a = k * 1.256 + e.wob; ctx.beginPath(); ctx.arc(e.x + Math.cos(a) * 3, e.y + Math.sin(a) * 3, e.r * 0.75, 0, 7); ctx.fill(); } }
     else { ctx.beginPath(); for (let k = 0; k <= 10; k++) { const a = k / 10 * Math.PI * 2, rr = e.r * (1 + 0.12 * Math.sin(a * 3 + e.wob)); k ? ctx.lineTo(e.x + Math.cos(a) * rr, e.y + Math.sin(a) * rr) : ctx.moveTo(e.x + rr, e.y); } ctx.fill(); }
     if (e.marked) { ctx.lineWidth = 2; ctx.strokeStyle = e.owner ? ATT[e.owner].color : ATT.static.color; ctx.setLineDash(e.owner ? [] : [3, 3]); ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 3, 0, 7); ctx.stroke(); ctx.setLineDash([]); }   // dashed violet: marked; solid: claimed, in the owner's color
-    if (e.type === "boss" || e.hp < e.max) { ctx.fillStyle = "#000a"; ctx.fillRect(e.x - e.r, e.y - e.r - 7, e.r * 2, 3); ctx.fillStyle = "#ef6a5b"; ctx.fillRect(e.x - e.r, e.y - e.r - 7, e.r * 2 * Math.max(0, e.hp / e.max), 3); }
+    if (e.type === "boss") { ctx.fillStyle = "#000a";   /* Dec 7 (James): health bars on bosses only; hundreds of them cost drawing time and said little */ ctx.fillRect(e.x - e.r, e.y - e.r - 7, e.r * 2, 3); ctx.fillStyle = "#ef6a5b"; ctx.fillRect(e.x - e.r, e.y - e.r - 7, e.r * 2 * Math.max(0, e.hp / e.max), 3); }
     if (e.name) { ctx.fillStyle = "#e3e8ef"; ctx.font = "600 11px 'Chakra Petch', sans-serif"; ctx.textAlign = "center"; ctx.fillText(e.name.toUpperCase(), e.x, e.y - e.r - 11); }
   }
   // shots and effects
@@ -9170,12 +9220,13 @@ function personalDay() {   // one per contract signed once the Break room exists
 }
 return { hullInfo: () => (bind(), { lv: G.up.hull, grow: hullGrowNow(), bonus: hullBonus(), max: hullMax() }), cap: () => (gagTune(), T.bankCap), nextIn: () => (bind(), G.bank >= T.bankCap ? -1 : Math.max(0, T.earnEvery - G.workT)), bind, work, open: openRoom, close, frame, quickRun, watchBreak, unlock, personalDay, isOpen: () => open, run: () => R, redraw: () => built && draw(),
   boost: () => (bind(), boost()), permMult: () => (bind(), permMult()), state: () => bind(),
-  _sim: (runs, pick) => {   // test only: runs back to back unseen, timed at 1× and with the ramp; puts everything back after
-    bind(); const keep = JSON.stringify(S.mg), lr = lastRec; if (!pick) lastRec = null; const out = [];
-    try { for (let i = 0; i < runs; i++) { if (!pick) lastRec = null; if (G.bank <= 0) G.bank = 1; if (!startRun(false)) break; G.auto = true; let k = 0, t = 0; const sp0 = G.spill, ch0 = G.charge;
-      for (; k < 30 * 60 * 60 && !R.dead; k++) { const r = rampMul(); step(DT); t += DT / r; if (k % 30 === 0) autoplay(); }
-      if (!R.dead) { R.dead = true; endRun(); } out.push({ wave: R.wave, head: R.head || 0, picked: !!R.picked, best0: R.best0, spill: R.earned, simS: k * DT, realS: t, charge: G.charge }); } }
-    finally { S.mg = JSON.parse(keep); bind(); lastRec = lr; }
+  _T: T,
+  _sim: (runs, pick, tiers) => {   // test only: runs back to back unseen, timed at 1× and with the ramp; puts everything back after
+    bind(); const keep = JSON.stringify(S.mg), lr = lastRec, tw = T.tiers; if (tiers != null) T.tiers = tiers; if (!pick) lastRec = null; const out = [];
+    try { for (let i = 0; i < runs; i++) { if (!pick) lastRec = null; if (G.bank <= 0) G.bank = 1; if (!startRun(false)) break; G.auto = true; let k = 0, t = 0, maxN = 0; const sp0 = G.spill, ch0 = G.charge, ms0 = performance.now();
+      for (; k < 30 * 60 * 60 * (MG._simHours || 1) && !R.dead; k++) { const r = rampMul(); step(DT); t += DT / r; if (k % 30 === 0) autoplay(); if (R.foes.length > maxN) maxN = R.foes.length; }
+      if (!R.dead) { R.dead = true; endRun(); } out.push({ wave: R.wave, head: R.head || 0, picked: !!R.picked, best0: R.best0, spill: R.earned, simS: k * DT, realS: t, charge: G.charge, cpuMs: performance.now() - ms0, maxN, kills: R.kills, leak: R.leak || 0 }); } }
+    finally { S.mg = JSON.parse(keep); bind(); lastRec = lr; T.tiers = tw; }
     return out; } };
 })();
 function mgToast(text) {
