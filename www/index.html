@@ -11555,10 +11555,13 @@ function steadyRows(t, m) {   // Dec 6: rows keep the tallest height they've nee
   if (!m) { const row = t.tHead && t.tHead.rows[0] ? t.tHead.rows[0] : t.rows[0]; if (!row) return; m = TBL_W.get((t.className || "") + "|" + [...row.cells].map(c => c.textContent.trim()).join("|")); if (!m) return; m.h = m.h || {}; }
   const tw = Math.round(t.getBoundingClientRect().width); if (tw < 40) return;   // Dec 7: a hidden or squeezed table measures nothing
   if (m.hw !== tw) { m.hw = tw; m.h = {}; for (const R of t.rows) R.style.height = ""; }   // its width changed (a view switch, the 3D board coming and going): row heights start over
-  const rows = t.rows;
-  for (let r = 0; r < rows.length && r < 120; r++) { const R = rows[r], c0 = R.cells[0]; if (!c0) continue;
-    const k = r + ":" + c0.textContent.trim().slice(0, 40), h = Math.ceil(R.getBoundingClientRect().height);
-    if (h > (m.h[k] || 0)) m.h[k] = h; if (m.h[k] > h) R.style.height = m.h[k] + "px"; }
+  // Dec 7: measure each row's natural height (our own heights off first), so a height we set can never feed back into the next measurement
+  // (in a collapsed-border table a row's padding and border sit on top of its height, so it grew a few pixels every redraw)
+  const rows = [...t.rows].slice(0, 120), keys = rows.map((R, r) => R.cells[0] ? r + ":" + R.cells[0].textContent.trim().slice(0, 40) : null);
+  for (const R of rows) if (R.style.height) R.style.height = "";
+  const nat = rows.map(R => Math.ceil(R.getBoundingClientRect().height));
+  rows.forEach((R, r) => { const k = keys[r]; if (!k) return; if (nat[r] > (m.h[k] || 0)) m.h[k] = nat[r]; if (m.h[k] > nat[r]) R.style.height = m.h[k] + "px"; });
+  rows.forEach((R, r) => { if (!R.style.height) return; const want = m.h[keys[r]], y = R.getBoundingClientRect().height; if (y > want + 0.5) R.style.height = Math.max(0, 2 * want - y) + "px"; });
 }
 function unsteady(t) { delete t.dataset.fx; t.style.tableLayout = ""; t.style.width = ""; const row = t.rows[0]; if (row) for (const c of row.cells) c.style.width = ""; for (const R of t.rows) R.style.height = ""; }
 function steadyTables() { if (window.steadyOff) return;   // every so often: a fixed table whose numbers no longer fit is measured again (it only ever widens)
