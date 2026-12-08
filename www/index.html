@@ -1381,7 +1381,7 @@ const BAL = {
   mgUnlockConv: 5,         // the Meaner Gleaner (Break room) opens when any tower's Dirt Conversion reaches this level
   convPer: 0.01,           // each Dirt Conversion level: research XP ×(1 + this), compounding; half as much past level 100
   growCost: 0.25,
-  boardMapPace: 1, boardPacePromo: 0.05,        // how fast the board's size limit rises through a contract: limit = 9 + floor(pace × √map). 1: +1 at maps 4, 9, 16, 25...         // Add column / Add row price: this × the map's total dirt (cells × layers). Was 0.5
+  boardMapPace: 1, boardPacePromo: 0,   /* Dec 7: tried 0.05 a promotion in Susan p16: bigger boards meant more dirt per map and slower contracts, and idle crew is surplus, not lost time. Off */        // how fast the board's size limit rises through a contract: limit = 9 + floor(pace × √map). 1: +1 at maps 4, 9, 16, 25...         // Add column / Add row price: this × the map's total dirt (cells × layers). Was 0.5
   idleHome: 3,            // game seconds a tool can find no work before it flies home, sells and stands by at its base
   swapsPerMap: 1,         // mid-map attachment swaps a multi-tool gets (on top of the free change at the start of each map)
   swapSales: 3,           // sales a multi-tool must make after a swap before it can swap again       // trailing roller: share of a cell's spill a sweeper picks up as it leaves the cell
@@ -1885,6 +1885,8 @@ function freshRun() {
 }
 function signContract() {
   if (!contractReady()) return false;
+  const endCash = S.money || 0;   // Dec 7: for the Piggy bank
+  if (S.contract && S.contract.n === 0) { const O = officeS(); O.life = O.life || {}; O.life.c1Cash = endCash; }
   const gain = 1 + contractBonus(), c = S.contract;
   // how this contract went (kept in the history, shown on the summary card and the Stats tab)
   const prevAt = c.history && c.history.length ? c.history[c.history.length - 1].at : 0;
@@ -1906,7 +1908,7 @@ function signContract() {
     playTime: S.playTime, playSince: S.playSince, log: S.log, sbRows: S.sbRows, view: S.view, labReserve: S.labReserve, target: S.target, auto: S.auto, research: S.research, fieldLog: S.fieldLog, personalLog: S.personalLog, dpsN: S.dpsN, gameTime: S.gameTime, ramble: S.ramble, seen: S.seen, chatter: S.chatter, snubCount: S.snubCount, chatRecent: S.chatRecent, ach: S.ach, spillLog: S.spillLog, projAcc: S.projAcc, projShape: S.projShape, projV: S.projV, signSeed: S.signSeed, firsts: S.firsts, gagCaught: S.gagCaught, runId: S.runId, offBank: S.offBank, sup: S.sup, branchOf: S.branchOf, prog: S.prog, logMoved: S.logMoved, bricks: S.bricks, bricksSpent: S.bricksSpent, brickHouses: S.brickHouses, mg: S.mg, tt: S.tt, storyMax: S.storyMax, storyDone: S.storyDone, office: S.office,
   };
   S = Object.assign(newState(), keep); S.mapStart = S.gameTime; projMarks = [];   // a signed contract leaves its map unfinished: no samples from it
-  freshRun(); officeRunStart();
+  freshRun(); officeRunStart(); pigSave(endCash);
   { const O = officeS(); O.best = Math.max(O.best, S.contract.n); if (BAL.contractCap && S.contract.n === promoAt() - 1) setTimeout(() => toast(`Contract ${promoAt()} is this run's cap and its last: it doesn't sign. Reach map ${contractMapNow()} to complete it, then promote in the Office.`), 4000); }
   logEv("contract", { done: sum.n, map: sum.map, len: sum.len, gain: +gain.toFixed(4), mult: +S.contract.dustMult.toPrecision(6), ach: achCount(), gspd: +achSpeed().toFixed(3), tgt: S.target ? tgtLabel(tgtRowFor(sum.n)) : "" });   // the mix the finished contract was played with
   showContractSummary(sum);
@@ -10902,7 +10904,7 @@ const ROOMS = [
     { id: "till", name: "Cash register", tiers: ["Till", "Register", "POS terminal"], base: 10, layer: "Base", fx: (t) => `Dirt sells for $${(1 + 0.25 * t).toFixed(2)} base (was $1)` },
     { id: "plate", name: "Brass nameplate", tiers: ["Plastic nameplate", "Brass nameplate", "Gold nameplate"], base: 15, layer: "Mult", fx: (t) => `The contract bonus for going deeper ×${(1 + 0.1 * t).toFixed(1)}` },
     { id: "coupon", name: "Coupon drawer", tiers: ["Envelope", "Drawer", "Vault"], base: 25, layer: "Rate", fx: (t) => `Shop and hiring prices grow ×${(BAL.priceGrow - 0.006 * t).toFixed(3)} a contract (normally ×${BAL.priceGrow})` },
-    { id: "piggy", name: "Piggy bank", tiers: ["Piggy bank", "Jar", "Savings account"], base: 15, layer: "Base", fx: (t) => t ? `Cash on hand earns 1% a game minute, up to ${5 * t}% of the contract's sales` : "No interest" },
+    { id: "piggy", name: "Piggy bank", tiers: ["Piggy bank"], base: 60, layer: "Base", fx: (t) => t ? "Savings: contract 1 starts with 10% of what contract 1 ended with last run; contracts 2 to 10 start with 9% down to 1% of what the contract before ended with" : "No savings" },   // Dec 7 (James): savings for the early contracts, where money is short; was interest on cash
     { id: "ticker", name: "Stock ticker", tiers: ["Ticker tape", "Ticker", "Trading desk"], base: 150, need: 50, layer: "Rate", fx: (t) => `Sale price ×${(1 + 0.005 * t).toFixed(3)} per contract signed this run` },
   ] },
   { id: "fac", name: "Facilities", floor: 4, stat: "Break room spill", about: "The Break room, Tech Testing and the gym.", pieces: [
@@ -10933,6 +10935,7 @@ function officeS() {   // this save's office (made the first time it's needed)
   if (!O.floorFree) { O.floorFree = {}; for (const f of [2, 3, 4]) { const rs = ROOMS.filter(r => r.floor === f && !r.soon); if (rs.every(r => O.opened[r.id])) { O.floorFree[f] = 1; O.freeRedo = (O.freeRedo || 0) + 1; } } }   // V11.2: floors already complete in an older save earn theirs
   if (O.furn["fac.sched"]) { const t = O.furn["fac.sched"], back = 100 * (Math.pow(BAL.officeGrow, t) - 1); O.pts += back; delete O.furn["fac.sched"]; O.v = (O.v || 0) + 1;   // V11.2: the Facilities Job board is gone (now a room on floors 2–4); its points come back
     if (typeof toast === "function") setTimeout(() => { try { toast(`The Job board moved out of Facilities into its own rooms on floors 2–4. Its ${back} points are back in your account.`); } catch (e) {} }, 3000); }
+  if ((O.furn["fin.piggy"] || 0) > 1) { const t = O.furn["fin.piggy"], back = Math.max(0, 15 * (Math.pow(2, t) - 1) - 60); O.furn["fin.piggy"] = 1; O.pts += back; O.v = (O.v || 0) + 1; }   // Dec 7: the Piggy bank is one tier now (savings)
   if (!S.trial && S.tt && S.tt.best) for (const id in PROTO) {   // prototypes for trial tiers passed before the Office existed (or before v8)
     const k = S.tt.best[id] || 0, lv = k >= 10 ? 2 : k >= 5 ? 1 : 0;
     if (lv > (O.proto[id] || 0)) { O.proto[id] = lv; O.v = (O.v || 0) + 1; if (typeof toast === "function") setTimeout(() => { try { toast(`${PROTO[id]} on show in the Office lobby: ${protoFx(id, lv)}, for good.`); } catch (e) {} }, 3000); }
@@ -11036,6 +11039,15 @@ function offSpeed() {   // the lobby's share of game speed: waiting-room chairs 
 const DESK_GATE = { brain: 1, style: 1, glean: 1, layout: 1, hiring: 1, rakes: 1, canFirst: 1, research: 2, contracts: 3, summary: 3, promote: 3, office: 3, mg: 4, mgAt: 4, pdays: 4 };
 const deskLocked = (k) => !!(BAL.deskGate && DESK_GATE[k] && ofT("lobby.desk") < DESK_GATE[k]);
 // ---- the start of each contract (signing one, or a promotion) ----
+// Dec 7 (James): Piggy bank savings. Contract 1 starts with 10% of what contract 1 ended with in the last run; contract k (2 to 10) with (11 - k)%
+// of what the contract before it ended with; from contract 11 on, nothing carries over.
+function pigSave(endCash) {
+  if (!oc().piggy) return; const num = (S.contract ? S.contract.n : 0) + 1, O = officeS(); O.life = O.life || {};
+  let got = 0;
+  if (num === 1) got = 0.10 * (O.life.c1Cash || 0);
+  else if (num <= 10 && endCash > 0) got = (11 - num) / 100 * endCash;
+  if (got > 0) { S.money += got; try { logEv("piggy", { c: num, got: Math.round(got) }); } catch (e) {} }
+}
 function officeRunStart() {
   const o = oc();
   for (let k = 0; k < o.garage && S.bases < 4; k++) { S.bases++; addGleaner(S.bases - 1); }
@@ -11044,6 +11056,7 @@ function officeRunStart() {
 }
 // the piggy bank, once a game second: 1% a minute on cash on hand, up to its share of this contract's sales
 function piggyTick() {
+  return;   // Dec 7: the Piggy bank is savings now (pigSave), not interest
   const t = oc().piggy; if (!t || S.trial || !(S.money > 0)) return;
   const room = 0.05 * t * (S.totalSold || 0) - (S.piggy || 0); if (room <= 0) return;
   const got = Math.min(room, S.money * 0.01 / 60); S.money += got; S.piggy = (S.piggy || 0) + got;
@@ -11116,7 +11129,7 @@ function officeToolsInit() {   // v9: save code and this run's log from the Offi
    are kept in the run (S.sbRows, one short row a map); at the promotion the review core reads them and plans the next run.
    The review core below is a copy of review/review-core.js: change it there and paste it back here. */
 /*REVIEW_CORE_START*/
-/* Sift & Shift: "How it went" review core (v0.14, Dec 5: every room has an estimate; game speed counts no game hours. Built into the game as the Suggestion Box).
+/* Sift & Shift: "How it went" review core (v0.15, Dec 5: every room has an estimate; game speed counts no game hours. Built into the game as the Suggestion Box).
    Reads one promotion's test log lines, measures where the game time went, names the problems,
    and turns them into an Office shopping list ranked by estimated game hours saved per point.
    Runs in node (calibration) and in the review page. No game code: everything comes from the log. */
@@ -11191,6 +11204,7 @@ function officeToolsInit() {   // v9: save code and this run's log from the Offi
       fewBases: sum(M, r => (r.bases || 1) < 4 ? r.game_s : 0),
       starts: first,
       money: sum(M, r => fill(r) < T.moneyAt ? r.game_s : 0),
+      moneyEarly: sum(M, r => fill(r) < T.moneyAt && r.c <= 10 ? r.game_s : 0),   // Dec 7: the money wait sits in contracts 1–10 (Susan p15: 6.0 of 7.6 h)
       full: sum(M, r => fill(r) >= T.fullAt ? r.game_s : 0),
       capContract: sum(capRows, r => r.game_s),
       recall: sum(M, r => r.recall_s || 0)
@@ -11290,7 +11304,7 @@ function officeToolsInit() {   // v9: save code and this run's log from the Offi
       case "hr.plaque": return { h: digH * st.share.sw * (Math.pow(1.065 / 1.06, st.maxStar / 2) - 1), why: "stars for one crew type (sweepers)" };
       case "fin.till": return { h: moneyH * step(0.25), why: `dirt sale price, while short of money (${hh(st.money)} with slots to spare)` };
       case "fin.coupon": { const g = cat.priceGrow, n = st.contracts / 2, f = 1 - Math.pow((g - 0.006 * (t + 1)) / (g - 0.006 * t), n); return { h: moneyH * f, why: `hire and shop prices about ${pc(f)} lower by mid-run` }; }
-      case "fin.piggy": return { h: moneyH * 0.02, why: "interest on cash (small: cash is spent fast early)" };
+      case "fin.piggy": return { h: h(st.moneyEarly || 0) * R.money * 0.3, why: `savings into contracts 1–10, where the crew waits on money (${hh(st.moneyEarly || 0)} with slots to spare there)` };   // Dec 7: new piece; 0.3 is a cautious first guess, to calibrate on Susan p17
       case "fin.plate": return { h: moneyH * 0.01, why: "contract bonus (late money isn't a limit)" };
       case "fin.ticker": return { h: moneyH * 0.005 * st.contracts / 4, why: "sale price growing with contracts (late money isn't a limit)" };
       default: return { h: 0, why: "not measured yet: the logs can't show what it does", unmeasured: true };
@@ -11315,7 +11329,7 @@ function officeToolsInit() {   // v9: save code and this run's log from the Offi
     if (share(st.oneBase) >= T.p.oneBase) out.push({ id: "oneBase", sev: share(st.oneBase), title: "Contracts start on one base", ev: `${pc(share(st.oneBase))} of the run (${hh(st.oneBase)}) had a single base. The second base competes with hiring for the first maps' money.`, fixes: ["log.garage"] });
     const first = st.contractH.slice(0, 3);
     if (share(st.starts) >= T.p.starts && share(st.money) >= T.p.money) out.push({ id: "starts", sev: share(st.starts), title: "The start of each contract waits on money", ev: `The first ${T.firstMaps} maps of each contract took ${hh(st.starts)} (${pc(share(st.starts))}). Crew in contract 1's first maps: ${first[0] ? first[0].firstCrew.join(", ") : "?"}; ${hh(st.money)} were spent with slots to spare.`, fixes: ["hr.packet", "fin.till", "fin.coupon", "log.dock", "log.garage"] });
-    else if (share(st.money) >= T.p.money) out.push({ id: "money", sev: share(st.money) * 0.7, title: "The crew waits on money", ev: `${hh(st.money)} (${pc(share(st.money))}) were spent with slots to spare.`, fixes: ["fin.till", "fin.coupon", "log.dock"] });
+    else if (share(st.money) >= T.p.money) { const early = st.money ? (st.moneyEarly || 0) / st.money : 0; out.push({ id: "money", sev: share(st.money) * 0.7, title: early > 0.6 ? "The crew waits on money early in the run" : "The crew waits on money", ev: `${hh(st.money)} (${pc(share(st.money))}) were spent with slots to spare${early > 0.6 ? `, ${pc(early)} of it in contracts 1–10` : ""}.`, fixes: ["fin.till", "fin.coupon", "log.dock", "hr.packet", "fin.piggy"] }); }
     if (share(st.full) >= T.p.late) out.push({ id: "late", sev: share(st.full), title: "The late game is dig-bound", ev: `${hh(st.full)} (${pc(share(st.full))}) ran with the slots full, so only dig speed moves the clock. Contracts ${st.lateFrom}–${st.cap} plus overtime: ${hh(st.late)}.`, fixes: ["ops.chair", "ops.shovel", "ops.rake", "ops.road", "ops.cab", "hr.photo", "lobby.chairs", "ops.syn"] });
     if (st.travelPct >= T.p.travel) out.push({ id: "travel", sev: st.travelPct * 0.5, title: "Sweepers spend a lot of time travelling", ev: `Sweepers travel ${pc(st.travelPct)} of the time.`, fixes: ["log.gauge", "log.radio"] });
     if (share(st.recall) >= T.p.recall) out.push({ id: "recall", sev: share(st.recall) * 0.5, title: "Recalls cost time", ev: `Recall took ${pc(share(st.recall))} of the run.`, fixes: ["log.gauge"] });
@@ -11338,6 +11352,7 @@ function officeToolsInit() {   // v9: save code and this run's log from the Offi
   function plan(P, cat) {
     const st = measure(P), O = officeAfter(P, cat), probs = problems(st);
     const pieceBy = {}; for (const r of cat.rooms) for (const p of r.pieces) pieceBy[p.key] = Object.assign({ room: r.id }, p);
+    for (const pr of probs) if (pr.fixes && pr.fixes.every(k => { const pc = pieceBy[k]; return !pc || (O.furn[k] || 0) >= (pc.tiers.length || pc.tiers); })) pr.ev += " Nothing left in the Office targets this: every piece that would is maxed.";   // Dec 7
     const cost = (p, t) => Math.round(p.base * Math.pow(cat.grow, t));
     // every piece, next tier: worth per point (for the full ranked list)
     const rank = [];
@@ -11616,7 +11631,7 @@ function officeStartRun() {   // leave the Office: the new run's contract 1 begi
   const O = officeS(); if (!O.between) return;
   delete O.between; O.v++;
   logEv("run", { promo: O.promos, pts: O.pts, furn: O.furn, opened: Object.keys(O.opened), v: LOG_V, sup: supName(), freeRedo: O.freeRedo || 0 });   // Dec 3: version and supervisor on every promotion start, so a promotion log reads on its own
-  officeRunStart(); needCrewRebuild = true; boardVer++;
+  officeRunStart(); pigSave(0); needCrewRebuild = true; boardVer++;
   try { buildUpgrades(); buildCrew(); } catch (e) {}
   officeBetween(false); autoSpeedReset(); save();
   toast(`Run ${O.promos + 1} started: contract 1.${autoplay ? " Autoplay has it from here." : ""}`);
