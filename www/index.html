@@ -11553,6 +11553,8 @@ function steadyOne(t) {
 }
 function steadyRows(t, m) {   // Dec 6: rows keep the tallest height they've needed (a label that wraps to two lines one second and one the next doesn't make the table jump)
   if (!m) { const row = t.tHead && t.tHead.rows[0] ? t.tHead.rows[0] : t.rows[0]; if (!row) return; m = TBL_W.get((t.className || "") + "|" + [...row.cells].map(c => c.textContent.trim()).join("|")); if (!m) return; m.h = m.h || {}; }
+  const tw = Math.round(t.getBoundingClientRect().width); if (tw < 40) return;   // Dec 7: a hidden or squeezed table measures nothing
+  if (m.hw !== tw) { m.hw = tw; m.h = {}; for (const R of t.rows) R.style.height = ""; }   // its width changed (a view switch, the 3D board coming and going): row heights start over
   const rows = t.rows;
   for (let r = 0; r < rows.length && r < 120; r++) { const R = rows[r], c0 = R.cells[0]; if (!c0) continue;
     const k = r + ":" + c0.textContent.trim().slice(0, 40), h = Math.ceil(R.getBoundingClientRect().height);
