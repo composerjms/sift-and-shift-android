@@ -4734,10 +4734,6 @@ function runAutoplay() { apNow = true; try { runAutoplay0(); } finally { apNow =
 function runAutoplay0() {
   { const pm = AP("promote"), otOk = pm === "asap" || (pm === "ot20" && overtimeMaps() >= 20) || (pm === "ot50" && overtimeMaps() >= 50) || (pm === "otmax" && overtimeB() >= BAL.overtimeMax - 1e-9);   // Nov 24: or dig overtime first
     if (pm && pm !== "manual" && otOk && promoReady() && !mgOpen) {
-      // Dec 8: banked runs and personal days are lost at a promotion, so when autoplay takes the breaks it takes them before it promotes
-      const mgm = AP("mg"), left = !S.trial && S.mg && S.mg.unlocked && ((S.mg.bank || 0) > 0 || (pdPerBreak() > 0 && (S.mg.pdays || 0) > 0));
-      if (left && mgm === "auto") { mgAutoBreak(); if ((S.mg.bank || 0) > 0) return; }
-      else if (left && (mgm === "seen" || mgm === "batch")) { const was = watching; if (was && typeof window.setWatch === "function") window.setWatch(false); if (MG.watchBreak(was, pdPerBreak() > 0)) return; }
       if (summaryOpen) closeContractSummary(); promote(); return; } }   // v8: autoplay takes the promotion (testing)
   if (!S.trial && AP("mg") === "auto" && S.mg && S.mg.unlocked && S.mg.bank >= mgAtN() && !mgOpen) mgAutoBreak();
   if (!S.trial && (AP("mg") === "seen" || AP("mg") === "batch") && S.mg && S.mg.unlocked && S.mg.bank >= mgAtN() && !mgOpen) { const was = watching; if (was && typeof window.setWatch === "function") window.setWatch(false); MG.watchBreak(was, pdPerBreak() > 0); }
