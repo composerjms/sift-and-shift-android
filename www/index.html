@@ -9369,6 +9369,7 @@ function bootLog() {
   renderReportPane();   // Reports is the opening tab
 }
 let apSpeedMode = null;   // Dec 5: what the Autoplay button last set the speed to ("auto", a fixed admin speed, or 1)
+const MUSIC_AHEAD = 1.0;   // Dec 8: seconds of music scheduled ahead of the audio clock (switches wait 1.3 s, so this stays under that)
 const STAGE_SPEED = [[0, 1], [3, 5], [6, 10], [9, 15], [12, 20]];   // Dec 8 (James): staged test speeds by promotion: 1x p0-2, 5x p3-5, 10x p6-8, 15x p9-11, 20x p12+
 const stageSpeed = () => { const pr = (S && S.office && S.office.promos) || 0; let v = 1; for (const [p, x] of STAGE_SPEED) if (pr >= p) v = x; return v; };
 const stageOn = () => { try { return localStorage.getItem("siftshift-admspeed") === "stage"; } catch (e) { return false; } };
@@ -10341,11 +10342,12 @@ function playPerc(kind, t, g, b, chip, m, dur) {
   }
   function pump() {
     if (!play) return;
-    const now = ctx.currentTime, ahead = now + 0.3;
+    const now = ctx.currentTime, ahead = now + MUSIC_AHEAD;   // Dec 8: 1 s ahead (was 0.3), so a busy game frame can't starve it
     while (play.i < play.evs.length) {
-      const x = play.evs[play.i], when = play.t0 + x.s;
+      const x = play.evs[play.i]; let when = play.t0 + x.s;
       if (when > ahead) break;
-      if (when >= now - 0.05) playEvent(x.e, when, play.spb, play.bus);
+      if (when < now + 0.02) { play.t0 += now + 0.05 - when; when = play.t0 + x.s; }   // fell behind (a long stall): pick up where it was, rather than drop notes
+      playEvent(x.e, when, play.spb, play.bus);
       play.i++;
     }
     if (now > play.t0 + play.len + 1.6) { const f = play.onEnd; stop(); if (f) f(); }
@@ -10558,7 +10560,8 @@ const GameMusic = (() => {
     const total = bars.length * 240 / tr.bpm, fadeAt = st.next + total - 6;   // fade over the last six seconds
     bus.gain.setValueAtTime(1, fadeAt); bus.gain.linearRampToValueAtTime(0.0001, fadeAt + 6);
     timer = setInterval(() => {
-      while (st && st.next < ctx.currentTime + 0.3) {
+      if (st && st.next < ctx.currentTime + 0.02) st.next = ctx.currentTime + 0.05;   // Dec 8: fell behind (a long stall): pick up, rather than fire the missed notes all at once
+      while (st && st.next < ctx.currentTime + MUSIC_AHEAD) {
         if (!play8(st.e, st.next)) { clearInterval(timer); setTimeout(() => { if (on) begin(featured ?? pick()); }, 1800); return; }   // a breath, then the next track (or the featured one again)
         st.e++; st.next += 30 / st.tr.bpm;
       }
