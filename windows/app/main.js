@@ -3,7 +3,8 @@
 //   otherwise the copy packaged inside the app is used.
 // - Each save slot is a real file in the app-data folder (%APPDATA%\Sift & Shift\saves\slot1.json ...).
 // - The game keeps running while the window is minimized or hidden.
-// - Test logs are written one file per slot per day in saves\logs (v8).
+// - Test logs and milestone save codes go in saves\slot1\Barbara\p14\ (Dec 9: one folder per slot, supervisor and promotion);
+//   anything without a supervisor in its name stays where it was (logs in saves\logs, codes in saves).
 const { app, BrowserWindow, ipcMain, Menu, powerSaveBlocker, shell } = require("electron");
 const path = require("path");
 const fs = require("fs");
@@ -33,23 +34,32 @@ ipcMain.on("slot-remove", (e, n) => {
   try { fs.rmSync(slotFile(n), { force: true }); e.returnValue = true; } catch (err) { e.returnValue = false; }
 });
 ipcMain.on("saves-folder", (e) => { fs.mkdirSync(savesDir(), { recursive: true }); shell.openPath(savesDir()); e.returnValue = savesDir(); });
+// Dec 9: slot1-Barbara-p14-2026-12-09.log and slot1-Barbara-p14-after-c95.txt live in saves\slot1\Barbara\p14
+const routed = (name) => { const m = /^slot(\d+)-([A-Za-z0-9_]{1,24})-p(\d+)-/.exec(String(name)); return m ? path.join(savesDir(), "slot" + m[1], m[2], "p" + m[3]) : null; };
+function sortOldFiles() {   // once at start: move files from the old flat folders into the new structure (never overwrites)
+  for (const dir of [savesDir(), path.join(savesDir(), "logs")]) {
+    let names = []; try { names = fs.readdirSync(dir); } catch (err) { continue; }
+    for (const n of names) { const to = routed(n); if (!to || !/\.(log|txt)$/.test(n)) continue;
+      try { fs.mkdirSync(to, { recursive: true }); const dest = path.join(to, n); if (!fs.existsSync(dest)) fs.renameSync(path.join(dir, n), dest); } catch (err) {} }
+  }
+}
 // v8: daily log files (saves\logs\slot1-2026-11-17.log), appended to as the game plays
 const logsDir = () => path.join(savesDir(), "logs");
 ipcMain.on("log-append", (e, name, text) => {
   try {
     if (!/^slot\d+-(?:[A-Za-z0-9_]{1,24}-p\d+-)?\d{4}-\d{2}-\d{2}\.log$/.test(String(name))) throw new Error("bad name");   // Nov 19: slot1-James-p6-2026-11-19.log (or the old slot1-2026-11-19.log)
-    fs.mkdirSync(logsDir(), { recursive: true });
-    fs.appendFileSync(path.join(logsDir(), name), String(text));
+    const dir = routed(name) || logsDir(); fs.mkdirSync(dir, { recursive: true });
+    fs.appendFileSync(path.join(dir, name), String(text));
     e.returnValue = true;
   } catch (err) { e.returnValue = false; }
 });
-ipcMain.on("logs-folder", (e) => { fs.mkdirSync(logsDir(), { recursive: true }); shell.openPath(logsDir()); e.returnValue = logsDir(); });
+ipcMain.on("logs-folder", (e) => { fs.mkdirSync(savesDir(), { recursive: true }); shell.openPath(savesDir()); e.returnValue = savesDir(); });   // Dec 9: logs now sit with their supervisor
 // milestone save codes as text files in the saves folder (slot1-after-c40.txt)
 ipcMain.on("text-save", (e, name, text) => {
   try {
     if (!/^[\w.-]+\.txt$/.test(String(name))) throw new Error("bad name");
-    fs.mkdirSync(savesDir(), { recursive: true });
-    fs.writeFileSync(path.join(savesDir(), name), String(text));
+    const dir = routed(name) || savesDir(); fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, name), String(text));
     e.returnValue = true;
   } catch (err) { e.returnValue = false; }
 });
@@ -74,6 +84,7 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  try { sortOldFiles(); } catch (err) {}
   Menu.setApplicationMenu(null);
   powerSaveBlocker.start("prevent-app-suspension");   // don't let Windows suspend the game during long runs
   createWindow();

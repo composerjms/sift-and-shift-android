@@ -11989,9 +11989,9 @@ function logMigrate() {   // a save from before the log files: its map log moves
 function buildLogBox() {
   const box = document.getElementById("logBox"); if (!box) return;
   const files = !!(desk && desk.appendLog);
-  box.innerHTML = `<p class="note">Every finished map, purchase, contract, promotion, trial and break goes into a log file: one per save slot per day (this slot's today: <b>${logFile()}</b>). ${files ? "They're in the logs folder inside the saves folder." : "In a browser they're kept in browser storage: pick a day to download."}</p>
+  box.innerHTML = `<p class="note">Every finished map, purchase, contract, promotion, trial and break goes into a log file: one per save slot per day (this slot's today: <b>${logFile()}</b>). ${files ? "In the desktop app they're filed by slot, supervisor and promotion (saves\\slot1\\Barbara\\p14), next to that promotion's save codes." : "In a browser they're kept in browser storage: pick a day to download."}</p>
     <p class="note" id="logStat"></p>
-    <div class="foot-btns">${files ? `<button class="btn" id="logFolder">Open logs folder</button>` : `<select id="logPick" aria-label="Log file"></select><button class="btn" id="logGet">Download</button>`}</div>`;
+    <div class="foot-btns">${files ? `<button class="btn" id="logFolder">Open saves folder</button>` : `<select id="logPick" aria-label="Log file"></select><button class="btn" id="logGet">Download</button>`}</div>`;
   if (files) { document.getElementById("logFolder").onclick = () => { logFlush(); try { desk.openLogsFolder(); } catch (e) {} }; return; }
   const sel = document.getElementById("logPick");
   idbList().then((keys) => { keys = keys.slice().sort().reverse(); sel.innerHTML = keys.length ? keys.map(k => `<option>${escHtml(k)}</option>`).join("") : `<option value="">No logs yet</option>`; });
