@@ -11339,7 +11339,7 @@ function officeToolsInit() {   // v9: save code and this run's log from the Offi
   function notes(st) {   // things worth knowing that no Office piece fixes
     const n = [];
     if (st.rakeLevel >= T.p.rakeLevel) n.push(`Rakes spend up to ${pc(st.rakeLevel)} of their time levelling instead of digging late in the run (crew skills, not the Office).`);
-    if (st.superIdle >= T.p.idle) n.push(`Super sweepers sit idle ${pc(st.superIdle)} of the time late on, probably waiting for cells the rakes haven't levelled.`);
+    if (st.superIdle >= T.p.idle) n.push(`Super sweepers sit idle ${pc(st.superIdle)} of the time late on, because every cell with dirt is already claimed: surplus crew, not lost time.`);   // Dec 7: the idle logs showed claims, not rake levelling
     if (st.spilled > st.gleaned * 1.05 || st.maxSpill >= T.p.spill * 100) n.push(`Spill peaked at ${Math.round(st.maxSpill)}%${st.spilled > st.gleaned * 1.05 ? ", and not all of it was gleaned" : ""}.`);
     else n.push(`Spill peaked at ${Math.round(st.maxSpill)}%, all gleaned: not a problem.`);
     if (st.travelPct < T.p.travel) n.push(`Travel ${pc(st.travelPct)}: not a problem.`);
@@ -11468,7 +11468,7 @@ function sbReview(got, c, prev) {   // at the promotion, before the points are a
   const sg = { promo: O.promos + 1, probs: out.probs.map(p => ({ title: p.title, ev: p.ev })), notes: out.notes.slice(),
     keys: out.keysUsed.slice(), keyRooms: out.keyRooms.slice(0, 4).map(k => ({ id: k.id, h: +k.h.toFixed(2), why: k.why })),
     buys: out.buys.map(b => ({ key: b.key, tier: b.tier, cost: b.cost, h: +b.h.toFixed(2) })), left: out.left, saved: +out.saved.toFixed(2),
-    rebuild: { gain: +out.rebuild.gain.toFixed(2), n: out.rebuild.diff.length, free: !!out.rebuild.free },
+    rebuild: { gain: +out.rebuild.gain.toFixed(2), n: out.rebuild.diff.length, free: !!out.rebuild.free, diff: out.rebuild.diff.map(d => [d.key, d.from, d.to]) },   // Dec 8: what a rebuild would change, for the Office to show
     unmeasured: [...new Set(out.rank.filter(e => e.unmeasured).map(e => e.key))],
     hours: +st.hours.toFixed(2), cut, base: +base.toFixed(2), pred: +(out.saved * (st.hours ? base / st.hours : 1)).toFixed(2) };
   if (prev && prev.base && prev.cut && !prev.err) {   // last time's prediction against this run: the same contracts, before and after
@@ -11543,7 +11543,7 @@ function sbHTML(O) {
     ${sg.probs.length ? `<ul class="of-sbp">${sg.probs.map(p => `<li><b>${escHtml(p.title)}</b> <span class="sub">${escHtml(p.ev)}</span></li>`).join("")}</ul>` : `<p class="note">No problems found.</p>`}
     ${sg.keys.length ? `<p class="note"><b>Key:</b> ${sg.keys.map(k => escHtml(nm(k))).join(", ")}${sg.keyRooms[0] ? ` <span class="sub">(${escHtml(sg.keyRooms[0].why)})</span>` : ""}</p>` : ""}
     ${buys ? `<table class="of-runs"><tr><th>Buy</th><th>Points</th><th>Saves</th></tr>${buys}</table>` : `<p class="note">Nothing worth buying.</p>`}
-    <p class="note">${sg.left} points left over. ${sg.rebuild.gain > 0.25 && sg.rebuild.n ? `A rebuild looks ${sg.rebuild.gain.toFixed(1)} h better.` : "Building on beats a rebuild."} ${sg.notes.map(escHtml).join(" ")}</p>${ck}</details>`;
+    <p class="note">${sg.left} points left over. ${sg.rebuild.gain > 0.25 && sg.rebuild.n ? `A rebuild looks ${sg.rebuild.gain.toFixed(1)} h better${sg.rebuild.diff ? ` (${sg.rebuild.diff.map(([k, a, b]) => `${(PIECE_BY[k] || { name: k }).name} ${a}→${b}`).join(", ")})` : ""}.` : "Building on beats a rebuild."} ${sg.notes.map(escHtml).join(" ")}</p>${ck}</details>`;
 }
 // Dec 4/5 (James): live tables shouldn't jump about as their numbers change, or flicker when they're redrawn. Each table's
 // columns are fixed the moment it's drawn (before the screen updates), at the widest each column has been, remembered per
