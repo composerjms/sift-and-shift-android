@@ -1149,7 +1149,7 @@ table.kvt td.n { text-align: left; }
     <div class="savehead"><h2 id="creditsTitle">Credits &amp; licenses</h2><button class="btn" id="creditsClose">Close</button></div>
     <div class="credits">
       <p><b>Sift &amp; Shift</b> · © 2026 James. Game design, writing and music by James. All rights reserved.</p>
-      <p>The music is original, written in the Score Room. The graphics are drawn by the game itself; there are no image files.</p>
+      <p>The music is original, generated live by the game; <i>Bossa Super Nova</i> and <i>Night Shift</i> arranged by JMS Composer in the Score Room. The graphics are drawn by the game itself; there are no image files.</p>
       <h3 class="section-h">Built with</h3>
       <ul>
         <li><b>three.js</b> r128 (the 3D view), MIT License. The license text is below.</li>
@@ -10336,7 +10336,24 @@ function playPerc(kind, t, g, b, chip, m, dur) {
   n.connect(f); f.connect(a); out(a, b, chip ? 0.05 : 0.35); n.start(t, Math.random() * 0.5); n.stop(t + len + 0.02);
 }
   let play = null, timer = null;
+  // Dec 8: SM1 codes are songs written elsewhere and brought in from MIDI (the Score Room's MIDI import): every note is the composer's own.
+  // Times and lengths are in milliseconds (each note's start stored as the gap since the one before); a part names its sound, volume and octave shift.
+  const DRUM_KINDS = ["kick", "snare", "snareL", "rim", "hat", "openhat", "ride", "crash", "swell", "shaker", "tomL", "tomM", "tomH", "tick"];
+  const velG = (v, vol) => Math.pow(Math.max(1, v) / 100, 1.3) * (vol == null ? 1 : vol);
+  function midiEvents(s) {
+    const evs = [];
+    for (const p of s.parts || []) {
+      if (p.off) continue; const n = p.n || [], tim = p.snd === "timp", S = SOUND_BY[p.snd], v = tim ? "perc" : (S ? S.part : "mel"), oct = 12 * (p.oct || 0);
+      let t = 0; for (let i = 0; i + 3 < n.length; i += 4) { t += n[i]; const m = n[i + 2] + oct, g = velG(n[i + 3], p.vol);
+        evs.push({ e: tim ? { v: "perc", p: "timp", m, g, d: n[i + 1] / 1000 } : { v, m, d: n[i + 1] / 1000, g, snd: p.snd }, s: t / 1000 }); }
+    }
+    const dr = s.drums; if (dr && !dr.off) { const n = dr.n || []; let t = 0;
+      for (let i = 0; i + 3 < n.length; i += 4) { t += n[i]; evs.push({ e: { v: "perc", p: DRUM_KINDS[n[i + 1]] || "tick", g: velG(n[i + 2], dr.vol), d: n[i + 3] / 1000 }, s: t / 1000 }); } }
+    return evs.sort((a, b) => a.s - b.s);
+  }
   function decode(code) {
+    const mm = /SM1:([A-Za-z0-9_-]+)/.exec(code.trim());
+    if (mm) { let b = mm[1].replace(/-/g, "+").replace(/_/g, "/"); while (b.length % 4) b += "="; const s = JSON.parse(decodeURIComponent(escape(atob(b)))); s.midi = true; s.bpm = 60; s.palette = ""; return s; }
     const m = /SS1:([A-Za-z0-9_-]+)/.exec(code.trim()); let b = m[1].replace(/-/g, "+").replace(/_/g, "/"); while (b.length % 4) b += "=";
     const s = JSON.parse(decodeURIComponent(escape(atob(b)))); fixChains(s); return s;
   }
@@ -10354,6 +10371,7 @@ function playPerc(kind, t, g, b, chip, m, dur) {
   }
   function prepare(code, c, dest) {
     song = decode(code); ctx = c; DEST = dest; ensureAudio(); setVerb();
+    if (song.midi) return { evs: midiEvents(song), i: 0, len: (song.len || 0) / 1000, spb: 1, bus: newBus() };
     const tl = buildTimeline(song), spb = 60 / song.bpm;
     return { evs: tl.events.map(e => ({ e, s: e.t * spb })).sort((a, b) => a.s - b.s), i: 0, len: tl.beats * spb, spb, bus: newBus() };
   }
@@ -10363,12 +10381,13 @@ function playPerc(kind, t, g, b, chip, m, dur) {
     play = null;
   }
   return {
-    info(code) { const keep = song; song = decode(code); const s = song, tl = buildTimeline(s); song = keep || s; return { name: s.name, bpm: s.bpm, secs: tl.beats * 60 / s.bpm }; },
+    info(code) { const keep = song; song = decode(code); if (song.midi) { const s = song; song = keep || s; return { name: s.name, bpm: s.tempo || 0, secs: (s.len || 0) / 1000 }; } const s = song, tl = buildTimeline(s); song = keep || s; return { name: s.name, bpm: s.bpm, secs: tl.beats * 60 / s.bpm }; },
     start(code, c, dest, onEnd) {   // plays the song into dest on context c; onEnd when it has finished (and rung out)
       stop(); play = prepare(code, c, dest); play.t0 = ctx.currentTime + 0.15; play.onEnd = onEnd;
       timer = setInterval(pump, 25); return play.len;
     },
     stop,
+    decode, midiEvents, DRUM_KINDS, SOUNDS: () => SOUNDS,
     async render(code, c, dest) {   // testing: schedule the whole song on an OfflineAudioContext
       stop(); const p = prepare(code, c, dest); for (const x of p.evs) playEvent(x.e, 0.1 + x.s, p.spb, p.bus); return p.len;
     },
