@@ -11129,7 +11129,7 @@ function officeToolsInit() {   // v9: save code and this run's log from the Offi
    are kept in the run (S.sbRows, one short row a map); at the promotion the review core reads them and plans the next run.
    The review core below is a copy of review/review-core.js: change it there and paste it back here. */
 /*REVIEW_CORE_START*/
-/* Sift & Shift: "How it went" review core (v0.15, Dec 5: every room has an estimate; game speed counts no game hours. Built into the game as the Suggestion Box).
+/* Sift & Shift: "How it went" review core (v0.16, Dec 5: every room has an estimate; game speed counts no game hours. Built into the game as the Suggestion Box).
    Reads one promotion's test log lines, measures where the game time went, names the problems,
    and turns them into an Office shopping list ranked by estimated game hours saved per point.
    Runs in node (calibration) and in the review page. No game code: everything comes from the log. */
@@ -11411,7 +11411,43 @@ function officeToolsInit() {   // v9: save code and this run's log from the Offi
       }
       return { furn, pts, buys };
     };
-    const S1 = spend(O.furn, O.pts), buys = S1.buys, pts = S1.pts;
+    // Dec 8: greedy by value per point can fritter the points on small pieces when one bigger piece is worth more (Barbara p10/p11: Filing cabinet 3).
+    // So also try each affordable next tier bought first, then the greedy spend on what's left, and keep whichever plan saves the most hours.
+    const spendBest = (furn0, pts0) => {
+      const total = (S) => S.buys.reduce((a, b) => a + b.h, 0);
+      let bestS = spend(furn0, pts0), bestH = total(bestS);
+      for (const r of cat.rooms) {
+        if (r.soon || r.jb || !(r.id === "lobby" || opened[r.id])) continue;
+        for (const p of r.pieces) {
+          const t = furn0[p.key] || 0; if (t >= p.tiers.length || (p.need && O.best < p.need)) continue;
+          const c = cost(p, t); if (c > pts0) continue; const w = worth(p.key, t, st, cat, O); if (!(w.h > 0)) continue;
+          const f1 = Object.assign({}, furn0); f1[p.key] = t + 1;
+          const rest = spend(f1, pts0 - c), S = { furn: rest.furn, pts: rest.pts, buys: [{ key: p.key, name: p.name, tierName: p.tiers[t], tier: t + 1, cost: c, h: w.h, why: w.why, fx: p.fx[t], room: r.id }, ...rest.buys] };
+          const h = total(S); if (h > bestH + 0.01) { bestS = S; bestH = h; }
+        }
+      }
+      return bestS;
+    };
+    let S1 = spendBest(O.furn, O.pts), saving = null;
+    // Dec 8: saving up. A piece too dear for this promotion's points but in reach of next promotion's (about the same as this one's) can be worth
+    // more than the small pieces those points would buy now. If it pays back within two runs, spend only what leaves enough to buy it next time.
+    {
+      const nextPts = (P.end && P.end.pts) || 0, totalH = (S) => S.buys.reduce((a, b) => a + b.h, 0);
+      let big = null;
+      for (const r of cat.rooms) {
+        if (r.soon || r.jb || !(r.id === "lobby" || opened[r.id])) continue;
+        for (const p of r.pieces) {
+          const t = O.furn[p.key] || 0; if (t >= p.tiers.length || (p.need && O.best < p.need)) continue;
+          const c = cost(p, t); if (c <= O.pts || c > O.pts + nextPts) continue;
+          const h = worth(p.key, t, st, cat, O).h; if (!big || h > big.h) big = { key: p.key, name: p.name, tierName: p.tiers[t], tier: t + 1, cost: c, h };
+        }
+      }
+      if (big && nextPts > 0) {
+        const keep = Math.max(0, big.cost - nextPts), SB = spendBest(O.furn, Math.max(0, O.pts - keep)), hA = totalH(S1), hB = totalH(SB);
+        if (big.h > 2 * (hA - hB) && big.h > hA) { S1 = SB; saving = big; }
+      }
+    }
+    const buys = S1.buys, pts = S1.pts;
     // the rebuild view: what if every owned piece came out (a redecorate) and all the points were spent again from nothing?
     // a layout's value = the estimated hours of every tier in it, each priced as if bought in order on this run's numbers
     const layoutValue = (furn) => { let h = 0; for (const k in furn) { const pc = pieceBy[k]; if (!pc) continue; for (let t = 0; t < furn[k]; t++) h += worth(k, t, st, cat, O).h; } return h; };
@@ -11421,12 +11457,12 @@ function officeToolsInit() {   // v9: save code and this run's log from the Offi
     const floorsDone = [2, 3, 4].filter(f => { const rs = cat.rooms.filter(r => r.floor === f && !r.soon); return O.v112 && rs.length && rs.every(r => opened[r.id]); }).length;
     const freeUsed = P.ev.filter(e => e.e === "office" && /^redecorate/.test(e.what || "") && e.free).length + ((P.start && P.start.freeUsed) || 0);
     const free = Math.max(0, floorsDone - freeUsed) > 0, fee = free ? 0 : (cat.respecFee != null ? cat.respecFee : 0.2);
-    let S2 = spend(kept, O.pts + Math.floor(owned * (1 - fee))), vInc = layoutValue(S1.furn), vRe = layoutValue(S2.furn);
+    let S2 = spendBest(kept, O.pts + Math.floor(owned * (1 - fee))), vInc = layoutValue(S1.furn) + (saving ? saving.h : 0), vRe = layoutValue(S2.furn);   // Dec 8: a piece being saved for counts on the building-on side (it arrives next promotion)
     if (vRe <= vInc) { S2 = S1; vRe = vInc; }   // building on is always one way to rebuild
     const diff = []; const keys = new Set([...Object.keys(S1.furn), ...Object.keys(S2.furn)]);
     for (const k of keys) { const a = S1.furn[k] || 0, b = S2.furn[k] || 0; if (a !== b) diff.push({ key: k, name: pieceBy[k] ? pieceBy[k].name : k, room: pieceBy[k] ? pieceBy[k].room : "", from: a, to: b }); }
     const rebuild = { points: O.pts + Math.floor(owned * (1 - fee)), refund: owned, valueBuild: vInc, valueRebuild: vRe, gain: vRe - vInc, diff, left: S2.pts, fee, free, floorsDone };
-    return { P: { r: P.r, promo: P.promo, sup: P.sup, v: P.v, hasStart: !!P.start, hasEnd: !!P.end }, st, O, probs, notes: notes(st), keyRooms: keyRooms.map(k => ({ id: k.room.id, name: k.room.name, floor: k.room.floor, h: k.h, why: k.why })), keysUsed: keysUsed.map(k => k.room.id), buys, left: pts, rank, rebuild, saved: buys.reduce((a, b) => a + b.h, 0) + keysUsed.reduce((a, k) => a + (k.room.jb ? k.h : 0), 0) };
+    return { P: { r: P.r, promo: P.promo, sup: P.sup, v: P.v, hasStart: !!P.start, hasEnd: !!P.end }, st, O, probs, notes: notes(st), keyRooms: keyRooms.map(k => ({ id: k.room.id, name: k.room.name, floor: k.room.floor, h: k.h, why: k.why })), keysUsed: keysUsed.map(k => k.room.id), buys, left: pts, saving, rank, rebuild, saved: buys.reduce((a, b) => a + b.h, 0) + keysUsed.reduce((a, k) => a + (k.room.jb ? k.h : 0), 0) };
   }
 
   const pc = (x) => Math.round(x * 100) + "%";
@@ -11468,6 +11504,7 @@ function sbReview(got, c, prev) {   // at the promotion, before the points are a
   const sg = { promo: O.promos + 1, probs: out.probs.map(p => ({ title: p.title, ev: p.ev })), notes: out.notes.slice(),
     keys: out.keysUsed.slice(), keyRooms: out.keyRooms.slice(0, 4).map(k => ({ id: k.id, h: +k.h.toFixed(2), why: k.why })),
     buys: out.buys.map(b => ({ key: b.key, tier: b.tier, cost: b.cost, h: +b.h.toFixed(2) })), left: out.left, saved: +out.saved.toFixed(2),
+    saving: out.saving ? { key: out.saving.key, tier: out.saving.tier, cost: out.saving.cost, h: +out.saving.h.toFixed(2) } : null,
     rebuild: { gain: +out.rebuild.gain.toFixed(2), n: out.rebuild.diff.length, free: !!out.rebuild.free, diff: out.rebuild.diff.map(d => [d.key, d.from, d.to]) },   // Dec 8: what a rebuild would change, for the Office to show
     unmeasured: [...new Set(out.rank.filter(e => e.unmeasured).map(e => e.key))],
     hours: +st.hours.toFixed(2), cut, base: +base.toFixed(2), pred: +(out.saved * (st.hours ? base / st.hours : 1)).toFixed(2) };
@@ -11543,7 +11580,7 @@ function sbHTML(O) {
     ${sg.probs.length ? `<ul class="of-sbp">${sg.probs.map(p => `<li><b>${escHtml(p.title)}</b> <span class="sub">${escHtml(p.ev)}</span></li>`).join("")}</ul>` : `<p class="note">No problems found.</p>`}
     ${sg.keys.length ? `<p class="note"><b>Key:</b> ${sg.keys.map(k => escHtml(nm(k))).join(", ")}${sg.keyRooms[0] ? ` <span class="sub">(${escHtml(sg.keyRooms[0].why)})</span>` : ""}</p>` : ""}
     ${buys ? `<table class="of-runs"><tr><th>Buy</th><th>Points</th><th>Saves</th></tr>${buys}</table>` : `<p class="note">Nothing worth buying.</p>`}
-    <p class="note">${sg.left} points left over. ${sg.rebuild.gain > 0.25 && sg.rebuild.n ? `A rebuild looks ${sg.rebuild.gain.toFixed(1)} h better${sg.rebuild.diff ? ` (${sg.rebuild.diff.map(([k, a, b]) => `${(PIECE_BY[k] || { name: k }).name} ${a}→${b}`).join(", ")})` : ""}.` : "Building on beats a rebuild."} ${sg.notes.map(escHtml).join(" ")}</p>${ck}</details>`;
+    <p class="note">${sg.saving ? `Saving up for ${(PIECE_BY[sg.saving.key] || { name: sg.saving.key }).name} tier ${sg.saving.tier} (${sg.saving.cost} points, about ${sg.saving.h} h a run): it should be affordable next promotion. ` : ""}${sg.left} points left over. ${sg.rebuild.gain > 0.25 && sg.rebuild.n ? `A rebuild looks ${sg.rebuild.gain.toFixed(1)} h better${sg.rebuild.diff ? ` (${sg.rebuild.diff.map(([k, a, b]) => `${(PIECE_BY[k] || { name: k }).name} ${a}→${b}`).join(", ")})` : ""}.` : "Building on beats a rebuild."} ${sg.notes.map(escHtml).join(" ")}</p>${ck}</details>`;
 }
 // Dec 4/5 (James): live tables shouldn't jump about as their numbers change, or flicker when they're redrawn. Each table's
 // columns are fixed the moment it's drawn (before the screen updates), at the widest each column has been, remembered per
