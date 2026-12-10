@@ -23,6 +23,10 @@
   --panel-2: #44484f;   /* was #222731 */
   --line: #555a63;      /* was #2e3440 */
   --fg: #eceef1;
+  --th-bg: #0c0d0f;     /* table header row */
+  --th-fg: #e8e6df;
+  --row-a: #3f4248;     /* table rows, alternating */
+  --row-b: #33363b;
   --muted: #b3b9c2;     /* lifted from #8d95a3 so it reads on grey */
   --accent: #9fd3ff;
   --warn: #f2b45a;
@@ -36,9 +40,13 @@
 }
 * { box-sizing: border-box; }
 /* Dec 10 (James): every table: black header row, body rows in alternating shades. Zero-specificity, so any table's own colours still win. */
-:where(table) > :where(thead) > :where(tr) > :where(th, td) { background: #0c0d0f; color: #e8e6df; }
-:where(table) > :where(tbody) > :where(tr:nth-child(odd)) > :where(th, td) { background: rgba(255, 255, 255, 0.05); }
-:where(table) > :where(tbody) > :where(tr:nth-child(even)) > :where(th, td) { background: rgba(0, 0, 0, 0.16); }
+:where(table) > :where(thead) > :where(tr) > :where(th, td) { background: var(--th-bg); color: var(--th-fg); }
+:where(table) > :where(tbody) > :where(tr:nth-child(odd)) > :where(th, td) { background: var(--row-a); }
+:where(table) > :where(tbody) > :where(tr:nth-child(even)) > :where(th, td) { background: var(--row-b); }
+.themegrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px 14px; margin: 8px 0; }
+.themegrid label { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; }
+.themegrid input[type=color] { width: 34px; height: 26px; padding: 0; border: 1px solid var(--line); background: none; border-radius: 4px; }
+.themewarn { color: var(--warn); }
 [hidden] { display: none !important; }   /* hidden rows and panes stay hidden even when their class sets a display */
 html, body { background: var(--bg); color: var(--fg); }
 body {
@@ -1152,6 +1160,14 @@ table.kvt td.n { text-align: left; }
       <input type="range" id="musicVol" min="0" max="100" step="5" aria-label="Music volume">
       <button class="btn" id="mMusicNext">Next track</button>
       <span class="note" id="musicNow"></span></div>
+    <details class="musicpick" id="themeBox"><summary>Colour theme <span class="note" id="themeNow"></span></summary>
+      <p class="note">Pick a starting theme, then change any colour; you see it as you go. <b>Save for this slot</b> gives this save its own theme. <b>Save as default</b> sets the theme every slot without its own uses (and the title screen). Close the menu without saving and it goes back.</p>
+      <div class="zoomrow"><label for="themePreset">Start from</label> <select id="themePreset"></select></div>
+      <div class="themegrid" id="themeGrid"></div>
+      <p class="note themewarn" id="themeWarn"></p>
+      <div class="foot-btns"><button class="btn" id="themeSaveSlot">Save for this slot</button><button class="btn" id="themeSaveDef">Save as default</button><button class="btn" id="themeClearSlot">This slot uses the default</button></div>
+      <div class="zoomrow"><label for="themeCode">Theme code</label> <input id="themeCode" style="width:min(420px,60vw)" placeholder="paste a theme code to try it"> <button class="btn" id="themeCopy">Copy</button> <button class="btn" id="themeApply">Try it</button></div>
+    </details>
     <details class="musicpick"><summary>Music rotation <span class="note" id="musicRotN"></span></summary>
       <p class="note">Tick the tracks you want in the rotation while you play. At least one stays on. The contract-complete card and the orientation tape keep their own tunes.</p>
       <div class="musicgrid" id="musicPick"></div>
@@ -8194,6 +8210,54 @@ const store = {
 };
 const SLOT_N = 9, SLOTS = Array.from({ length: SLOT_N }, (_, i) => i + 1);   // Nov 18: nine save slots (was three)
 let curSlot = 0, inGame = false;
+// Dec 10 (James): colour themes. Each slot can keep its own; a slot without one uses the device default (which also colours the title screen).
+const THEME_KEYS = [["bg", "Background"], ["panel", "Panels"], ["panel-2", "Raised panels"], ["line", "Lines and borders"], ["fg", "Text"], ["muted", "Faint text"],
+  ["accent", "Accent"], ["gold", "Gold"], ["good", "Good news"], ["warn", "Warnings"], ["th-bg", "Table headers"], ["th-fg", "Table header text"], ["row-a", "Table rows A"], ["row-b", "Table rows B"]];
+const THEME_PRESETS = {
+  "Moon grey": { bg: "#33363b", panel: "#3b3e44", "panel-2": "#44484f", line: "#555a63", fg: "#eceef1", muted: "#b3b9c2", accent: "#9fd3ff", gold: "#e8c15a", good: "#7fd6a2", warn: "#f2b45a", "th-bg": "#0c0d0f", "th-fg": "#e8e6df", "row-a": "#3f4248", "row-b": "#33363b" },
+  "Midnight (the old look)": { bg: "#14171c", panel: "#1b1f26", "panel-2": "#222731", line: "#2e3440", fg: "#e4e7ec", muted: "#8d95a3", accent: "#9fd3ff", gold: "#e8c15a", good: "#7fd6a2", warn: "#f2b45a", "th-bg": "#08090b", "th-fg": "#e4e7ec", "row-a": "#20242c", "row-b": "#181b21" },
+  "Mars": { bg: "#3a2622", panel: "#46302b", "panel-2": "#533a33", line: "#6b4a41", fg: "#f3e9e4", muted: "#cdb7ae", accent: "#ffb38a", gold: "#f0c45c", good: "#9fd99b", warn: "#ffcf6b", "th-bg": "#1a0f0c", "th-fg": "#f3e9e4", "row-a": "#4e352f", "row-b": "#3f2a25" },
+  "High contrast": { bg: "#000000", panel: "#0d0d0d", "panel-2": "#1a1a1a", line: "#8a8a8a", fg: "#ffffff", muted: "#dddddd", accent: "#66d9ff", gold: "#ffd84a", good: "#6dff9c", warn: "#ffb347", "th-bg": "#000000", "th-fg": "#ffff66", "row-a": "#1c1c1c", "row-b": "#000000" },
+};
+const THEME_DEF = THEME_PRESETS["Moon grey"];
+const themeRead = (k) => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v && typeof v === "object" ? v : null; } catch (e) { return null; } };
+const themeSlotKey = (n) => "siftshift-theme-slot" + n;
+function themeSaved(slot) { return Object.assign({}, THEME_DEF, themeRead("siftshift-theme") || {}, (slot && themeRead(themeSlotKey(slot))) || {}); }
+function themeSet(t) { const r = document.documentElement.style; for (const [k] of THEME_KEYS) if (/^#[0-9a-f]{6}$/i.test(t[k] || "")) r.setProperty("--" + k, t[k]); }
+let themeEdit = null;   // the theme being edited in the Menu (not saved yet)
+function themeApply() { themeEdit = null; themeSet(themeSaved(inGame ? curSlot : 0)); }
+function themeLum(h) { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; }
+const themeCR = (a, b) => { const x = themeLum(a), y = themeLum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+function themeUI() {
+  const grid = document.getElementById("themeGrid"); if (!grid) return;
+  const t = themeEdit || themeSaved(inGame ? curSlot : 0);
+  const own = inGame && curSlot && themeRead(themeSlotKey(curSlot));
+  document.getElementById("themeNow").textContent = inGame && curSlot ? (own ? `(slot ${curSlot} has its own)` : "(this slot uses the default)") : "(the default)";
+  const ps = document.getElementById("themePreset"); if (!ps.children.length) ps.innerHTML = `<option value="">—</option>` + Object.keys(THEME_PRESETS).map(n => `<option>${n}</option>`).join("");
+  grid.innerHTML = THEME_KEYS.map(([k, n]) => `<label><input type="color" data-tk="${k}" value="${t[k]}"> ${n}</label>`).join("");
+  const w = [];
+  if (themeCR(t.fg, t.bg) < 4.5 || themeCR(t.fg, t.panel) < 4.5) w.push("Text may be hard to read on the background or panels.");
+  if (themeCR(t.muted, t.panel) < 3) w.push("Faint text may be too faint on the panels.");
+  if (themeCR(t["th-fg"], t["th-bg"]) < 4.5) w.push("Table header text may be hard to read.");
+  if (themeCR(t.fg, t["row-a"]) < 4.5 || themeCR(t.fg, t["row-b"]) < 4.5) w.push("Text may be hard to read on the table rows.");
+  document.getElementById("themeWarn").textContent = w.join(" ");
+  document.getElementById("themeClearSlot").hidden = !(inGame && curSlot);
+  document.getElementById("themeSaveSlot").hidden = !(inGame && curSlot);
+  document.getElementById("themeCode").value = "TH1:" + btoa(JSON.stringify(t));
+}
+function themeInit() {
+  const box = document.getElementById("themeBox"); if (!box) return;
+  box.addEventListener("toggle", () => { if (box.open) themeUI(); });
+  document.getElementById("themeGrid").addEventListener("input", (e) => { const k = e.target.dataset.tk; if (!k) return;
+    themeEdit = Object.assign({}, themeEdit || themeSaved(inGame ? curSlot : 0), { [k]: e.target.value }); themeSet(themeEdit); themeUI(); });
+  document.getElementById("themePreset").addEventListener("change", (e) => { const p = THEME_PRESETS[e.target.value]; if (!p) return; themeEdit = Object.assign({}, p); themeSet(themeEdit); themeUI(); e.target.value = ""; });
+  document.getElementById("themeSaveSlot").addEventListener("click", () => { if (!(inGame && curSlot)) return; try { localStorage.setItem(themeSlotKey(curSlot), JSON.stringify(themeEdit || themeSaved(curSlot))); } catch (e) {} themeApply(); themeUI(); toast(`Theme saved for slot ${curSlot}.`); });
+  document.getElementById("themeSaveDef").addEventListener("click", () => { const t = themeEdit || themeSaved(inGame ? curSlot : 0); try { localStorage.setItem("siftshift-theme", JSON.stringify(t)); } catch (e) {} themeApply(); themeUI(); toast("Theme saved as the default."); });
+  document.getElementById("themeClearSlot").addEventListener("click", () => { try { localStorage.removeItem(themeSlotKey(curSlot)); } catch (e) {} themeApply(); themeUI(); toast(`Slot ${curSlot} uses the default theme now.`); });
+  document.getElementById("themeCopy").addEventListener("click", () => { const v = document.getElementById("themeCode").value; try { navigator.clipboard.writeText(v); toast("Theme code copied."); } catch (e) { document.getElementById("themeCode").select(); } });
+  document.getElementById("themeApply").addEventListener("click", () => { const m = /TH1:([A-Za-z0-9+/=]+)/.exec(document.getElementById("themeCode").value.trim());
+    try { const t = JSON.parse(atob(m[1])); themeEdit = Object.assign({}, THEME_DEF, t); themeSet(themeEdit); themeUI(); toast("Theme loaded: save it to keep it."); } catch (e) { toast("That isn't a theme code."); } });
+}
 function copySlot(from, to) {   // Nov 18: a slot copied to another, to try something two ways from the same point. The copy gets its own run id (its log lines stay apart) and remembers where it came from.
   if (from === to) return false;
   if (from === curSlot && inGame) save();
@@ -8412,7 +8476,7 @@ function wire() {
   ab.addEventListener("click", () => { autoplay = !autoplay; syncAutoBtn(); save(); });
   // in-game menu
   const mb = document.getElementById("menuBtn"), mbox = document.getElementById("menuBox");
-  const setMenu = (open) => { mbox.hidden = !open; mb.setAttribute("aria-expanded", String(open));
+  const setMenu = (open) => { mbox.hidden = !open; mb.setAttribute("aria-expanded", String(open)); if (!open && themeEdit) themeApply();   /* unsaved theme edits go back */
     if (open) document.getElementById("menuNote").textContent = `Slot ${curSlot} · contract ${S.contract.n + 1}, map ${S.map} · played ${fmtTime(S.playTime || 0)}. The game saves itself every few seconds.`; };
   mb.addEventListener("click", () => setMenu(mbox.hidden));
   const achBox = document.getElementById("achBox");
@@ -10705,6 +10769,7 @@ function wireMusic() {
   document.getElementById("musicBtn").addEventListener("click", () => GameMusic.setOn(!GameMusic.on));
   document.getElementById("mMusicOn").addEventListener("click", () => GameMusic.setOn(!GameMusic.on));
   document.getElementById("mMusicNext").addEventListener("click", () => GameMusic.next());
+  try { themeInit(); themeApply(); } catch (e) {}   // Dec 10: colour themes
   document.getElementById("musicAll").addEventListener("click", () => GameMusic.setRotation(GameMusic.tracks.map((_, k) => k)));
   document.getElementById("musicDef").addEventListener("click", () => GameMusic.setRotation(GameMusic.rotationDefault));
   document.getElementById("musicVol").addEventListener("input", (e) => GameMusic.setVol(+e.target.value / 100));
@@ -10731,6 +10796,7 @@ const ALPHA_TEST = true, BUILD_DATE = "2026-11-03";
 let alphaSeen = false;
 try { alphaSeen = localStorage.getItem("siftshift-alpha-hide") === "1"; } catch (e) {}   // "Do not show again" (desktop app or this browser)
 function showTitle(mode = "main", slot = 0) {
+  try { const was = inGame; inGame = false; themeApply(); inGame = was; } catch (e) {}   // the title screen wears the default theme
   if (officeBreak) { try { officeBetween(false); } catch (e) {} }   // Nov 18: the title screen is never under the Office
   if (mode === "main" && ALPHA_TEST && !alphaSeen) mode = "alpha";
   setPaused(true);
@@ -10904,7 +10970,7 @@ function resetRuntime() {
 }
 let newSup = "";
 function startNew(slot, auto, settings) {
-  curSlot = slot;
+  curSlot = slot; inGame = true; try { themeApply(); } catch (e) {}
   S = newState(); S.auto = Object.assign(autoDefaults(), settings); S.autoplayOn = auto; S.ach = achNew(); S.runId = newRid(); S.logMoved = 1;
   S.sup = String(newSup || "").trim().slice(0, 24); try { if (S.sup) localStorage.setItem("siftshift-sup", S.sup); } catch (e) {}
   resetRuntime(); freshRun(); report("start");
@@ -10914,7 +10980,7 @@ function startNew(slot, auto, settings) {
 }
 function loadSlot(n) {
   const r = store.read(n); if (!r || !r.state) return;
-  curSlot = n; inGame = true;
+  curSlot = n; inGame = true; try { themeApply(); } catch (e) {}
   resetRuntime(); applyLoaded({ state: r.state });
   enterGame();
   if (S.office && S.office.between) { officeBetween(true); return; }   // v8: left between runs: back to the Office
