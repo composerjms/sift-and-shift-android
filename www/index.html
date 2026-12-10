@@ -2682,7 +2682,7 @@ const TUT_WHEN = {
   2: () => UPS.some(u => u.id && u.id !== "contract" && u.cost && (!u.show || u.show()) && u.cost() > 0 && afford(u.cost())),
   3: () => unlocked("rake"), 4: () => anyLab(), 5: () => contractReady(), 6: () => W > 10 || H > 10, 7: () => S.bases >= 2,
   8: () => S.tools.some(t => t.star >= 2),   /* crew start at 1★ */ 9: () => unlocked("canister"), 10: () => unlocked("mop"),
-  11: () => ["single", "rake"].some(ty => S.tools.filter(t => t.type === ty && t.star >= fuseReq()).length >= 2),
+  11: () => ["single", "rake"].some(ty => S.tools.filter(t => t.type === ty && t.star >= fuseNeed(t)).length >= 2),
   12: () => S.tools.some(t => t.type === "multi" && t.level >= 10),
   13: () => !!(S.mg && S.mg.unlocked), 14: () => masonOpen(), 15: () => housesDone() > 0, 16: () => contractsSigned() >= 12,
   17: () => crossOpen(), 18: () => (S.contract ? S.contract.n + 1 : 1) >= BAL.xchgFrom, 19: () => !!siteQuirk(),
@@ -2754,7 +2754,7 @@ function addTool(type) {
     if (!S.shed) return null;
     t.base = -1; t.loc = "shed"; t.x = SHED.x; t.y = SHED.y;
   } else { t.loc = S.phase === "recall" ? "docked" : "field"; spawnPos(t); }
-  if (!isG(t)) { const v = vetDoorStar(type); if (v > t.star) t.star = v; }   // door 4: veteran crew
+  if (!isG(t)) { const v = vetDoorStar(type); if (v > t.star) { t.star = v; t.vetStart = v; } }   // door 4: veteran crew
   S.tools.push(t);
   boardVer++;
   return t;
@@ -3635,7 +3635,9 @@ function stepOrder() {
 //   Tier 1: base crew (sweepers, rakes, crossroads) are hired at 50% of their type's highest.
 //   Tier 2: the fused types (super sweepers, super rakes, multi-tools, interchanges, combines) also start at 25% of theirs when they're made.
 // Door 3, shallower sites: 10% fewer layers per map a tier, and the dirt sells for 1/(1 − that) more, so a map earns the same money and XP.
-const DOORS = { wind: { from: 16, tiers: 5, per: 0.15 }, pair: { from: 17, tiers: 4, per: 0.20 }, shallow: { from: 18, tiers: 3, per: 0.10 }, vet: { from: 19, tiers: 2, base: 0.5, fused: 0.25 } };
+const DOORS = { wind: { from: 16, tiers: 5, per: 0.15 }, pair: { from: 17, tiers: 4, per: 0.20 }, shallow: { from: 18, tiers: 3, per: 0.10 }, vet: { from: 19, tiers: 2, base: 0.5, fused: 0.25, fuseGap: 5 } };
+// a veteran has to gain fuseGap stars past where it started before it can fuse (James: starting at 27★ means fusing from 32★)
+const fuseNeed = (t) => t && t.vetStart ? Math.max(fuseReq(), t.vetStart + DOORS.vet.fuseGap) : fuseReq();
 const VET_BASE = ["single", "rake", "cross"];
 function vetDoorStar(type) {
   const t = doorTier("vet"), L = (S.office && S.office.lastStars) || null; if (!t || !L || L.lo != null || !L[type]) return 1;
@@ -4019,7 +4021,7 @@ const UPS = [
     max: () => countType("rake") >= ownCap(), can: () => unlocked("rake") ? roomFor("rake") : `Unlocks once you own ${BAL.rakeUnlock} sweepers (${countType("single")}/${BAL.rakeUnlock})`, buy: () => { addTool("rake"); needCrewRebuild = true; } },
   { id: "crossHire", show: () => crossOpen(), name: "Hire crossroad", desc: () => `Adds a crossroad (1 slot). It works a + of 5 cells: levels them until they match, then digs them down together. Where a + won't fit it takes a straight line. At ${fuseReq()}★ with its attachment, two crossroads fuse into an interchange (from contract ${BAL.xchgFrom}).`,
     lvl: () => `${countType("cross")} / ${ownCap()} owned`, cost: () => hireCost("cross"),
-    max: () => countType("cross") >= ownCap(), can: () => roomFor("cross"), buy: () => { const t = addTool("cross"); if (t) t.star = Math.max(vetStar(), vetDoorStar("cross")); firstTime("Hire crossroad"); needCrewRebuild = true; } },
+    max: () => countType("cross") >= ownCap(), can: () => roomFor("cross"), buy: () => { const t = addTool("cross"); if (t) { const v = vetDoorStar("cross"); t.star = Math.max(vetStar(), v); if (v > 1 && t.star === v) t.vetStart = v; } firstTime("Hire crossroad"); needCrewRebuild = true; } },
   { sec: "Bases" },
   { id: "base", name: "Build base", desc: () => `Opens the ${BASES[S.bases] ? BASES[S.bases].name.toLowerCase() : ""} base: ${BAL.perBase} primary slots${auxSlots() ? ` + ${auxSlots()} auxiliary` : ""}, plus a free Gleaner (Gleaners take no slot). Multi-tools take ${BAL.multiSlots} slots; every other tool takes 1.`,
     lvl: () => `${S.bases} / 4 · ${S.bases * perBase() - freeSlots()}/${S.bases * perBase()} slots used`, cost: () => BAL.cost.base[S.bases - 1], max: () => S.bases >= 4, can: () => unlocked("base") || "Unlocks when your first base is full",
@@ -4108,7 +4110,7 @@ const slotsBought = () => { let n = 0; for (const t of S.tools) if (t.base >= 0 
 const hireCount = () => BAL.hireBy === "bought" ? slotsBought() : slotsUsed();
 const hireCost = (ty) => geo(BAL.cost.single, Math.max(0, hireCount() - 1)) * (BAL.hirePrice[ty] || 1) * achHire();
 const slotsUsed = () => { let n = 0; for (let b = 0; b < S.bases; b++) n += baseCount(b); return n; };
-const fusable = (type = "single") => S.tools.filter(t => t.type === type && t.star >= fuseReq() && hasAtt(t));   // needs its attachment
+const fusable = (type = "single") => S.tools.filter(t => t.type === type && t.star >= fuseNeed(t) && hasAtt(t));   // needs its attachment
 // what two tier-1 tools fuse into
 function recipe(a, b) {
   const k = [a.type, b.type].sort().join("+");
@@ -4119,7 +4121,7 @@ function recipe(a, b) {
 function fuse(a, b) {
   if (!a || !b || a === b) return null;
   const rtype = recipe(a, b);
-  if (!rtype || !S.up.mop || a.star < fuseReq() || b.star < fuseReq() || !hasAtt(a) || !hasAtt(b)) return null;   // Mop-up owned; both at the fusion star, both with attachments
+  if (!rtype || !S.up.mop || a.star < fuseNeed(a) || b.star < fuseNeed(b) || !hasAtt(a) || !hasAtt(b)) return null;   // Mop-up owned; both at the fusion star, both with attachments
   // choose a base: a's base, then b's, then any, counting the 2 slots the pair frees up
   const freed = (base) => (a.base === base ? 1 : 0) + (b.base === base ? 1 : 0);
   if (rtype === "combine" && countType("combine") >= S.bases) return null;   // one per base: every built base already has one
@@ -4145,7 +4147,7 @@ function fuse(a, b) {
   };
   if (isX(m)) m.star = vetStar();   // v7: the late crew arrives experienced
   { const k = oc().photo; if (k) m.star = Math.max(m.star, Math.floor(k * (a.star + b.star) / 2)); }   // v8 Team photo: keeps a share of the parts' stars
-  m.star = Math.max(m.star, vetDoorStar(rtype));   // door 4, tier 2: fused types start at a share of last promotion's best
+  { const v = vetDoorStar(rtype); if (v > m.star) { m.star = v; m.vetStart = v; } }   // door 4, tier 2: fused types start at a share of last promotion's best
   if (rtype === "multi") Object.assign(m, { atts: { roller: 1, comb: 1, drag: 0 }, activeAtt: "comb", salesSinceSwap: BAL.swapSales });   // inherits both attachments
   else m.att = 1;   // the two attachments fuse into the upgraded one
   if (home < 0) { m.loc = "shed"; m.x = SHED.x; m.y = SHED.y; }
@@ -4626,7 +4628,7 @@ function prestige(t) {
   if (t.base < 0 || !canPrestige(t)) return false;
   t.star++; t.level = 1; t.xp = 0; t.points = 0; t.perkPts = 0; t.spec = {};
   for (const n of [2, 3, 5, 10, 15, 20]) if (t.star === n) firstTime(`first ${n}★ unit`);
-  if ((t.type === "single" || isR(t)) && t.star === fuseReq()) needCrewRebuild = true;
+  if ((t.type === "single" || isR(t)) && t.star === fuseNeed(t)) needCrewRebuild = true;
   boardVer++;
   toast(`${shown(t)} prestiged to ${t.star}★. Dig speed now ×${Math.pow(starSp(t), t.star - 1).toFixed(2)}, ${[0, 3, 5, 8].includes(t.star % 10) ? " Swift gained +1 max rank." : ""}`);
   return true;
@@ -4731,7 +4733,7 @@ function updateCrew() {
 // ---------- autoplay (testing) ----------
 let autoplay = false;
 // endgame starts once any sweeper or rake reaches the fusion star (or anything has been fused)
-const endgamePhase = () => S.fused > 0 || S.tools.some(t => (t.type === "single" || t.type === "rake") && t.star >= fuseReq());
+const endgamePhase = () => S.fused > 0 || S.tools.some(t => (t.type === "single" || t.type === "rake") && t.star >= fuseNeed(t));
 // fusions still needed to reach the endgame target
 // autoplay's endgame target. The settings are a ratio (parts of the four bases' slots); this turns them into counts
 // for the slots there are right now, which keep growing with maps and contracts. Whole tools only, never over the room.
@@ -5004,7 +5006,7 @@ function buyOptions() {
         g = act.reduce((a, t) => { const sh = (BAL.syn.recv[t.type] || {})[k] || 0; return a + r(t) * sh * per / (1 + synBonus(t)); }, 0) * price; break;
       }
       case "mop": {   // worth a little on its own; a must-have once a tool is close to the fusion star (fusion needs it)
-        const nearFuse = S.tools.some(t => (t.type === "single" || t.type === "rake") && t.star >= fuseReq() - 1);
+        const nearFuse = S.tools.some(t => (t.type === "single" || t.type === "rake") && t.star >= fuseNeed(t) - 1);
         g = dirt * (nearFuse ? 1 : 0.05) * price; break;
       }
       case "fuse": { const P = pendingFusions(); g = (P.m + P.ss + P.sr) > 0 ? dirt * 0.15 * price : 0; break; }
@@ -5025,7 +5027,7 @@ function buyOptions() {
     let g = 0;
     // a sweeper or rake ready to fuse needs its attachment first: treat that as top priority
     const P = pendingFusions();
-    const needForFusion = t.star >= fuseReq() && ((t.type === "single" && (P.m || P.ss)) || (t.type === "rake" && (P.m || P.sr)));
+    const needForFusion = t.star >= fuseNeed(t) && ((t.type === "single" && (P.m || P.ss)) || (t.type === "rake" && (P.m || P.sr)));
     if (isG(t)) g = dirt * price * (0.03 + pressure * 0.5) / Math.max(1, S.bases);
     else if (isR(t)) g = r(t) * share("rake", ["rake"]) * (1 - 1 / BAL.combMult) * price;
     else if (t.type === "single") g = dirt * price * pressure * 0.25 / Math.max(1, sw.length);
@@ -5306,7 +5308,7 @@ function updateStats() {
         <details class="st-sec" data-sec="recent"><summary>Recent maps</summary><div data-part="recent"></div></details>
         <details class="st-sec" data-sec="hist"><summary>Contract history</summary><div data-part="hist"></div></details>
         <details class="st-sec" data-sec="spill"><summary>Spill per map</summary><div data-part="spill"></div></details>
-        <details class="st-sec" data-sec="admsw" open><summary>Testing switches</summary><div class="zoomrow"><label class="chk"><input type="checkbox" id="doorsChk"> Hallway doors (test)</label> <span class="note">free, one tier each promotion: 1 Faster wind-down from promotion 16 (5 tiers, −15% recall each), 2 Paired crew from promotion 17 (4 tiers, a benched helper lends 20% of its dig speed each), 3 Shallower sites from promotion 18 (3 tiers, 10% fewer layers each, dirt worth more to match), 4 Veteran crew from promotion 19 (2 tiers: sweepers, rakes and crossroads hired at 50% of their type's best star last promotion; then fused types also start at 25% of theirs). Logged on every map.</span></div><div class="zoomrow"><label>Autoplay speed <select id="admSpeedSel"><option value="auto">Auto: as fast as this computer allows</option><option value="stage">Auto, capped by promotion (test): at most 1× p0–2, 5× p3–5, 10× p6–8, 15× p9–11, 20× p12+</option><option value="promo">Auto, capped at the promotion number (test): at most 1× p0–1, then p2 2×, p6 6×, p12 12×…</option><option value="1">1×: normal pace (autoplay decides, nothing sped up)</option>${[5, 10, 15, 20, 25, 50, 100, 200].map(v => `<option value="${v}">Fixed ${v}×</option>`).join("")}</select></label> <span class="note">admin only: a fixed speed for tests; players get Auto</span></div>${ADMIN_AP.map(k => `<div class="zoomrow"><label>${AUTO_OPTS[k].label} <select data-admap="${k}">${AUTO_OPTS[k].opts.map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select></label></div>`).join("")}<div id="admMoveHere"></div></details>
+        <details class="st-sec" data-sec="admsw" open><summary>Testing switches</summary><div class="zoomrow"><label class="chk"><input type="checkbox" id="doorsChk"> Hallway doors (test)</label> <span class="note">free, one tier each promotion: 1 Faster wind-down from promotion 16 (5 tiers, −15% recall each), 2 Paired crew from promotion 17 (4 tiers, a benched helper lends 20% of its dig speed each), 3 Shallower sites from promotion 18 (3 tiers, 10% fewer layers each, dirt worth more to match), 4 Veteran crew from promotion 19 (2 tiers: sweepers, rakes and crossroads hired at 50% of their type's best star last promotion; then fused types also start at 25% of theirs; a veteran fuses only after gaining 5 stars past its start). Logged on every map.</span></div><div class="zoomrow"><label>Autoplay speed <select id="admSpeedSel"><option value="auto">Auto: as fast as this computer allows</option><option value="stage">Auto, capped by promotion (test): at most 1× p0–2, 5× p3–5, 10× p6–8, 15× p9–11, 20× p12+</option><option value="promo">Auto, capped at the promotion number (test): at most 1× p0–1, then p2 2×, p6 6×, p12 12×…</option><option value="1">1×: normal pace (autoplay decides, nothing sped up)</option>${[5, 10, 15, 20, 25, 50, 100, 200].map(v => `<option value="${v}">Fixed ${v}×</option>`).join("")}</select></label> <span class="note">admin only: a fixed speed for tests; players get Auto</span></div>${ADMIN_AP.map(k => `<div class="zoomrow"><label>${AUTO_OPTS[k].label} <select data-admap="${k}">${AUTO_OPTS[k].opts.map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select></label></div>`).join("")}<div id="admMoveHere"></div></details>
         <details class="st-sec" data-sec="steady" open><summary>Steady table columns</summary><label class="chk"><input type="checkbox" id="steadyChk"> Keep table columns from shifting as numbers change</label><p class="note">On by default. Turn it off to test whether it costs speed on this computer.</p></details>
         <details class="st-sec" data-sec="sbox" open><summary>Suggestion Box</summary><label class="chk"><input type="checkbox" id="sbChk"> Record each run and review it at the promotion (shown in the Office between runs)</label><p class="note">Keeps one short row per map in the save while it's on. The Office setting “Buy what the Suggestion Box suggests” records whether this is on or not.</p></details>
         <details class="st-sec" data-sec="pbar" open><summary>Promotion progress bar</summary><label class="chk"><input type="checkbox" id="promoBarChk"> Show how far through this promotion you are, in the header</label><p class="note">Counts maps: the maps each signed contract actually took, the rest at their opening map (plus this run's average extra maps before signing), the cap contract, and the overtime your autoplay setting will dig.</p></details>
