@@ -655,6 +655,10 @@ select {
 .spec button { padding: 2px 9px; }
 .tool-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-family: var(--f-mono); font-size: 0.78rem; color: var(--muted); }
 
+/* Dec 10 (James): Menu and Autoplay setup take over the board and side panel as their own screen; the status column stays */
+body.alt-screen .main > .board-col, body.alt-screen .main > .panel { visibility: hidden; }
+.main > .savebox.alt { grid-column: 1 / -1; grid-row: 1; align-self: stretch; overflow-y: auto; z-index: 5; align-content: start; }
+body.rd-left .main > .savebox.alt { grid-column: 2 / -1; }
 .savebox { background: var(--panel); border: 1px solid var(--gold); border-radius: 8px; padding: 12px 14px; display: grid; gap: 8px; }
 .savehead { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .savehead h2 { margin: 0; font-family: var(--f-display); font-size: 1rem; letter-spacing: 0.04em; text-transform: uppercase; }
@@ -8210,6 +8214,22 @@ const store = {
 };
 const SLOT_N = 9, SLOTS = Array.from({ length: SLOT_N }, (_, i) => i + 1);   // Nov 18: nine save slots (was three)
 let curSlot = 0, inGame = false;
+// Dec 10 (James): open the Menu or Autoplay setup as a screen of its own over the board and the side panel (not on phones)
+const altHome = new Map();
+function altScreen(box, open) {
+  if (!box) return; const main = document.querySelector(".main"); if (!main) return;
+  if (open && !document.body.classList.contains("phone")) {
+    for (const [b] of altHome) if (b !== box) altScreen(b, false);
+    if (!altHome.has(box)) altHome.set(box, [box.parentNode, box.nextSibling]);
+    const bc = main.querySelector(".board-col"), pn = main.querySelector(".panel");
+    box.style.maxHeight = Math.max(bc ? bc.offsetHeight : 0, pn ? pn.offsetHeight : 0, Math.round(innerHeight - main.getBoundingClientRect().top - 16), 400) + "px";   // down to the bottom of the window
+    main.appendChild(box); box.classList.add("alt"); document.body.classList.add("alt-screen");
+  } else if (altHome.has(box)) {
+    const [par, nx] = altHome.get(box); altHome.delete(box);
+    box.classList.remove("alt"); box.style.maxHeight = ""; if (par) par.insertBefore(box, nx && nx.parentNode === par ? nx : null);
+    if (!altHome.size) document.body.classList.remove("alt-screen");
+  }
+}
 // Dec 10 (James): colour themes. Each slot can keep its own; a slot without one uses the device default (which also colours the title screen).
 const THEME_KEYS = [["bg", "Background"], ["panel", "Panels"], ["panel-2", "Raised panels"], ["line", "Lines and borders"], ["fg", "Text"], ["muted", "Faint text"],
   ["accent", "Accent"], ["gold", "Gold"], ["good", "Good news"], ["warn", "Warnings"], ["th-bg", "Table headers"], ["th-fg", "Table header text"], ["row-a", "Table rows A"], ["row-b", "Table rows B"]];
@@ -8402,7 +8422,7 @@ function wire() {
   wireSaveCodes();
   wireTT(); wireOffice();
   { const cb = document.getElementById("creditsBox");   // Nov 18: credits and third-party licenses
-    document.getElementById("mCredits").addEventListener("click", () => { document.getElementById("menuBox").hidden = true; cb.hidden = false; });
+    document.getElementById("mCredits").addEventListener("click", () => { document.getElementById("menuBox").hidden = true; altScreen(document.getElementById("menuBox"), false); document.getElementById("menuBtn").setAttribute("aria-expanded", "false"); cb.hidden = false; });
     document.getElementById("creditsClose").addEventListener("click", () => { cb.hidden = true; }); }
   const pc = document.getElementById("pctBtn");
   pc.addEventListener("click", () => { showPct = !showPct; pc.setAttribute("aria-pressed", showPct); pc.textContent = showPct ? "Hide %" : "Show %"; });
@@ -8469,14 +8489,14 @@ function wire() {
   const v3b = document.getElementById("view3dBtn");
   v3b.addEventListener("click", () => { setView3D(!V3.on, true); S.view = V3.on ? "3d" : "2d"; });
   const asb = document.getElementById("autoSetBtn"), abox = document.getElementById("autoBox");
-  const setAuto = (open) => { abox.hidden = !open; asb.setAttribute("aria-expanded", String(open)); if (open) buildAutoBox(); };
+  const setAuto = (open) => { if (open && !document.getElementById("menuBox").hidden) document.getElementById("menuClose").click(); abox.hidden = !open; asb.setAttribute("aria-expanded", String(open)); altScreen(abox, open); if (open) buildAutoBox(); };
   asb.addEventListener("click", () => setAuto(abox.hidden));
   document.getElementById("autoClose").addEventListener("click", () => setAuto(false));
   const ab = document.getElementById("autoBtn");
   ab.addEventListener("click", () => { autoplay = !autoplay; syncAutoBtn(); save(); });
   // in-game menu
   const mb = document.getElementById("menuBtn"), mbox = document.getElementById("menuBox");
-  const setMenu = (open) => { mbox.hidden = !open; mb.setAttribute("aria-expanded", String(open)); if (!open && themeEdit) themeApply();   /* unsaved theme edits go back */
+  const setMenu = (open) => { if (open && !document.getElementById("autoBox").hidden) document.getElementById("autoClose").click(); mbox.hidden = !open; mb.setAttribute("aria-expanded", String(open)); altScreen(mbox, open); if (!open && themeEdit) themeApply();   /* unsaved theme edits go back */
     if (open) document.getElementById("menuNote").textContent = `Slot ${curSlot} · contract ${S.contract.n + 1}, map ${S.map} · played ${fmtTime(S.playTime || 0)}. The game saves itself every few seconds.`; };
   mb.addEventListener("click", () => setMenu(mbox.hidden));
   const achBox = document.getElementById("achBox");
@@ -11984,7 +12004,7 @@ function wireOffice() {
   const box = document.getElementById("officeBox"), body = document.getElementById("officeBody");
   const open = () => { officeS(); renderOffice(); box.hidden = false; };
   document.getElementById("officeBtn").addEventListener("click", () => officeBreak ? null : box.hidden ? open() : (box.hidden = true));
-  document.getElementById("mOffice").addEventListener("click", () => { document.getElementById("menuBox").hidden = true; open(); });
+  document.getElementById("mOffice").addEventListener("click", () => { document.getElementById("menuBox").hidden = true; altScreen(document.getElementById("menuBox"), false); document.getElementById("menuBtn").setAttribute("aria-expanded", "false"); open(); });
   document.getElementById("officeClose").addEventListener("click", () => { box.hidden = true; });
   let armed = null;
   body.addEventListener("toggle", (e) => { const d = e.target; if (d.classList && d.classList.contains("of-prio")) prioOpenUI = d.open; if (d.classList && d.classList.contains("of-sb")) sbOpenUI = d.open; }, true);
