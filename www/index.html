@@ -867,7 +867,8 @@ table.lo select { padding: 1px 3px; font-size: 0.75rem; }
 .olp { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
 .olp th, .olp td { padding: 3px 6px; border-bottom: 1px solid rgba(255,255,255,0.08); text-align: left; vertical-align: top; }
 .olp td.n, .olp th.n { text-align: right; white-space: nowrap; }
-.olp th[scope="row"] .sub { display: block; font-weight: normal; }
+.olp th[scope="row"] .sub { font-weight: normal; }
+.olp th[scope="row"], .olp td.olp-tier { white-space: nowrap; }
 .olp td.olp-why { white-space: normal; color: var(--muted); }
 .olp tr.olp-not { opacity: 0.6; }
 .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 12px 18px; margin-bottom: 8px; }
@@ -5207,10 +5208,10 @@ function lastOfficeHTML() {
   if (!sg || sg.promo !== O.promos || sg.err) return `<p class="note">No review for promotion ${O.promos}. ${sbAdmin() ? "" : "Turn on the Suggestion Box (Stats → Admin) to see what the Office bought and why."}</p>`;
   const nm = (k) => PIECE_BY[k] ? PIECE_BY[k].name : ROOM_BY[k] ? ROOM_BY[k].name : k;
   const rows = sg.buys.map(b => { const got = (O.furn[b.key] || 0) >= b.tier;
-    return `<tr${got ? "" : ' class="olp-not"'}><th scope="row">${escHtml(nm(b.key))}<span class="sub">${b.tn ? escHtml(b.tn) + " · " : ""}tier ${b.tier}${got ? "" : " · not bought"}</span></th><td class="n">${b.cost}</td><td class="n">${b.h ? b.h.toFixed(2) + " h" : "—"}</td><td class="olp-why">${b.why ? escHtml(b.why) : "—"}</td></tr>`; }).join("");
+    return `<tr${got ? "" : ' class="olp-not"'}><th scope="row">${escHtml(nm(b.key))}${got ? "" : ' <span class="sub">(not bought)</span>'}</th><td class="olp-tier">${b.tn ? escHtml(b.tn) + " " : ""}<span class="sub">${b.tier}</span></td><td class="n">${b.cost}</td><td class="n">${b.h ? b.h.toFixed(2) + " h" : "—"}</td><td class="olp-why">${b.tidy || /^Tidy-up/.test(b.why || "") ? "Tidy-up: spare points" : b.why ? escHtml(b.why) : "—"}</td></tr>`; }).join("");
   const keys = sg.keys.length ? `<p class="note"><b>Key${sg.keys.length > 1 ? "s" : ""}:</b> ${sg.keys.map(k => escHtml(nm(k))).join(", ")}${sg.keyRooms && sg.keyRooms[0] ? ` <span class="sub">(${escHtml(sg.keyRooms[0].why)})</span>` : ""}</p>` : "";
   const tail = `${sg.saving ? `Saving up for ${escHtml(nm(sg.saving.key))} tier ${sg.saving.tier}. ` : ""}${sg.tidy ? "Tidy-up: everything worth having was bought, so spare points went on the rest. " : ""}${sg.left} points left over; about ${(sg.saved || 0).toFixed(1)} h a run saved in all.`;
-  return `<p class="note">At promotion ${O.promos}:</p>${keys}${rows ? `<table class="olp no-steady"><thead><tr><th>Piece</th><th class="n">Points</th><th class="n">Saves</th><th>Why</th></tr></thead><tbody>${rows}</tbody></table>` : `<p class="note">Nothing bought.</p>`}<p class="note">${tail}</p>`;
+  return `<p class="note">At promotion ${O.promos}:</p>${keys}${rows ? `<table class="olp no-steady"><thead><tr><th>Piece</th><th>Tier</th><th class="n">Points</th><th class="n">Saves</th><th>Why</th></tr></thead><tbody>${rows}</tbody></table>` : `<p class="note">Nothing bought.</p>`}<p class="note">${tail}</p>`;
 }
 function updateStats() {
   const body = document.getElementById("statsBody");
