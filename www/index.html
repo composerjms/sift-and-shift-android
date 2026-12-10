@@ -857,6 +857,13 @@ table.lo select { padding: 1px 3px; font-size: 0.75rem; }
 .lo-type { color: #b8bfcb; font-size: 0.75rem; }
 .lo-rate { text-transform: none; letter-spacing: 0; font-family: var(--f-mono); color: #b8bfcb; margin-left: 6px; }
 [data-subpane="cur"] { container-type: inline-size; }
+/* Dec 10 (James): Stats cards in moon grey, black table headers, rows in alternating shades */
+[data-subpane="cur"] .stat-card { background: #34373c; border-color: #4a4e55; --muted: #b6bbc2; }
+[data-subpane="cur"] .stat-card table { border-collapse: collapse; }
+[data-subpane="cur"] .stat-card thead th, [data-subpane="cur"] .stat-card thead td { background: #0c0d0f; color: #e8e6df; border-bottom: 0; }
+[data-subpane="cur"] .stat-card tbody tr:nth-child(odd) > * { background: #3b3f45; }
+[data-subpane="cur"] .stat-card tbody tr:nth-child(even) > * { background: #2e3136; }
+[data-subpane="cur"] .stat-card tbody tr > * { border-bottom-color: transparent; }
 @container (min-width: 1026px) {   /* Dec 10 (James): three columns: map and crew side by side with the Office purchases under both; Game takes the whole third column */
   .stat-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
   .stat-grid > [data-sec="cmap"] { grid-column: 1; grid-row: 1; }
