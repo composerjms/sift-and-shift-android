@@ -8228,13 +8228,13 @@ let themeEdit = null;   // the theme being edited in the Menu (not saved yet)
 function themeApply() { themeEdit = null; themeSet(themeSaved(inGame ? curSlot : 0)); }
 function themeLum(h) { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; }
 const themeCR = (a, b) => { const x = themeLum(a), y = themeLum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-function themeUI() {
+function themeUI(keepGrid) {   // keepGrid: a colour is being dragged in its picker, so leave the inputs alone (rebuilding them closes the picker)
   const grid = document.getElementById("themeGrid"); if (!grid) return;
   const t = themeEdit || themeSaved(inGame ? curSlot : 0);
   const own = inGame && curSlot && themeRead(themeSlotKey(curSlot));
   document.getElementById("themeNow").textContent = inGame && curSlot ? (own ? `(slot ${curSlot} has its own)` : "(this slot uses the default)") : "(the default)";
   const ps = document.getElementById("themePreset"); if (!ps.children.length) ps.innerHTML = `<option value="">—</option>` + Object.keys(THEME_PRESETS).map(n => `<option>${n}</option>`).join("");
-  grid.innerHTML = THEME_KEYS.map(([k, n]) => `<label><input type="color" data-tk="${k}" value="${t[k]}"> ${n}</label>`).join("");
+  if (!keepGrid) grid.innerHTML = THEME_KEYS.map(([k, n]) => `<label><input type="color" data-tk="${k}" value="${t[k]}"> ${n}</label>`).join("");
   const w = [];
   if (themeCR(t.fg, t.bg) < 4.5 || themeCR(t.fg, t.panel) < 4.5) w.push("Text may be hard to read on the background or panels.");
   if (themeCR(t.muted, t.panel) < 3) w.push("Faint text may be too faint on the panels.");
@@ -8249,7 +8249,7 @@ function themeInit() {
   const box = document.getElementById("themeBox"); if (!box) return;
   box.addEventListener("toggle", () => { if (box.open) themeUI(); });
   document.getElementById("themeGrid").addEventListener("input", (e) => { const k = e.target.dataset.tk; if (!k) return;
-    themeEdit = Object.assign({}, themeEdit || themeSaved(inGame ? curSlot : 0), { [k]: e.target.value }); themeSet(themeEdit); themeUI(); });
+    themeEdit = Object.assign({}, themeEdit || themeSaved(inGame ? curSlot : 0), { [k]: e.target.value }); themeSet(themeEdit); themeUI(true); });
   document.getElementById("themePreset").addEventListener("change", (e) => { const p = THEME_PRESETS[e.target.value]; if (!p) return; themeEdit = Object.assign({}, p); themeSet(themeEdit); themeUI(); e.target.value = ""; });
   document.getElementById("themeSaveSlot").addEventListener("click", () => { if (!(inGame && curSlot)) return; try { localStorage.setItem(themeSlotKey(curSlot), JSON.stringify(themeEdit || themeSaved(curSlot))); } catch (e) {} themeApply(); themeUI(); toast(`Theme saved for slot ${curSlot}.`); });
   document.getElementById("themeSaveDef").addEventListener("click", () => { const t = themeEdit || themeSaved(inGame ? curSlot : 0); try { localStorage.setItem("siftshift-theme", JSON.stringify(t)); } catch (e) {} themeApply(); themeUI(); toast("Theme saved as the default."); });
