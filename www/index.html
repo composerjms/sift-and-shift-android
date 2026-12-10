@@ -1649,7 +1649,7 @@ let rateWin = 0, rateAcc = 0, totalRate = 0;
 // dig-per-second breakdown: dirt dug from cells (not gleaned spill) by tool type, one bucket per game second, last 60 kept
 const DPS_TYPES = [["ssweep", "Super sweeper", "#7fd6a2"], ["single", "Sweeper", "#d7dde6"], ["srake", "Super rake", "#9b7bff"], ["rake", "Rake", "#c9a7ff"], ["multi", "Multi-tool", "#9fd3ff"], ["combine", "Combine harvester", "#6bbf59"], ["xchg", "Interchange", "#e8892c"], ["cross", "Crossroad", "#f2b84b"]];
 // per map: time and dirt dug by type, split into the dig phase and the last-25% phase (Mop-up when owned)
-const dpsNew = () => ({ map: S.map, mop: false, dig: { t: 0, d: {} }, tail: { t: 0, d: {} } });
+const dpsNew = () => ({ map: S.map, c: S.contract ? S.contract.n : 0, mop: false, dig: { t: 0, d: {} }, tail: { t: 0, d: {} } });
 let avgLevel = 1;
 
 // autoplay setup: how the testing bot plays. Defaults aim at what a sensible human would do, not perfect math.
@@ -5404,13 +5404,14 @@ function buildBoard() {
 const pctLeft = (i) => Math.ceil(S.cells[i] / depth() * 100);
 const claimEls = {};
 let dpsKeyStr = "", dpsAt = 0;
-const DPS_N = [1, 3, 5, 10];
+const DPS_N = [10, 0];   // Dec 10 (James): 10 maps (the default) or the whole contract so far (0)
+const dpsWin = () => S.dpsN === 0 ? 0 : 10;   // older saves held 1/3/5: they become 10
 function buildDpsSeg() {
   const seg = document.getElementById("dpsSeg"); if (!seg) return;
-  seg.innerHTML = DPS_N.map(n => `<button type="button" data-n="${n}" aria-pressed="${(S.dpsN || 3) === n}">${n === 1 ? "This map" : n + " maps"}</button>`).join("");
+  seg.innerHTML = DPS_N.map(n => `<button type="button" data-n="${n}" aria-pressed="${dpsWin() === n}">${n === 0 ? "Whole contract" : n + " maps"}</button>`).join("");
   seg.onclick = (e) => {
     const b = e.target.closest("button"); if (!b) return;
-    S.dpsN = +b.dataset.n; for (const x of seg.children) x.setAttribute("aria-pressed", String(+x.dataset.n === S.dpsN));
+    S.dpsN = +b.dataset.n; for (const x of seg.children) x.setAttribute("aria-pressed", String(+x.dataset.n === dpsWin()));
     dpsAt = 0; renderDps();
   };
 }
@@ -5419,8 +5420,9 @@ function renderDps(force) {
   const barD = document.getElementById("dpsBarDig"); if (!barD) return;
   const now = performance.now(); if (now - dpsAt < 250) return; dpsAt = now;   // 4 updates a second is plenty
   if (!document.getElementById("dpsSeg").children.length) buildDpsSeg();
-  const N = S.dpsN || 3;
-  const maps = [S.dpsCur, ...(S.dpsMaps || [])].filter(Boolean).slice(0, N);
+  const N = dpsWin(), cN = S.contract ? S.contract.n : 0;
+  const all = [S.dpsCur, ...(S.dpsMaps || [])].filter(Boolean);
+  const maps = N === 0 ? all.filter(m => m.c === cN || (m.c == null && m === S.dpsCur)) : all.slice(0, N);
   const agg = (ph) => { let t = 0; const d = {}; for (const m of maps) { t += m[ph].t; for (const k in m[ph].d) d[k] = (d[k] || 0) + m[ph].d[k]; } return { t, d }; };
   const P = { dig: agg("dig"), tail: agg("tail") };
   const mopMaps = maps.filter(m => m.mop).length;
