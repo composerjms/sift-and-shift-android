@@ -657,7 +657,7 @@ select {
 
 /* Dec 10 (James): Menu and Autoplay setup take over the board and side panel as their own screen; the status column stays */
 body.alt-screen .main > .board-col, body.alt-screen .main > .panel { visibility: hidden; }
-.main > .savebox.alt { grid-column: 1 / -1; grid-row: 1; align-self: stretch; overflow-y: auto; z-index: 5; align-content: start; }
+.main > .savebox.alt { grid-column: 1 / -1; grid-row: 1; align-self: stretch; height: 0; min-height: 100%; overflow-y: auto; z-index: 5; align-content: start; }   /* height 0 + min-height 100%: exactly the board's height, scrolling inside */
 body.rd-left .main > .savebox.alt { grid-column: 2 / -1; }
 .savebox { background: var(--panel); border: 1px solid var(--gold); border-radius: 8px; padding: 12px 14px; display: grid; gap: 8px; }
 .savehead { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
@@ -8221,12 +8221,10 @@ function altScreen(box, open) {
   if (open && !document.body.classList.contains("phone")) {
     for (const [b] of altHome) if (b !== box) altScreen(b, false);
     if (!altHome.has(box)) altHome.set(box, [box.parentNode, box.nextSibling]);
-    const bc = main.querySelector(".board-col"), pn = main.querySelector(".panel");
-    box.style.maxHeight = Math.max(bc ? bc.offsetHeight : 0, pn ? pn.offsetHeight : 0, Math.round(innerHeight - main.getBoundingClientRect().top - 16), 400) + "px";   // down to the bottom of the window
     main.appendChild(box); box.classList.add("alt"); document.body.classList.add("alt-screen");
   } else if (altHome.has(box)) {
     const [par, nx] = altHome.get(box); altHome.delete(box);
-    box.classList.remove("alt"); box.style.maxHeight = ""; if (par) par.insertBefore(box, nx && nx.parentNode === par ? nx : null);
+    box.classList.remove("alt"); if (par) par.insertBefore(box, nx && nx.parentNode === par ? nx : null);
     if (!altHome.size) document.body.classList.remove("alt-screen");
   }
 }
