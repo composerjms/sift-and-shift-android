@@ -856,7 +856,14 @@ table.lo td, table.lo th { padding: 5px 6px; white-space: nowrap; }
 table.lo select { padding: 1px 3px; font-size: 0.75rem; }
 .lo-type { color: #b8bfcb; font-size: 0.75rem; }
 .lo-rate { text-transform: none; letter-spacing: 0; font-family: var(--f-mono); color: #b8bfcb; margin-left: 6px; }
-.olp-card { grid-column: 1 / -1; }
+[data-subpane="cur"] { container-type: inline-size; }
+@container (min-width: 1026px) {   /* Dec 10 (James): three columns: map and crew side by side with the Office purchases under both; Game takes the whole third column */
+  .stat-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
+  .stat-grid > [data-sec="cmap"] { grid-column: 1; grid-row: 1; }
+  .stat-grid > [data-sec="ccrew"] { grid-column: 2; grid-row: 1; }
+  .stat-grid > [data-sec="cgame"] { grid-column: 3; grid-row: 1 / span 2; }
+  .stat-grid > [data-sec="coffice"] { grid-column: 1 / span 2; grid-row: 2; }
+}
 .olp { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
 .olp th, .olp td { padding: 3px 6px; border-bottom: 1px solid rgba(255,255,255,0.08); text-align: left; vertical-align: top; }
 .olp td.n, .olp th.n { text-align: right; white-space: nowrap; }
@@ -5214,8 +5221,8 @@ function updateStats() {
       <div data-subpane="cur"><div class="stat-grid">
         <details class="st-sec stat-card" data-sec="cmap" open><summary>Current map breakdown</summary><div class="tblwrap" data-part="map"></div></details>
         <details class="st-sec stat-card" data-sec="ccrew" open><summary>Crew</summary><div class="tblwrap" data-part="crew"></div></details>
-        <details class="st-sec stat-card olp-card" data-sec="coffice" open><summary>Latest Office purchases</summary><div data-part="office"></div></details>
         <details class="st-sec stat-card" data-sec="cgame" open><summary>Game</summary><div class="tblwrap" data-part="game"></div></details>
+        <details class="st-sec stat-card olp-card" data-sec="coffice" open><summary>Latest Office purchases</summary><div data-part="office"></div></details>
       </div><p class="note">Times are in game seconds, so they stay comparable at any speed setting. Research numbers are on the Research tab.</p></div>
       <div data-subpane="dps" hidden><div id="dpsTabHome"></div></div>
       <div data-subpane="mult" hidden><div data-part="mult"></div></div>
