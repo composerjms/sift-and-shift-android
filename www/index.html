@@ -7588,6 +7588,7 @@ function remaining() { let s = 0; for (const v of S.cells) s += v; return s; }
 
 // ---------- utils ----------
 function fmtX(v) { return v < 1000 ? (+v).toFixed(2) : fmt(v); }   // Nov 23: multipliers: two decimals while small, then K / M / B / Qi like everything else
+const numFmt = (n) => fmt(n);   // Dec 10: the one formatter, under a name other panels can reach even where they keep a local fmt
 function fmt(n) {
   if (!isFinite(n)) return "0";
   n = Math.round(n * 1e6) / 1e6;
@@ -9049,7 +9050,7 @@ function drawSpark() {
 
 // ================= panels =================
 const $ = (id) => document.getElementById("mg-" + id);
-const fmt = (v) => { if (!isFinite(v)) return "0"; if (v < 1e3) return Math.floor(v).toString(); const u = ["K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc"]; let i = -1; if (v >= 1e36) return v.toExponential(2).replace("e+", "e"); while (v >= 1e3 && i < u.length - 1) { v /= 1e3; i++; } return +v.toFixed(v < 10 ? 2 : v < 100 ? 1 : 0) + u[i]; };   // Dec 10 (James): past the decillions, e-notation (2.56e48), like the main fmt
+const fmt = (v) => numFmt(v);   // Dec 10 (James): one number formatter for the whole game (the main fmt: K…Dc, then e-notation)
 // what an attachment does at its level, for the loadout: per hit, rate and damage per second (or what it does instead)
 const hpOf = (type, w) => FOES[type].hp * Math.pow(T.hpGrow, Math.max(1, w) - 1) * (1 + depthNow() / T.depthHp);
 const num = (v) => v >= 1e4 ? fmt(v) : v >= 100 ? Math.round(v).toString() : v >= 10 ? v.toFixed(1) : v.toFixed(2);
