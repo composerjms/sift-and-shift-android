@@ -11157,7 +11157,7 @@ function officeToolsInit() {   // v9: save code and this run's log from the Offi
    are kept in the run (S.sbRows, one short row a map); at the promotion the review core reads them and plans the next run.
    The review core below is a copy of review/review-core.js: change it there and paste it back here. */
 /*REVIEW_CORE_START*/
-/* Sift & Shift: "How it went" review core (v0.17, Dec 9: tidy-up once nothing worth having is left; v0.16, Dec 5: every room has an estimate; game speed counts no game hours. Built into the game as the Suggestion Box).
+/* Sift & Shift: "How it went" review core (v0.18, Dec 9: Job boards count the board they lead to; v0.17: tidy-up once nothing worth having is left; v0.16, Dec 5: every room has an estimate; game speed counts no game hours. Built into the game as the Suggestion Box).
    Reads one promotion's test log lines, measures where the game time went, names the problems,
    and turns them into an Office shopping list ranked by estimated game hours saved per point.
    Runs in node (calibration) and in the review page. No game code: everything comes from the log. */
@@ -11348,7 +11348,16 @@ function officeToolsInit() {   // v9: save code and this run's log from the Offi
       if (c > 1) { cum += stepFor(c - 1, has) - stepFor(c - 1, add); }
       const tm = st.tailMapS[c <= st.cap ? c : st.cap + 1] || 0; saved += cum * tm; maps += cum;
     }
-    return { h: saved / 3600 * T.reach.jobBoard, why: `about ${maps} fewer maps across contracts 11–${capNext}`, maps };
+    const own = { h: saved / 3600 * T.reach.jobBoard, why: `about ${maps} fewer maps across contracts 11–${capNext}`, maps };
+    // Dec 9 (Ian p11): the boards open in order, so a board also opens the way to the next one. Floor 3's board saves little by itself
+    // but leads to floor 4's, the big one; Ian took Facilities over it at promotion 9 and p11 ran 28 h longer than Barbara's. Value a board
+    // that leads on at no less than the two-key average of it plus the next (the next key can open that one).
+    const nxt = id === "jb2" ? "jb3" : id === "jb3" ? "jb4" : null;
+    if (nxt && !O.opened[nxt]) {
+      const O2 = Object.assign({}, O, { opened: Object.assign({}, O.opened, { [id]: 1 }) }), n = jobBoardWorth(nxt, st, cat, O2), avg = (own.h + n.h) / 2;
+      if (avg > own.h) return { h: avg, why: `${own.why}, and it opens the way to the next Job board (${n.why}): counted as the average over both keys`, maps: own.maps, chain: 1 };
+    }
+    return own;
   }
 
   /* ---------- problems ---------- */
