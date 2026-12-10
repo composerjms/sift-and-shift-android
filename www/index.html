@@ -3149,6 +3149,10 @@ const gleanerRaw = (t) => BAL.gleanerTravel * Math.pow(BAL.travelMult, S.up.trav
     * (1 + BAL.gleanerMomentum * (t.streak || 0)) * statMult() * R("thrusters");
 const gleanerSteady = (t) => gleanerRaw(t) / (1 + BAL.gleanerMomentum * (t.streak || 0));   // without the momentum from a streak
 function travelSpeed(t) {
+  if (S.phase === "recall" && doorsOn()) return travelSpeedCore(t) * windMul();   // door 1: the wind-down goes faster
+  return travelSpeedCore(t);
+}
+function travelSpeedCore(t) {
   if (isG(t)) return Math.min(gleanerCap(), gleanerRaw(t));   // upgrades stack up to the board's speed limit
   const base = t.type === "single" ? BAL.singleTravel : isSS(t) ? BAL.ssTravel : isSR(t) ? BAL.srTravel : isR(t) ? BAL.rakeTravel : isX(t) ? BAL.crossTravel : BAL.multiTravel;
   return base * Math.pow(BAL.travelMult, S.up.travel) * (teleporting(t) ? 2 : 1) * statMult() * R("thrusters") * achB("travel") * crewB(t) * offTravel();
@@ -3507,7 +3511,8 @@ function workOnce(t, rem) {
   if (isSw(t)) {
     t.mode = "work";
     const i = t.claim[0], v = S.cells[i];
-    const rate = singleRate(t, v / D);
+    const pm = pairMul(t), rate = singleRate(t, v / D) * pm;   // door 2: a paired helper's share
+    if (pm > 1) mapPair.d += rate * Math.min(rem, Math.min(v, space) / rate) * (1 - 1 / pm);
     const take = Math.min(v, space), need = take / rate;
     if (need <= rem) {
       S.cells[i] = v - take; credit(t, take, false, S.lucky[i]);
@@ -3521,7 +3526,8 @@ function workOnce(t, rem) {
   let mn = Infinity, mx = -Infinity;
   for (const i of cells) { const v = S.cells[i]; if (v < mn) mn = v; if (v > mx) mx = v; }
   const tolU = isR(t) || isX(t) ? 0 : tolPct(t) / 100 * D;
-  const rate = isX(t) ? crossRate(t) : isR(t) ? rakeDigRate(t) : multiRate(t);
+  const rate = (isX(t) ? crossRate(t) : isR(t) ? rakeDigRate(t) : multiRate(t)) * pairMul(t);   // door 2: a paired helper's share
+  if (t.pairAdd) mapPair.d += rate * rem * (1 - 1 / pairMul(t));
   let dt, got = 0;
   if (mx - mn > tolU + eps) {
     t.mode = "rake";
@@ -3619,6 +3625,31 @@ const TYPE_RANK = { combine: 0, xchg: 0, multi: 0, cross: 1, srake: 1, rake: 2, 
 function stepOrder() {
   return S.tools.map((t, i) => [t, i]).sort((a, b) => (TYPE_RANK[a[0].type] - TYPE_RANK[b[0].type]) || (a[1] - b[1])).map(x => x[0]);
 }
+// ---------- Hallway doors (Dec 10, James: test build, free, one tier per promotion; off unless Admin → Testing switches turns them on) ----------
+// Door 1, faster wind-down: crew and Gleaners move faster once the board is dug (the recall), cutting that time by `per` a tier.
+// Door 2, paired crew: in mop-up, a benched crew member waiting in base pairs with one still digging (same type first)
+//   and lends it `per` of its own dig speed a tier. One helper per digger.
+const DOORS = { wind: { from: 16, tiers: 5, per: 0.15 }, pair: { from: 17, tiers: 4, per: 0.20 } };
+const doorsOn = () => { try { return localStorage.getItem("siftshift-doors") === "1"; } catch (e) { return false; } };
+const doorTier = (k) => { if (!doorsOn()) return 0; const d = DOORS[k], p = (S && S.office && S.office.promos) || 0; return Math.max(0, Math.min(d.tiers, p - d.from + 1)); };
+const windMul = () => { const t = doorTier("wind"); return t ? 1 / Math.max(0.05, 1 - DOORS.wind.per * t) : 1; };
+let pairAt = -1, mapPair = { n: 0, s: 0, d: 0 };
+function updatePairs() {   // who's paired with whom: rebuilt twice a game second during mop-up
+  if (S.gameTime - pairAt < 0.5) return; pairAt = S.gameTime;
+  const tier = doorTier("pair"); for (const t of S.tools) { t.pairAdd = 0; t.paired = null; }
+  if (!tier || !S.mopOn || S.phase !== "dig") return;
+  const helpers = S.tools.filter(t => t.base >= 0 && !isG(t) && t.benched && t.loc === "docked");
+  const diggers = S.tools.filter(t => t.base >= 0 && !isG(t) && !t.benched && t.claim && t.claim.length);
+  if (!helpers.length || !diggers.length) return;
+  const used = new Set(); let n = 0;
+  for (const pass of [true, false]) for (const d of diggers) {
+    if (d.pairAdd) continue;
+    const h = helpers.find(x => !used.has(x) && (!pass || x.type === d.type)); if (!h) continue;
+    used.add(h); h.paired = d.name; d.pairAdd = DOORS.pair.per * tier * digSpeedOf(h) / Math.max(1e-9, digSpeedOf(d)); n++;
+  }
+  mapPair.n = Math.max(mapPair.n, n);
+}
+const pairMul = (t) => 1 + (t.pairAdd || 0);
 // ---------- Mop-up phase ----------
 // Once only BAL.mopShare of the cells still hold dirt, a mop-up crew stays out: tools are called in a fixed order
 // (super sweepers, super rakes, sweepers, rakes, multi-tools) until one more wouldn't finish the map any sooner.
@@ -3772,6 +3803,7 @@ function tick(dt) {
   if (S.trial) ttCheck();
   MG.work(dt); if (!(S.mg && S.mg.unlocked)) mgCheckUnlock();
   checkMop();
+  if (S.mopOn) { updatePairs(); for (const t of S.tools) if (t.paired) mapPair.s += dt; }
   updateLabLock();
   if (S.phase === "dig") { if (!S.dpsCur) S.dpsCur = dpsNew(); (S.tailOn ? S.dpsCur.tail : S.dpsCur.dig).t += dt; }
   countDiggers();
@@ -3842,7 +3874,7 @@ function logMap(time) {
   const buys = {}; for (const b of mapBuys) buys[b] = (buys[b] || 0) + 1;
   S.log.push({
     contract: S.contract.n + 1, dust_mult: +S.contract.dustMult.toFixed(3), slots_per_base: perBase(), max_star: Math.max(1, ...S.tools.map(t => t.star)), fused: S.fused,
-    map: S.map, board: W + "x" + H, lucky: S.lucky.reduce((a, v) => a + v, 0), game_s: Math.round(time), spd: autoSpeed ? "auto " + speed : speed, spd0: autoSpeed ? autoMapStart : undefined, rate: +(speed * achSpeed()).toFixed(1), clear_s: Math.round(S.clearAt - S.mapStart), recall_s: Math.round(S.gameTime - S.clearAt), real_s: Math.round(mapReal), autoplay: mapAuto ? 1 : 0, money_end: Math.round(S.money), train: S.up.train, mentor: S.up.mentor, xp_mult: +xpMult().toFixed(3), sale: S.up.sale, canCap: S.up.canCap,
+    map: S.map, board: W + "x" + H, lucky: S.lucky.reduce((a, v) => a + v, 0), game_s: Math.round(time), spd: autoSpeed ? "auto " + speed : speed, spd0: autoSpeed ? autoMapStart : undefined, rate: +(speed * achSpeed()).toFixed(1), clear_s: Math.round(S.clearAt - S.mapStart), recall_s: Math.round(S.gameTime - S.clearAt), doors: doorsOn() ? `${doorTier("wind")}/${doorTier("pair")}` : undefined, pair_n: mapPair.n || undefined, pair_s: mapPair.s ? Math.round(mapPair.s) : undefined, pair_d: mapPair.d ? +mapPair.d.toPrecision(3) : undefined, real_s: Math.round(mapReal), autoplay: mapAuto ? 1 : 0, money_end: Math.round(S.money), train: S.up.train, mentor: S.up.mentor, xp_mult: +xpMult().toFixed(3), sale: S.up.sale, canCap: S.up.canCap,
     cans: S.tools.filter(t => t.base >= 0).reduce((a, t) => a + t.cans, 0),
     S_haul: pct(mapAcc.single, "haul"), M_haul: pct(mapAcc.multi, "haul"),
     SS_dig: pct(mapAcc.ssweep, "work"), SS_idle: pct(mapAcc.ssweep, "idle"), SR_level: pct(mapAcc.srake, "rake"), SR_dig: pct(mapAcc.srake, "sweep"), SR_idle: pct(mapAcc.srake, "idle"),
@@ -3861,7 +3893,7 @@ function logMap(time) {
     dirt: depth() * cellCount(),   // v9: the dirt this map held, and each crew type's share of what was dug (%)
     dug: (() => { const m = S.dpsCur, o = {}; if (!m) return o; let tot = 0; for (const b of [m.dig, m.tail]) for (const k in b.d) tot += b.d[k];
       if (tot > 0) for (const k of PCREW) { const v = ((m.dig.d[k] || 0) + (m.tail.d[k] || 0)) / tot * 100; if (v >= 0.05) o[k] = +v.toFixed(1); } return o; })(),
-  });
+  }); mapPair = { n: 0, s: 0, d: 0 };   // door 2: per-map pairing totals
   { const row = S.log[S.log.length - 1]; logEv("map", row); progAdd(row); try { sbRecord(row); } catch (e) {} if (S.log.length > LOG_KEEP) S.log.splice(0, S.log.length - LOG_KEEP); }   // v8: every map to the day's log file; the save keeps the last few
   mapAcc = { single: {}, multi: {}, rake: {}, gleaner: {}, ssweep: {}, srake: {}, cross: {}, xchg: {}, combine: {} }; mapGSell = { n: 0, fill: 0, park: 0 }; mapWhy = {}; mapReal = 0; mapAuto = autoplay; mapBuys = []; mapSpend = {};
   updateLogBox();
@@ -3943,7 +3975,7 @@ function advanceMap() {
     if (autoplay && t.base >= 0) chooseAttachment(t);
     if (t.pendingAtt && t.atts && t.atts[t.pendingAtt]) { t.activeAtt = t.pendingAtt; t.pendingAtt = null; recordBuy(`${t.name} starts the map with the ${ATT_NAMES[t.activeAtt].toLowerCase()}`); }
   }
-  S.mopOn = false; S.tailOn = false; S.preMop = null; for (const t of S.tools) { t.benched = false; t.standby = false; t.idleSince = null; }
+  S.mopOn = false; S.tailOn = false; S.preMop = null; for (const t of S.tools) { t.benched = false; t.standby = false; t.idleSince = null; t.pairAdd = 0; t.paired = null; }
   if (S.dpsCur) { computeFocus(S.dpsCur); S.focus.glean = gleanFocus; S.dpsMaps = [S.dpsCur, ...(S.dpsMaps || [])].slice(0, Math.max(9, BAL.hireMaps - 1)); }   // kept as far back as the hire scores look (a whole contract at most)
   S.dpsCur = dpsNew();
   for (const t of S.tools) if (t.loc === "docked") { t.loc = "field"; t.mode = "idle"; if (isG(t)) { t.sweepOut = true; t.gt = null; } }
@@ -4605,6 +4637,7 @@ function statusText(t) {
     if (t.parked) return S.up.gZones && !t.zoneAll ? "Parked: no spill in its quarter" : "Parked: no spill to collect";
     return S.up.gZones && !t.zoneAll ? "Heading to park: no spill in its quarter" : "Heading to park: no spill to collect";
   }
+  if (t.paired) return `Paired: lending dig speed to ${t.paired}`;   // door 2
   if (t.loc === "recall") return isG(t) ? "Board clean, returning to base" : "Map dug out, returning to base";
   if (isG(t) && S.phase === "recall" && t.loc === "field" && t.gt == null) return "Waiting for the crew to get home";
   if (isG(t) && endgame && t.loc === "field" && t.gt == null) return "Endgame: waiting for the crew to finish, then it sweeps up";
@@ -5260,7 +5293,7 @@ function updateStats() {
         <details class="st-sec" data-sec="recent"><summary>Recent maps</summary><div data-part="recent"></div></details>
         <details class="st-sec" data-sec="hist"><summary>Contract history</summary><div data-part="hist"></div></details>
         <details class="st-sec" data-sec="spill"><summary>Spill per map</summary><div data-part="spill"></div></details>
-        <details class="st-sec" data-sec="admsw" open><summary>Testing switches</summary><div class="zoomrow"><label>Autoplay speed <select id="admSpeedSel"><option value="auto">Auto: as fast as this computer allows</option><option value="stage">Auto, capped by promotion (test): at most 1× p0–2, 5× p3–5, 10× p6–8, 15× p9–11, 20× p12+</option><option value="promo">Auto, capped at the promotion number (test): at most 1× p0–1, then p2 2×, p6 6×, p12 12×…</option><option value="1">1×: normal pace (autoplay decides, nothing sped up)</option>${[5, 10, 15, 20, 25, 50, 100, 200].map(v => `<option value="${v}">Fixed ${v}×</option>`).join("")}</select></label> <span class="note">admin only: a fixed speed for tests; players get Auto</span></div>${ADMIN_AP.map(k => `<div class="zoomrow"><label>${AUTO_OPTS[k].label} <select data-admap="${k}">${AUTO_OPTS[k].opts.map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select></label></div>`).join("")}<div id="admMoveHere"></div></details>
+        <details class="st-sec" data-sec="admsw" open><summary>Testing switches</summary><div class="zoomrow"><label class="chk"><input type="checkbox" id="doorsChk"> Hallway doors (test)</label> <span class="note">free, one tier each promotion: 1 Faster wind-down from promotion 16 (5 tiers, −15% recall each), 2 Paired crew from promotion 17 (4 tiers, a benched helper lends 20% of its dig speed each). Logged on every map.</span></div><div class="zoomrow"><label>Autoplay speed <select id="admSpeedSel"><option value="auto">Auto: as fast as this computer allows</option><option value="stage">Auto, capped by promotion (test): at most 1× p0–2, 5× p3–5, 10× p6–8, 15× p9–11, 20× p12+</option><option value="promo">Auto, capped at the promotion number (test): at most 1× p0–1, then p2 2×, p6 6×, p12 12×…</option><option value="1">1×: normal pace (autoplay decides, nothing sped up)</option>${[5, 10, 15, 20, 25, 50, 100, 200].map(v => `<option value="${v}">Fixed ${v}×</option>`).join("")}</select></label> <span class="note">admin only: a fixed speed for tests; players get Auto</span></div>${ADMIN_AP.map(k => `<div class="zoomrow"><label>${AUTO_OPTS[k].label} <select data-admap="${k}">${AUTO_OPTS[k].opts.map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select></label></div>`).join("")}<div id="admMoveHere"></div></details>
         <details class="st-sec" data-sec="steady" open><summary>Steady table columns</summary><label class="chk"><input type="checkbox" id="steadyChk"> Keep table columns from shifting as numbers change</label><p class="note">On by default. Turn it off to test whether it costs speed on this computer.</p></details>
         <details class="st-sec" data-sec="sbox" open><summary>Suggestion Box</summary><label class="chk"><input type="checkbox" id="sbChk"> Record each run and review it at the promotion (shown in the Office between runs)</label><p class="note">Keeps one short row per map in the save while it's on. The Office setting “Buy what the Suggestion Box suggests” records whether this is on or not.</p></details>
         <details class="st-sec" data-sec="pbar" open><summary>Promotion progress bar</summary><label class="chk"><input type="checkbox" id="promoBarChk"> Show how far through this promotion you are, in the header</label><p class="note">Counts maps: the maps each signed contract actually took, the rest at their opening map (plus this run's average extra maps before signing), the cap contract, and the overtime your autoplay setting will dig.</p></details>
@@ -5274,6 +5307,7 @@ function updateStats() {
     { const sel = body.querySelector("#admSpeedSel"); if (sel) { sel.value = (() => { try { return localStorage.getItem("siftshift-admspeed") || "auto"; } catch (e) { return "auto"; } })(); sel.onchange = () => { try { localStorage.setItem("siftshift-admspeed", sel.value); } catch (e) {} applyApSpeed(true); syncAutoBtn(); }; } }
     body.querySelectorAll("[data-admap]").forEach(sel => { const k = sel.dataset.admap; sel.value = AP(k); sel.onchange = () => { S.auto = S.auto || {}; S.auto[k] = sel.value; save(); }; });
     { const hold = document.getElementById("admHold"), to = body.querySelector("#admMoveHere"); if (hold && to) while (hold.firstChild) to.appendChild(hold.firstChild); }   // Dec 5: the admin switches from the Menu live here
+    { const dc = body.querySelector("#doorsChk"); if (dc) { dc.checked = doorsOn(); dc.onchange = () => { try { localStorage.setItem("siftshift-doors", dc.checked ? "1" : "0"); } catch (e) {} }; } }
     { const sc = body.querySelector("#sbChk"); if (sc) { sc.checked = sbAdmin(); sc.onchange = () => { try { localStorage.setItem("siftshift-sugbox", sc.checked ? "1" : "0"); } catch (e) {} }; } }
     { const pc = body.querySelector("#promoBarChk"); if (pc) { pc.checked = promoBarOn; pc.onchange = () => { promoBarOn = pc.checked; try { localStorage.setItem("siftshift-promobar", promoBarOn ? "1" : "0"); } catch (e) {} updatePromoChip(); }; } }
     { const pk = document.getElementById("paneKey"), kp = body.querySelector('[data-subpane="key"]'); if (pk && kp) while (pk.firstChild) kp.appendChild(pk.firstChild); }   // Nov 20: the legend lives under Stats
