@@ -1009,6 +1009,8 @@ table.kvt td.n { text-align: left; }
 .of-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; align-items: start; }
 .of-bld { display: grid; gap: 6px; border: 1px solid var(--line); border-radius: 8px; padding: 8px; background: var(--panel-2, #20252d); }
 .of-floor { display: flex; gap: 6px; min-height: 64px; }
+.of-hall { border-bottom: 2px solid var(--line); padding-bottom: 6px; margin-bottom: 2px; }
+.of-room.hall b { font-size: 12.5px; }
 .of-tag { flex: 0 0 30px; display: grid; place-content: center; text-align: center; border-radius: 5px; background: #1a1f27; color: var(--muted); font-family: var(--f-mono); font-size: 12px; }
 .of-tag small { font-size: 9px; }
 .of-tag.here { background: #2a2618; color: var(--gold); }
@@ -11989,10 +11991,44 @@ function offBankTick() {   // the speed bar's readout of banked time
   if (b > 1) el.textContent = `Offline ${fmtHMS(b)} · +${BAL.offlineSpeed - 1}×`;
 }
 // ---- the screen ----
+// Dec 10 (James): the hallway, the top floor: the five doors, then the Corner Office, opening left to right. Test build: the doors are free and
+// follow the Hallway doors test switch; the Corner Office is sealed (the way to the Final Dig).
+const HALL = [
+  { id: "wind", name: "Faster wind-down", about: "Once a board is dug, the crew and the Gleaners head home faster, so the next map starts sooner." },
+  { id: "pair", name: "Paired crew", about: "In mop-up, a crew member with nothing left to dig waits in base and pairs with one still digging (same type first), lending it a share of its own dig speed." },
+  { id: "shallow", name: "Shallower sites", about: "Every map has fewer layers, and the dirt sells for more to match, so a map earns the same money and XP in less time." },
+  { id: "vet", name: "Veteran crew", about: "New hires remember the job: base crew start at a share of their type's best star from last promotion, then fused crew too. A veteran fuses only after gaining 5 stars past its start." },
+  { id: "turbo", name: "Turbo drills", about: "The drills warm up through each contract: +1% dig speed for every map dug, up to +50%. A new contract starts cold." },
+];
+function hallNow(k) {   // what a door is doing right now
+  const t = doorTier(k), d = DOORS[k], pct = (x) => Math.round(x * 100) + "%";
+  if (k === "wind") return { now: t ? `Wind-down ${pct(DOORS.wind.per * t)} shorter` : "", next: t < d.tiers ? `Next tier: ${pct(DOORS.wind.per * (t + 1))} shorter` : "" };
+  if (k === "pair") { const n = S.tools.filter(x => x.paired).length; return { now: t ? `Helpers lend ${pct(DOORS.pair.per * t)} of their dig speed${S.mopOn ? ` · ${n} pair${n === 1 ? "" : "s"} right now` : " · waiting for mop-up"}${mapPair.n ? ` · up to ${mapPair.n} this map` : ""}` : "", next: t < d.tiers ? `Next tier: ${pct(DOORS.pair.per * (t + 1))}` : "" }; }
+  if (k === "shallow") return { now: t ? `${pct(DOORS.shallow.per * t)} fewer layers (${depth()} a cell on this map) · dirt ×${(1 / (1 - DOORS.shallow.per * t)).toFixed(2)}` : "", next: t < d.tiers ? `Next tier: ${pct(DOORS.shallow.per * (t + 1))} fewer` : "" };
+  if (k === "vet") { const L = (S.office && S.office.lastStars) || {}; const base = VET_BASE.filter(x => L[x]).map(x => `${TYPE_NAME[x]} ${vetDoorStar(x)}★`).join(", ");
+    return { now: t ? `New hires: ${base || "—"}${t >= 2 ? " · fused crew start at 25% of their type's best" : ""}` : "", next: t < d.tiers ? "Next tier: fused crew start at 25% of their type's best too" : "" }; }
+  if (k === "turbo") return { now: t ? `+${Math.round((turboMul() - 1) * 100)}% dig speed now (${S.turboN || 0} map${S.turboN === 1 ? "" : "s"} into this contract; full power at 50)` : "", next: "" };
+  return { now: "", next: "" };
+}
+function hallFloorHTML(O) {
+  const here = deskFloor(O) === 5;
+  const sel = O.sel || "";
+  const doors = HALL.map(h => { const t = doorTier(h.id), d = DOORS[h.id], on = t > 0, isSel = sel === "hall:" + h.id;
+    return `<button type="button" class="of-room hall${on ? " open" : " shut"}${isSel ? " sel" : ""}" data-hall="${h.id}" aria-pressed="${isSel}"><b>${h.name}</b>${on ? `<span class="of-f">tier ${t}/${d.tiers}</span>` : `<span class="of-sign">${doorsOn() ? "PROMOTION " + d.from : "SEALED"}</span>`}</button>`; }).join("");
+  const co = `<button type="button" class="of-room hall shut${sel === "hall:corner" ? " sel" : ""}" data-hall="corner" aria-pressed="${sel === "hall:corner"}"><b>Corner Office</b><span class="of-sign">SEALED</span></button>`;
+  return `<div class="of-floor of-hall"><div class="of-tag${here ? " here" : ""}" title="Floor 5, the hallway${here ? ": your desk is on this floor" : ""}">5${here ? "<small>desk</small>" : ""}</div>${doors}${co}</div>`;
+}
+function hallSideHTML(k) {
+  if (k === "corner") return `<h3>Corner Office <small>Floor 5, the end of the hallway</small></h3><p class="note">Sealed. Whatever Corporate buried is behind this door, and it won't open until the hallway is complete.</p>`;
+  const h = HALL.find(x => x.id === k), d = DOORS[k], t = doorTier(k), n = hallNow(k);
+  return `<h3>${h.name} <small>Floor 5, the hallway · door ${HALL.indexOf(h) + 1}</small></h3><p class="note">${h.about}</p>
+    <div class="of-piece${t ? " has" : ""}"><div class="of-ph"><b>${t ? "Tier " + t + " of " + d.tiers : "Not open"}</b><span class="of-pips">${Array.from({ length: d.tiers }, (_, i) => `<i class="${i < t ? "on" : ""}"></i>`).join("")}</span></div>
+    <div class="of-fx">${t ? n.now : doorsOn() ? `Opens at promotion ${d.from} and gains a tier each promotion after (test build: free).` : "The hallway doors are a test feature: turn on Stats → Admin → Testing switches → Hallway doors."}</div>${n.next ? `<div class="sub">${n.next}</div>` : ""}</div>`;
+}
 function renderOffice() {
   const box = document.getElementById("officeBody"); if (!box) return;
   const O = officeS(), floorNow = deskFloor(O), kl = keysLeft(O), nextKey = OFFICE_KEYS.find(p => p > O.promos);
-  if (!ROOM_BY[O.sel]) O.sel = "lobby";
+  if (!ROOM_BY[O.sel] && !String(O.sel || "").startsWith("hall:")) O.sel = "lobby";   // Dec 10: hall:<door> picks a hallway room
   const status = (r) => {
     if (r.id === "lobby") return { open: true };
     if (r.soon) return { open: false, sign: "COMING LATER", note: r.about };
@@ -12004,11 +12040,12 @@ function renderOffice() {
   };
   const furnished = (r) => r.pieces.reduce((a, p) => a + (O.furn[p.key] || 0), 0) + "/" + r.pieces.reduce((a, p) => a + p.tiers.length, 0);
   const rb = oc().room;
-  const floors = [5, 4, 3, 2, 1].map(f => `<div class="of-floor"><div class="of-tag${f === floorNow ? " here" : ""}" title="${f === floorNow ? "Your desk is on this floor" : ""}">${f === 1 ? "G" : f}${f === floorNow ? "<small>desk</small>" : ""}</div>${ROOMS.filter(r => r.floor === f).map(r => {
+  const floors = [4, 3, 2, 1].map(f =>   /* Dec 10: floor 5 is now the hallway (hallFloorHTML) */ `<div class="of-floor"><div class="of-tag${f === floorNow ? " here" : ""}" title="${f === floorNow ? "Your desk is on this floor" : ""}">${f === 1 ? "G" : f}${f === floorNow ? "<small>desk</small>" : ""}</div>${ROOMS.filter(r => r.floor === f).map(r => {
     const st = status(r), sel = O.sel === r.id;
     return `<button type="button" class="of-room${st.open ? " open" : " shut"}${sel ? " sel" : ""}" data-room="${r.id}" aria-pressed="${sel}"><b>${r.name}</b>${st.open ? `<span class="of-f">${r.pieces.length ? furnished(r) + " furnished" : ""}${rb[r.id] > 1.0001 ? ` · room +${ofPct(rb[r.id] - 1)} ${r.stat}` : ""}</span>` : `<span class="of-sign${st.can ? " key" : ""}">${st.sign}</span>`}</button>`;
   }).join("")}</div>`).join("");
-  const r = ROOM_BY[O.sel], st = status(r);
+  const hallSel = String(O.sel).startsWith("hall:") ? O.sel.slice(5) : null;
+  const r = ROOM_BY[hallSel ? "lobby" : O.sel], st = status(r);
   let side = `<h3>${r.name} <small>${r.floor === 1 ? "Ground floor" : "Floor " + r.floor}</small></h3><p class="note">${r.about}${r.stat && st.open ? ` Room bonus to ${r.stat}: ${rb[r.id] > 1.0001 ? "+" + ofPct(rb[r.id] - 1) : "none yet"}.` : ""}</p>${r.stat && st.open ? roomPartsHTML(r) : ""}<p class="note" hidden></p>`;
   const live = !!O.between;
   if (!st.open) { side += `<p class="note">${st.note}</p>${st.can && live ? `<button class="btn" data-act="key" data-room="${r.id}">Open with a room key</button>` : ""}`;
@@ -12044,7 +12081,7 @@ function renderOffice() {
   box.innerHTML = `<div class="of-top"><div><b>${RANKS[Math.min(RANKS.length - 1, O.promos)]}</b><span>promotion ${O.promos}</span></div>
       <div><b>${O.pts}</b><span>promotion points</span></div><div><b>${kl}</b><span>room key${kl === 1 ? "" : "s"} to use${nextKey ? ` · next at promotion ${nextKey}` : ""}</span></div><div><b>${O.best}</b><span>best contract</span></div><div><b>${BAL.contractCap ? promoAt() : "—"}</b><span>contract cap this run</span></div></div>
     ${head}${sbHTML(O)}${prioHTML(O)}
-    <div class="of-grid"><div class="of-bld">${floors}</div><div class="of-side">${side}</div></div>
+    <div class="of-grid"><div class="of-bld">${hallFloorHTML(O)}${floors}</div><div class="of-side">${hallSel ? hallSideHTML(hallSel) : side}</div></div>
     <details class="of-more"><summary>Loadouts and past promotions</summary>
       <p class="note">Save the furniture layout, then swap back to it later: applying one takes everything out (a redecorate: free if you hold one from finishing a floor, otherwise the fee) and buys the saved layout back as far as your points go.</p>
       <div class="foot-btns">${[0, 1, 2].map(k => `<span class="of-load">Layout ${k + 1}: ${O.loads[k] ? `saved at promotion ${O.loads[k].at}` : "empty"} <button class="btn" data-act="lsave" data-k="${k}">Save</button>${O.loads[k] && live ? `<button class="btn" data-act="lapply" data-k="${k}">Apply</button>` : ""}</span>`).join("")}</div>
@@ -12062,6 +12099,7 @@ function wireOffice() {
   body.addEventListener("change", (e) => { const pc = e.target.closest("[data-prio-cap]"); if (pc) { const O = officeS(), x = (O.prio || [])[+pc.dataset.prioCap]; if (x) { x.cap = +pc.value; O.v++; save(); renderOffice(); } return; } const s = e.target.closest("[data-pick]"); if (!s || !officeS().between) return; officeS().pick[s.dataset.pick] = s.value; officeS().v++; save(); });
   body.addEventListener("click", (e) => {
     const O = officeS(), rm = e.target.closest("[data-room]:not([data-act])"), b = e.target.closest("[data-buy]"), a = e.target.closest("[data-act]");
+    { const hb = e.target.closest("[data-hall]"); if (hb) { O.sel = "hall:" + hb.dataset.hall; renderOffice(); return; } }   // Dec 10: the hallway
     if (b && !b.disabled) { buyPiece(b.dataset.buy); save(); renderOffice(); return; }
     if (a) {
       const act = a.dataset.act;
