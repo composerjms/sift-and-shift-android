@@ -3650,7 +3650,11 @@ function vetDoorStar(type) {
   return t >= 2 ? Math.max(1, Math.floor(DOORS.vet.fused * L[type])) : 1;
 }
 const doorsOn = () => { try { return localStorage.getItem("siftshift-doors") === "1"; } catch (e) { return false; } };
-const doorTier = (k) => { if (!doorsOn()) return 0; const d = DOORS[k], p = (S && S.office && S.office.promos) || 0; return Math.max(0, Math.min(d.tiers, p - d.from + 1)); };
+// Dec 10 (James): the hallway opens at the first promotion from 16 on with every room key used (O.hallFrom); door k then opens k − 1 promotions later.
+// Holding keys back delays the whole hallway. Autoplay uses keys at once, so for it the hallway opens at promotion 16.
+const HALL_AT = 16;
+function hallCheck() { const O = S && S.office; if (!O || O.hallFrom || !doorsOn()) return; if (O.promos >= HALL_AT && keysLeft(O) === 0) { O.hallFrom = O.promos; try { logEv("hall", { opens: O.promos }); } catch (e) {} } }
+const doorTier = (k) => { if (!doorsOn()) return 0; const O = S && S.office; if (!O || !O.hallFrom) return 0; const d = DOORS[k], start = O.hallFrom + (d.from - HALL_AT); return Math.max(0, Math.min(d.tiers, O.promos - start + 1)); };
 const windMul = () => { const t = doorTier("wind"); return t ? 1 / Math.max(0.05, 1 - DOORS.wind.per * t) : 1; };
 let pairAt = -1, mapPair = { n: 0, s: 0, d: 0 };
 function updatePairs() {   // who's paired with whom: rebuilt twice a game second during mop-up
@@ -11899,6 +11903,7 @@ setInterval(() => { try { autoOffice(); } catch (e) {} }, 2000);
 function officeStartRun() {   // leave the Office: the new run's contract 1 begins with the furniture as it now stands
   const O = officeS(); if (!O.between) return;
   delete O.between; O.v++;
+  hallCheck();   // Dec 10: the hallway opens once it's promotion 16+ and every room key is used
   logEv("run", { promo: O.promos, pts: O.pts, furn: O.furn, opened: Object.keys(O.opened), v: LOG_V, sup: supName(), freeRedo: O.freeRedo || 0 });   // Dec 3: version and supervisor on every promotion start, so a promotion log reads on its own
   officeRunStart(); pigSave(0); needCrewRebuild = true; boardVer++;
   try { buildUpgrades(); buildCrew(); } catch (e) {}
@@ -12010,11 +12015,16 @@ function hallNow(k) {   // what a door is doing right now
   if (k === "turbo") return { now: t ? `+${Math.round((turboMul() - 1) * 100)}% dig speed now (${S.turboN || 0} map${S.turboN === 1 ? "" : "s"} into this contract; full power at 50)` : "", next: "" };
   return { now: "", next: "" };
 }
+function hallOpensAt(k, O) {   // the promotion a door opens at, as far as we know now
+  const d = DOORS[k], off = d.from - HALL_AT;
+  if (O.hallFrom) return O.hallFrom + off;
+  return Math.max(HALL_AT, O.between ? O.promos : O.promos + 1) + off;
+}
 function hallFloorHTML(O) {
   const here = deskFloor(O) === 5;
   const sel = O.sel || "";
   const doors = HALL.map(h => { const t = doorTier(h.id), d = DOORS[h.id], on = t > 0, isSel = sel === "hall:" + h.id;
-    return `<button type="button" class="of-room hall${on ? " open" : " shut"}${isSel ? " sel" : ""}" data-hall="${h.id}" aria-pressed="${isSel}"><b>${h.name}</b>${on ? `<span class="of-f">tier ${t}/${d.tiers}</span>` : `<span class="of-sign">${doorsOn() ? "PROMOTION " + d.from : "SEALED"}</span>`}</button>`; }).join("");
+    return `<button type="button" class="of-room hall${on ? " open" : " shut"}${isSel ? " sel" : ""}" data-hall="${h.id}" aria-pressed="${isSel}"><b>${h.name}</b>${on ? `<span class="of-f">tier ${t}/${d.tiers}</span>` : `<span class="of-sign">${!doorsOn() ? "SEALED" : !O.hallFrom && keysLeft(O) > 0 ? "USE YOUR KEYS" : "PROMOTION " + hallOpensAt(h.id, O)}</span>`}</button>`; }).join("");
   const co = `<button type="button" class="of-room hall shut${sel === "hall:corner" ? " sel" : ""}" data-hall="corner" aria-pressed="${sel === "hall:corner"}"><b>Corner Office</b><span class="of-sign">SEALED</span></button>`;
   return `<div class="of-floor of-hall"><div class="of-tag${here ? " here" : ""}" title="Floor 5, the hallway${here ? ": your desk is on this floor" : ""}">5${here ? "<small>desk</small>" : ""}</div>${doors}${co}</div>`;
 }
@@ -12023,7 +12033,7 @@ function hallSideHTML(k) {
   const h = HALL.find(x => x.id === k), d = DOORS[k], t = doorTier(k), n = hallNow(k);
   return `<h3>${h.name} <small>Floor 5, the hallway · door ${HALL.indexOf(h) + 1}</small></h3><p class="note">${h.about}</p>
     <div class="of-piece${t ? " has" : ""}"><div class="of-ph"><b>${t ? "Tier " + t + " of " + d.tiers : "Not open"}</b><span class="of-pips">${Array.from({ length: d.tiers }, (_, i) => `<i class="${i < t ? "on" : ""}"></i>`).join("")}</span></div>
-    <div class="of-fx">${t ? n.now : doorsOn() ? `Opens at promotion ${d.from} and gains a tier each promotion after (test build: free).` : "The hallway doors are a test feature: turn on Stats → Admin → Testing switches → Hallway doors."}</div>${n.next ? `<div class="sub">${n.next}</div>` : ""}</div>`;
+    <div class="of-fx">${t ? n.now : doorsOn() ? (() => { const O = officeS(); return `${!O.hallFrom && keysLeft(O) > 0 ? "The hallway opens at the first promotion from 16 on with every room key used: you still have a key to use. " : ""}Opens at promotion ${hallOpensAt(k, O)} and gains a tier each promotion after (test build: free).`; })() : "The hallway doors are a test feature: turn on Stats → Admin → Testing switches → Hallway doors."}</div>${n.next ? `<div class="sub">${n.next}</div>` : ""}</div>`;
 }
 function renderOffice() {
   const box = document.getElementById("officeBody"); if (!box) return;
