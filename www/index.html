@@ -3654,7 +3654,7 @@ const doorsOn = () => { try { return localStorage.getItem("siftshift-doors") ===
 // Holding keys back delays the whole hallway. Autoplay uses keys at once, so for it the hallway opens at promotion 16.
 const HALL_AT = 16;
 function hallCheck() { const O = S && S.office; if (!O || O.hallFrom || !doorsOn()) return; if (O.promos >= HALL_AT && keysLeft(O) === 0) { O.hallFrom = O.promos; try { logEv("hall", { opens: O.promos }); } catch (e) {} } }
-const doorTier = (k) => { if (!doorsOn()) return 0; const O = S && S.office; if (!O || !O.hallFrom) return 0; const d = DOORS[k], start = O.hallFrom + (d.from - HALL_AT); return Math.max(0, Math.min(d.tiers, O.promos - start + 1)); };
+const doorTier = (k) => { if (!doorsOn()) return 0; const O = S && S.office; if (O && !O.hallFrom) hallCheck(); if (!O || !O.hallFrom) return 0;   /* hallCheck here too: a save loaded mid-run past 16 with every key used opens it at once */ const d = DOORS[k], start = O.hallFrom + (d.from - HALL_AT); return Math.max(0, Math.min(d.tiers, O.promos - start + 1)); };
 const windMul = () => { const t = doorTier("wind"); return t ? 1 / Math.max(0.05, 1 - DOORS.wind.per * t) : 1; };
 let pairAt = -1, mapPair = { n: 0, s: 0, d: 0 };
 function updatePairs() {   // who's paired with whom: rebuilt twice a game second during mop-up
