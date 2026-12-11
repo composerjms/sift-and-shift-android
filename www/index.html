@@ -2737,7 +2737,8 @@ function ramble() {
 const depthOf = (n) => Math.max(1, Math.round(n * n * (1 + n / 50)));
 const lateNorm = () => { const n = S.contract ? S.contract.n : 0; return n <= BAL.depthFrom ? 1 : depthScale() * statMult() / (Math.pow(BAL.contractStat, Math.min(BAL.depthFrom, BAL.statTaperAt))); };   // 1 through contract 21; then depth growth × crew-stat growth since
 const depthScale = () => Math.pow(BAL.depthGrow, Math.max(0, (S.contract ? S.contract.n : 0) - BAL.depthFrom));
-const depth = () => Math.max(1, Math.round(depthOf(S.map) * depthScale() * shallow()));
+const depthAt = (n) => Math.max(1, Math.round(depthOf(n) * depthScale() * shallow()));   // layers per cell for map n of this contract, door 3 included
+const depth = () => depthAt(S.map);
 function shallow() { try { const t = doorTier("shallow"); return 1 - DOORS.shallow.per * t; } catch (e) { return 1; } }   // door 3: fewer layers per map (dirt worth 1/that more)   // v7: deeper every contract
 const epsU = () => depth() * 1e-9;
 const maxW = (t) => 2 + t.u.w;
@@ -5175,7 +5176,7 @@ function statTables(hud) {   // hud: the full-screen view, which shows the contr
     row("This map", fmtTime(S.gameTime - S.mapStart), "game time") +
     row("Next map in", S.phase === "recall" ? "recall" : etaMap == null ? "estimating…" : "~" + fmtTime(etaMap), `${total > 0 ? (100 * (1 - left / total)).toFixed(0) : "0"}% cleared`) +
     row("Board size", `${W}×${H}`, S.boardW !== W || S.boardH !== H ? `next map ${S.boardW}×${S.boardH}` : "") +
-    row("Layers per cell", fmt(D), `next map ${fmt(Math.round(depthOf(S.map + 1) * depthScale()))}`) +
+    row("Layers per cell", fmt(D), `next map ${fmt(depthAt(S.map + 1))}`) +
     row("Total dirt", e3(total), `${W}×${H}×${fmt(D)}`) +
     row("Remaining", e3(left), `${total > 0 ? (100 * left / total).toFixed(1) : "0.0"}% left`) +
     row("Dirt spilled", fmt(mapSpill), `${dug > 0 ? (100 * mapSpill / dug).toFixed(1) : "0.0"}% of dirt dug this map`) +
