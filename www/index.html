@@ -8273,7 +8273,7 @@ const altHome = new Map();
 function altScreen(box, open) {
   if (!box) return; const main = document.querySelector(".main"); if (!main) return;
   if (open && !document.body.classList.contains("phone")) {
-    for (const [b] of altHome) if (b !== box) altScreen(b, false);
+    for (const [b] of altHome) if (b !== box) { b.hidden = true; altScreen(b, false); }   // one screen at a time
     if (!altHome.has(box)) altHome.set(box, [box.parentNode, box.nextSibling]);
     main.appendChild(box); box.classList.add("alt"); document.body.classList.add("alt-screen");
   } else if (altHome.has(box)) {
@@ -12090,6 +12090,8 @@ function renderOffice() {
 }
 function wireOffice() {
   const box = document.getElementById("officeBox"), body = document.getElementById("officeBody");
+  // Dec 10 (James): the Office is its own screen too, like the Menu and Autoplay setup (whatever shows or hides it)
+  new MutationObserver(() => altScreen(box, !box.hidden)).observe(box, { attributes: true, attributeFilter: ["hidden"] });
   const open = () => { officeS(); renderOffice(); box.hidden = false; };
   document.getElementById("officeBtn").addEventListener("click", () => officeBreak ? null : box.hidden ? open() : (box.hidden = true));
   document.getElementById("mOffice").addEventListener("click", () => { document.getElementById("menuBox").hidden = true; altScreen(document.getElementById("menuBox"), false); document.getElementById("menuBtn").setAttribute("aria-expanded", "false"); open(); });
