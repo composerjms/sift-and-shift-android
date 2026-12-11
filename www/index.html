@@ -12012,13 +12012,13 @@ const HALL = [
   { id: "turbo", name: "Turbo drills", about: "The drills warm up through each contract: +1% dig speed for every map dug, up to +50%. A new contract starts cold." },
 ];
 function hallNow(k) {   // what a door is doing right now
-  const t = doorTier(k), d = DOORS[k], pct = (x) => Math.round(x * 100) + "%";
+  const t = doorTier(k), d = DOORS[k], pct = (x) => +(x * 100).toFixed(1) + "%";
   if (k === "wind") return { now: t ? `Wind-down ${pct(DOORS.wind.per * t)} shorter` : "", next: t < d.tiers ? `Next tier: ${pct(DOORS.wind.per * (t + 1))} shorter` : "" };
   if (k === "pair") { const n = S.tools.filter(x => x.paired).length; return { now: t ? `Helpers lend ${pct(DOORS.pair.per * t)} of their dig speed${S.mopOn ? ` · ${n} pair${n === 1 ? "" : "s"} right now` : " · waiting for mop-up"}${mapPair.n ? ` · up to ${mapPair.n} this map` : ""}` : "", next: t < d.tiers ? `Next tier: ${pct(DOORS.pair.per * (t + 1))}` : "" }; }
   if (k === "shallow") return { now: t ? `${pct(DOORS.shallow.per * t)} fewer layers (${depth()} a cell on this map) · dirt ×${(1 / (1 - DOORS.shallow.per * t)).toFixed(2)}` : "", next: t < d.tiers ? `Next tier: ${pct(DOORS.shallow.per * (t + 1))} fewer` : "" };
   if (k === "vet") { const L = (S.office && S.office.lastStars) || {}; const base = VET_BASE.filter(x => L[x]).map(x => `${TYPE_NAME[x]} ${vetDoorStar(x)}★`).join(", ");
-    return { now: t ? `New hires: ${base || "—"}${t >= 2 ? " · fused crew start at 12.5% of their type's best" : ""}` : "", next: t < d.tiers ? "Next tier: base crew start at 25%, and fused crew at 12.5% of their type's best" : "" }; }
-  if (k === "turbo") return { now: t ? `+${Math.round((turboMul() - 1) * 100)}% dig speed now (${S.turboN || 0} map${S.turboN === 1 ? "" : "s"} into this contract; full power at 50)` : "", next: "" };
+    return { now: t ? `New hires: ${base || "—"}${DOORS.vet.fused[t - 1] ? ` · fused crew start at ${pct(DOORS.vet.fused[t - 1])} of their type's best` : ""}` : "", next: t < d.tiers ? `Next tier: base crew start at ${pct(DOORS.vet.base[t])}${DOORS.vet.fused[t] ? `, and fused crew at ${pct(DOORS.vet.fused[t])}` : ""} of their type's best` : "" }; }
+  if (k === "turbo") return { now: t ? `+${Math.round((turboMul() - 1) * 100)}% dig speed now (${S.turboN || 0} map${S.turboN === 1 ? "" : "s"} into this contract; full power at 50)` : "", next: t < d.tiers ? `Next tier: +${pct(DOORS.turbo.per)} dig speed for every map into a contract, up to +${pct(DOORS.turbo.cap)}` : "" };
   return { now: "", next: "" };
 }
 function hallOpensAt(k, O) {   // the promotion a door opens at, as far as we know now
