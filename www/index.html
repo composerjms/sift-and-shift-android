@@ -1925,6 +1925,7 @@ function freshRun() {
 }
 function signContract() {
   if (!contractReady()) return false;
+  S.turboN = 0;   // door 5: the drills start cold each contract
   const endCash = S.money || 0;   // Dec 7: for the Piggy bank
   if (S.contract && S.contract.n === 0) { const O = officeS(); O.life = O.life || {}; O.life.c1Cash = endCash; }
   const gain = 1 + contractBonus(), c = S.contract;
@@ -3514,7 +3515,7 @@ function workOnce(t, rem) {
     t.mode = "work";
     const i = t.claim[0], v = S.cells[i];
     const pm = pairMul(t), rate = singleRate(t, v / D) * pm;   // door 2: a paired helper's share
-    if (pm > 1) mapPair.d += rate * Math.min(rem, Math.min(v, space) / rate) * (1 - 1 / pm);
+    if (t.pairAdd) mapPair.d += rate * Math.min(rem, Math.min(v, space) / rate) * (1 - 1 / (1 + t.pairAdd));
     const take = Math.min(v, space), need = take / rate;
     if (need <= rem) {
       S.cells[i] = v - take; credit(t, take, false, S.lucky[i]);
@@ -3529,7 +3530,7 @@ function workOnce(t, rem) {
   for (const i of cells) { const v = S.cells[i]; if (v < mn) mn = v; if (v > mx) mx = v; }
   const tolU = isR(t) || isX(t) ? 0 : tolPct(t) / 100 * D;
   const rate = (isX(t) ? crossRate(t) : isR(t) ? rakeDigRate(t) : multiRate(t)) * pairMul(t);   // door 2: a paired helper's share
-  if (t.pairAdd) mapPair.d += rate * rem * (1 - 1 / pairMul(t));
+  if (t.pairAdd) mapPair.d += rate * rem * (1 - 1 / (1 + t.pairAdd));
   let dt, got = 0;
   if (mx - mn > tolU + eps) {
     t.mode = "rake";
@@ -3635,7 +3636,9 @@ function stepOrder() {
 //   Tier 1: base crew (sweepers, rakes, crossroads) are hired at 50% of their type's highest.
 //   Tier 2: the fused types (super sweepers, super rakes, multi-tools, interchanges, combines) also start at 25% of theirs when they're made.
 // Door 3, shallower sites: 10% fewer layers per map a tier, and the dirt sells for 1/(1 − that) more, so a map earns the same money and XP.
-const DOORS = { wind: { from: 16, tiers: 5, per: 0.15 }, pair: { from: 17, tiers: 4, per: 0.20 }, shallow: { from: 18, tiers: 3, per: 0.10 }, vet: { from: 19, tiers: 2, base: 0.5, fused: 0.25, fuseGap: 5 } };
+const DOORS = { wind: { from: 16, tiers: 5, per: 0.15 }, pair: { from: 17, tiers: 4, per: 0.20 }, shallow: { from: 18, tiers: 3, per: 0.10 }, vet: { from: 19, tiers: 2, base: 0.5, fused: 0.25, fuseGap: 5 }, turbo: { from: 20, tiers: 1, per: 0.01, cap: 0.5 } };
+// Door 5, turbo drills (James, Dec 10): the drills warm up. +1% dig speed for every map dug in the current contract, up to +50%; a new contract starts cold.
+const turboMul = () => doorTier("turbo") ? 1 + Math.min(DOORS.turbo.cap, DOORS.turbo.per * (S.turboN || 0)) : 1;
 // a veteran has to gain fuseGap stars past where it started before it can fuse (James: starting at 27★ means fusing from 32★)
 const fuseNeed = (t) => t && t.vetStart ? Math.max(fuseReq(), t.vetStart + DOORS.vet.fuseGap) : fuseReq();
 const VET_BASE = ["single", "rake", "cross"];
@@ -3663,7 +3666,7 @@ function updatePairs() {   // who's paired with whom: rebuilt twice a game secon
   }
   mapPair.n = Math.max(mapPair.n, n);
 }
-const pairMul = (t) => 1 + (t.pairAdd || 0);
+const pairMul = (t) => (1 + (t.pairAdd || 0)) * turboMul();   // door 2 (paired helper) and door 5 (turbo drills)
 // ---------- Mop-up phase ----------
 // Once only BAL.mopShare of the cells still hold dirt, a mop-up crew stays out: tools are called in a fixed order
 // (super sweepers, super rakes, sweepers, rakes, multi-tools) until one more wouldn't finish the map any sooner.
@@ -3888,7 +3891,7 @@ function logMap(time) {
   const buys = {}; for (const b of mapBuys) buys[b] = (buys[b] || 0) + 1;
   S.log.push({
     contract: S.contract.n + 1, dust_mult: +S.contract.dustMult.toFixed(3), slots_per_base: perBase(), max_star: Math.max(1, ...S.tools.map(t => t.star)), fused: S.fused,
-    map: S.map, board: W + "x" + H, lucky: S.lucky.reduce((a, v) => a + v, 0), game_s: Math.round(time), spd: autoSpeed ? "auto " + speed : speed, spd0: autoSpeed ? autoMapStart : undefined, rate: +(speed * achSpeed()).toFixed(1), clear_s: Math.round(S.clearAt - S.mapStart), recall_s: Math.round(S.gameTime - S.clearAt), doors: doorsOn() ? `${doorTier("wind")}/${doorTier("pair")}/${doorTier("shallow")}/${doorTier("vet")}` : undefined, pair_n: mapPair.n || undefined, pair_s: mapPair.s ? Math.round(mapPair.s) : undefined, pair_d: mapPair.d ? +mapPair.d.toPrecision(3) : undefined, real_s: Math.round(mapReal), autoplay: mapAuto ? 1 : 0, money_end: Math.round(S.money), train: S.up.train, mentor: S.up.mentor, xp_mult: +xpMult().toFixed(3), sale: S.up.sale, canCap: S.up.canCap,
+    map: S.map, board: W + "x" + H, lucky: S.lucky.reduce((a, v) => a + v, 0), game_s: Math.round(time), spd: autoSpeed ? "auto " + speed : speed, spd0: autoSpeed ? autoMapStart : undefined, rate: +(speed * achSpeed()).toFixed(1), clear_s: Math.round(S.clearAt - S.mapStart), recall_s: Math.round(S.gameTime - S.clearAt), doors: doorsOn() ? `${doorTier("wind")}/${doorTier("pair")}/${doorTier("shallow")}/${doorTier("vet")}/${doorTier("turbo")}` : undefined, turbo: doorTier("turbo") ? +turboMul().toFixed(2) : undefined, pair_n: mapPair.n || undefined, pair_s: mapPair.s ? Math.round(mapPair.s) : undefined, pair_d: mapPair.d ? +mapPair.d.toPrecision(3) : undefined, real_s: Math.round(mapReal), autoplay: mapAuto ? 1 : 0, money_end: Math.round(S.money), train: S.up.train, mentor: S.up.mentor, xp_mult: +xpMult().toFixed(3), sale: S.up.sale, canCap: S.up.canCap,
     cans: S.tools.filter(t => t.base >= 0).reduce((a, t) => a + t.cans, 0),
     S_haul: pct(mapAcc.single, "haul"), M_haul: pct(mapAcc.multi, "haul"),
     SS_dig: pct(mapAcc.ssweep, "work"), SS_idle: pct(mapAcc.ssweep, "idle"), SR_level: pct(mapAcc.srake, "rake"), SR_dig: pct(mapAcc.srake, "sweep"), SR_idle: pct(mapAcc.srake, "idle"),
@@ -3907,7 +3910,7 @@ function logMap(time) {
     dirt: depth() * cellCount(),   // v9: the dirt this map held, and each crew type's share of what was dug (%)
     dug: (() => { const m = S.dpsCur, o = {}; if (!m) return o; let tot = 0; for (const b of [m.dig, m.tail]) for (const k in b.d) tot += b.d[k];
       if (tot > 0) for (const k of PCREW) { const v = ((m.dig.d[k] || 0) + (m.tail.d[k] || 0)) / tot * 100; if (v >= 0.05) o[k] = +v.toFixed(1); } return o; })(),
-  }); mapPair = { n: 0, s: 0, d: 0 };   // door 2: per-map pairing totals
+  }); mapPair = { n: 0, s: 0, d: 0 }; S.turboN = (S.turboN || 0) + 1;   // door 2: per-map pairing totals; door 5: maps dug this contract
   { const row = S.log[S.log.length - 1]; logEv("map", row); progAdd(row); try { sbRecord(row); } catch (e) {} if (S.log.length > LOG_KEEP) S.log.splice(0, S.log.length - LOG_KEEP); }   // v8: every map to the day's log file; the save keeps the last few
   mapAcc = { single: {}, multi: {}, rake: {}, gleaner: {}, ssweep: {}, srake: {}, cross: {}, xchg: {}, combine: {} }; mapGSell = { n: 0, fill: 0, park: 0 }; mapWhy = {}; mapReal = 0; mapAuto = autoplay; mapBuys = []; mapSpend = {};
   updateLogBox();
@@ -5308,7 +5311,7 @@ function updateStats() {
         <details class="st-sec" data-sec="recent"><summary>Recent maps</summary><div data-part="recent"></div></details>
         <details class="st-sec" data-sec="hist"><summary>Contract history</summary><div data-part="hist"></div></details>
         <details class="st-sec" data-sec="spill"><summary>Spill per map</summary><div data-part="spill"></div></details>
-        <details class="st-sec" data-sec="admsw" open><summary>Testing switches</summary><div class="zoomrow"><label class="chk"><input type="checkbox" id="doorsChk"> Hallway doors (test)</label> <span class="note">free, one tier each promotion: 1 Faster wind-down from promotion 16 (5 tiers, −15% recall each), 2 Paired crew from promotion 17 (4 tiers, a benched helper lends 20% of its dig speed each), 3 Shallower sites from promotion 18 (3 tiers, 10% fewer layers each, dirt worth more to match), 4 Veteran crew from promotion 19 (2 tiers: sweepers, rakes and crossroads hired at 50% of their type's best star last promotion; then fused types also start at 25% of theirs; a veteran fuses only after gaining 5 stars past its start). Logged on every map.</span></div><div class="zoomrow"><label>Autoplay speed <select id="admSpeedSel"><option value="auto">Auto: as fast as this computer allows</option><option value="stage">Auto, capped by promotion (test): at most 1× p0–2, 5× p3–5, 10× p6–8, 15× p9–11, 20× p12+</option><option value="promo">Auto, capped at the promotion number (test): at most 1× p0–1, then p2 2×, p6 6×, p12 12×…</option><option value="1">1×: normal pace (autoplay decides, nothing sped up)</option>${[5, 10, 15, 20, 25, 50, 100, 200].map(v => `<option value="${v}">Fixed ${v}×</option>`).join("")}</select></label> <span class="note">admin only: a fixed speed for tests; players get Auto</span></div>${ADMIN_AP.map(k => `<div class="zoomrow"><label>${AUTO_OPTS[k].label} <select data-admap="${k}">${AUTO_OPTS[k].opts.map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select></label></div>`).join("")}<div id="admMoveHere"></div></details>
+        <details class="st-sec" data-sec="admsw" open><summary>Testing switches</summary><div class="zoomrow"><label class="chk"><input type="checkbox" id="doorsChk"> Hallway doors (test)</label> <span class="note">free, one tier each promotion: 1 Faster wind-down from promotion 16 (5 tiers, −15% recall each), 2 Paired crew from promotion 17 (4 tiers, a benched helper lends 20% of its dig speed each), 3 Shallower sites from promotion 18 (3 tiers, 10% fewer layers each, dirt worth more to match), 4 Veteran crew from promotion 19 (2 tiers: sweepers, rakes and crossroads hired at 50% of their type's best star last promotion; then fused types also start at 25% of theirs; a veteran fuses only after gaining 5 stars past its start), 5 Turbo drills from promotion 20 (1 tier: +1% dig speed for each map dug this contract, up to +50%). Logged on every map.</span></div><div class="zoomrow"><label>Autoplay speed <select id="admSpeedSel"><option value="auto">Auto: as fast as this computer allows</option><option value="stage">Auto, capped by promotion (test): at most 1× p0–2, 5× p3–5, 10× p6–8, 15× p9–11, 20× p12+</option><option value="promo">Auto, capped at the promotion number (test): at most 1× p0–1, then p2 2×, p6 6×, p12 12×…</option><option value="1">1×: normal pace (autoplay decides, nothing sped up)</option>${[5, 10, 15, 20, 25, 50, 100, 200].map(v => `<option value="${v}">Fixed ${v}×</option>`).join("")}</select></label> <span class="note">admin only: a fixed speed for tests; players get Auto</span></div>${ADMIN_AP.map(k => `<div class="zoomrow"><label>${AUTO_OPTS[k].label} <select data-admap="${k}">${AUTO_OPTS[k].opts.map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select></label></div>`).join("")}<div id="admMoveHere"></div></details>
         <details class="st-sec" data-sec="steady" open><summary>Steady table columns</summary><label class="chk"><input type="checkbox" id="steadyChk"> Keep table columns from shifting as numbers change</label><p class="note">On by default. Turn it off to test whether it costs speed on this computer.</p></details>
         <details class="st-sec" data-sec="sbox" open><summary>Suggestion Box</summary><label class="chk"><input type="checkbox" id="sbChk"> Record each run and review it at the promotion (shown in the Office between runs)</label><p class="note">Keeps one short row per map in the save while it's on. The Office setting “Buy what the Suggestion Box suggests” records whether this is on or not.</p></details>
         <details class="st-sec" data-sec="pbar" open><summary>Promotion progress bar</summary><label class="chk"><input type="checkbox" id="promoBarChk"> Show how far through this promotion you are, in the header</label><p class="note">Counts maps: the maps each signed contract actually took, the rest at their opening map (plus this run's average extra maps before signing), the cap contract, and the overtime your autoplay setting will dig.</p></details>
