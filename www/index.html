@@ -3658,6 +3658,7 @@ const doorTier = (k) => { if (!doorsOn()) return 0; const O = S && S.office; if 
 const windMul = () => { const t = doorTier("wind"); return t ? 1 / Math.max(0.05, 1 - DOORS.wind.per * t) : 1; };
 let pairAt = -1, mapPair = { n: 0, s: 0, d: 0 };
 function updatePairs() {   // who's paired with whom: rebuilt twice a game second during mop-up
+  if (S.gameTime < pairAt) pairAt = -1;   // Dec 10 fix: the game clock restarts each run (and on load); the old mark froze pairing for the whole of p17
   if (S.gameTime - pairAt < 0.5) return; pairAt = S.gameTime;
   const tier = doorTier("pair"); for (const t of S.tools) { t.pairAdd = 0; t.paired = null; }
   if (!tier || !S.mopOn || S.phase !== "dig") return;
