@@ -1197,7 +1197,7 @@ table.kvt td.n { text-align: left; }
       #fdBox h3{margin:8px 0 4px;font-size:18px}#fdBox .warn{color:var(--warn)}#fdBox p{margin:6px 0}
       #fdBox .fd-ladder{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}#fdBox .fd-step{min-width:26px;text-align:center;padding:2px 4px;border:1px solid var(--line);border-radius:5px;font-size:12px;color:var(--muted)}
       #fdBox .fd-step.seen{color:var(--fg)}#fdBox .fd-step.beat{background:var(--good);color:#14171c;border-color:var(--good)}#fdBox .fd-step.now{outline:2px solid var(--gold)}
-      #fdBox .fd-bots{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-top:8px}#fdBox .fd-bot{background:var(--panel-2);border-radius:8px;padding:8px}#fdBox .fd-bot span{color:var(--gold);float:right}#fdBox .fd-bot small{display:block;color:var(--muted);margin-top:4px}
+      #fdBox .fd-bots{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-top:12px}#fdBox .fd-bot{background:var(--panel-2);border-radius:8px;padding:8px}#fdBox .fd-bot span{color:var(--gold);float:right}#fdBox .fd-bot small{display:block;color:var(--muted);margin-top:4px}
       #fdBox .fd-boost{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;margin:6px 0}#fdBox .fd-boost .btns{display:flex;gap:4px;flex-wrap:wrap}
       #fdBox .fd-ch{font:700 13px Inter,sans-serif;letter-spacing:.06em;color:var(--gold);margin:0}#fdBox #fdWon h3{font-size:26px}
       #fdBox .fd-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:10px 0}#fdBox .fd-stats div{background:var(--panel-2);border-radius:8px;padding:8px}#fdBox .fd-stats b{display:block;font-size:20px;color:var(--fg)}#fdBox .fd-stats span{font-size:12px;color:var(--muted)}
@@ -1230,10 +1230,10 @@ table.kvt td.n { text-align: left; }
           <p><button class="btn" type="button" data-fd="start" id="fdNext">Start</button></p>
         </div>
         <div id="fdWon" hidden><p class="fd-ch">Chapter 1 complete</p><h3>The Final Layer Boss is down</h3><p id="fdWonStory"></p><div class="fd-stats" id="fdWonStats"></div><p class="note">Placeholder ending: James's text goes here.</p><p><button class="btn" type="button" data-fd="credits">Credits</button></p></div>
+        <div class="fd-bots" id="fdBots"></div>
+        <p class="note" id="fdRes"></p>
       </div>
     </div>
-    <div class="fd-bots" id="fdBots"></div>
-    <p class="note" id="fdRes"></p>
   </section>
   <section class="savebox" id="creditsBox" hidden aria-labelledby="creditsTitle">
     <div class="savehead"><h2 id="creditsTitle">Credits &amp; licenses</h2><button class="btn" id="creditsClose">Close</button></div>
@@ -9531,7 +9531,12 @@ const fdHealEvery = (i) => fdHP(i) / (10 * fdGate(i));
 const fdTier = (i) => i >= FDC.ladder ? FDC.mFinal : i < 10 ? 1 : i < 15 ? FDC.m11 : FDC.m16;   // points per boost: bosses 1–10 ×1, 11–15 ×1.5, 16–20 ×2
 const fdBossName = (i) => i >= FDC.ladder ? "the Final Layer Boss" : `Layer Boss ${i + 1}`;
 const fdUnlocked = () => { const O = S && S.office; return !!(fdOn() && O && O.hallFrom && O.promos >= O.hallFrom + 5); };   // a full run with all five doors open
-const fdCrew = () => S.tools.filter(t => !isG(t) && t.base >= 0);
+const fdCrew = () => S.tools.filter(t => t.fdBase != null);   // Dec 11: each crew member is tagged with its bot, so the main game's slots-per-base limit can't move it
+function fdRetag() {   // saves from before the tag: rebuild each bot from the roster recorded when the Final Dig began (crew the base limit moved to the shed included)
+  const F = S.fd; if (!F || S.tools.some(t => t.fdBase != null)) return;
+  const pool = S.tools.filter(t => !isG(t));
+  (F.roster || []).forEach((L, b) => L.forEach(type => { const t = pool.find(x => x.type === type && x.fdBase == null); if (t) { t.fdBase = b; t.base = b; t.loc = "docked"; } }));
+}
 function fdDig(t) {   // what one crew member adds to its bot, layers a second: multi-cell crew dig the one cell at their full rate
   if (t.type === "single" || isSS(t)) return singleRate(t, 0.5);
   if (isR(t)) return rakeDigRate(t) * reach(t);
@@ -9557,7 +9562,7 @@ function fdCrewSpend() {   // the crew spend skill points and prestige, quietly
 }
 function fdMakeTool(type, b) {   // a fresh 1★ crew member docked at base b (no shed, no veteran start)
   const B = BASES[b], t = { uid: Math.random().toString(36).slice(2, 9), type, name: type.slice(0, 2).toUpperCase() + (b + 1) + "-" + (S.tools.length + 1), dir: type === "multi" ? "rtl" : "ltr", fw: 0, fh: 0,
-    xp: 0, level: 1, points: 0, star: 1, carry: 0, cans: 0, sold: 0, spec: {}, removed: 0, rate: 0, win: 0, u: newU(), base: b, loc: "docked", x: B.x, y: B.y };
+    xp: 0, level: 1, points: 0, star: 1, carry: 0, cans: 0, sold: 0, spec: {}, removed: 0, rate: 0, win: 0, u: newU(), base: b, fdBase: b, loc: "docked", x: B.x, y: B.y };
   S.tools.push(t); return t;
 }
 function fdEnter() {
@@ -9571,7 +9576,7 @@ function fdEnter() {
   S.tools = S.tools.filter(t => isG(t)); roster.forEach((L, b) => L.forEach(type => fdMakeTool(type, b)));
   const crew = fdCrew();
   S.fd = { v: 1, startedAt: new Date().toISOString(), charge, pts: Math.ceil(charge / FDC.chargePer), lv: { dig: 0, res: 0, xp: 0 }, att: 0, hist: [], seen: [], beat: [], state: "between",
-    auto: { w: { dig: 1, res: 1, xp: 1 }, start: true }, roster: [0, 1, 2, 3].map(b => crew.filter(t => t.base === b).map(t => t.type)), gameH: 0 };
+    auto: { w: { dig: 1, res: 1, xp: 1 }, start: true }, roster: [0, 1, 2, 3].map(b => crew.filter(t => t.fdBase === b).map(t => t.type)), gameH: 0 };
   O.pts = 0; if (O.between) { delete O.between; try { officeBetween(false); } catch (e) {} } officeBreak = false;   // going in from between runs: no new run waits behind it
   // back to base: only the Office stays
   S.contract.n = 0; S.contract.dustMult = 1; for (const k in S.up) S.up[k] = 0; for (const k in S.syn) S.syn[k] = 0;
@@ -9593,7 +9598,7 @@ function fdStart() {
 function fdBots() {
   const F = S.fd, A = F.a;
   if (!A.bots || A.time - (A.botsAt || -1e9) >= 10) {
-    const crew = fdCrew(); A.bots = [0, 1, 2, 3].map(b => { const L = crew.filter(t => t.base === b); return { L, rate: L.reduce((a, t) => a + fdDig(t), 0) }; }); A.botsAt = A.time;
+    const crew = fdCrew(); A.bots = [0, 1, 2, 3].map(b => { const L = crew.filter(t => t.fdBase === b); return { L, rate: L.reduce((a, t) => a + fdDig(t), 0) }; }); A.botsAt = A.time;
     fdCrewSpend();
   }
   return A.bots;
@@ -9657,7 +9662,7 @@ function fdFrame(dt) {
 }
 // ---- the screen ----
 let fdDrawT = 0, fdFrameMs = 0, fdFrameAt = 0;
-function fdOpen() { const box = document.getElementById("fdBox"); if (!box) return; box.hidden = false; altScreen(box, true); fdDraw(true); }
+function fdOpen() { fdRetag(); if (S.fd && S.fd.a) S.fd.a.bots = null; const box = document.getElementById("fdBox"); if (!box) return; box.hidden = false; altScreen(box, true); fdDraw(true); }
 function fdDraw(force) {
   const box = document.getElementById("fdBox"); if (!box || box.hidden || !S.fd) return;
   const now = performance.now(); if (!force && now - fdDrawT < 250) { fdCanvas(); return; } fdDrawT = now;
@@ -9695,7 +9700,7 @@ function fdDraw(force) {
   const ac = $("fdAutoStart"); if (ac) ac.checked = !!F.auto.start;
   // bots and research
   const crew = fdCrew(), bD = fdB("dig");
-  $("fdBots").innerHTML = [0, 1, 2, 3].map(b => { const L = crew.filter(t => t.base === b); if (!L.length) return ""; const d = L.reduce((a, t) => a + fdDig(t), 0) * bD;
+  $("fdBots").innerHTML = [0, 1, 2, 3].map(b => { const L = crew.filter(t => t.fdBase === b); if (!L.length) return ""; const d = L.reduce((a, t) => a + fdDig(t), 0) * bD;
     return `<div class="fd-bot"><b>Base Bot ${b + 1}</b> <span>${fmt(d)} layers/s</span><small>${L.map(t => `${TYPE_NAME[t.type] || t.type} ${t.star}★`).join(", ")}</small></div>`; }).join("");
   $("fdRes").textContent = RESEARCH.map(r => `${r.name} ${S.research.lvl[r.id] || 0}`).join(" · ");
   $("fdLadder").innerHTML = Array.from({ length: FD_N }, (_, i) => `<span class="fd-step${F.beat[i] != null ? " beat" : F.seen[i] != null ? " seen" : ""}${dig && A.boss === i ? " now" : ""}" title="${fdBossName(i)}: ${fmt(fdHP(i))} layers, needs ${fmt(fdGate(i))}/s${F.beat[i] != null ? ", first beaten on attempt " + F.beat[i] : ""}">${i >= FDC.ladder ? "F" : i + 1}</span>`).join("");
@@ -9737,7 +9742,7 @@ function fdCanvas() {
   // the four Base Bots: each walks out, digs the cell, and carries the load home (about 4 s a round trip, staggered)
   const corners = [[0.5, 0.5], [n + 1.5, 0.5], [0.5, n + 1.5], [n + 1.5, n + 1.5]], crew = fdCrew();
   corners.forEach(([cx, cy], b) => {
-    const bx = cx * c, by = cy * c, L = crew.filter(t => t.base === b); if (!L.length) return;
+    const bx = cx * c, by = cy * c, L = crew.filter(t => t.fdBase === b); if (!L.length) return;
     g.fillStyle = "#44484f"; g.fillRect(bx - c * 0.6, by - c * 0.6, c * 1.2, c * 1.2);
     const ang = Math.atan2(by - my, bx - mx), rx = mx + Math.cos(ang) * bs * 0.95, ry = my + Math.sin(ang) * bs * 0.95;
     let x = bx, y = by, carry = false, digging = false;
