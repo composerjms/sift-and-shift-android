@@ -1201,6 +1201,7 @@ table.kvt td.n { text-align: left; }
       #fdBox .fd-boost{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;margin:6px 0}#fdBox .fd-boost .btns{display:flex;gap:4px;flex-wrap:wrap}
       #fdBox .fd-ch{font:700 13px Inter,sans-serif;letter-spacing:.06em;color:var(--gold);margin:0}#fdBox #fdWon h3{font-size:26px}
       #fdBox .fd-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:10px 0}#fdBox .fd-stats div{background:var(--panel-2);border-radius:8px;padding:8px}#fdBox .fd-stats b{display:block;font-size:20px;color:var(--fg)}#fdBox .fd-stats span{font-size:12px;color:var(--muted)}
+      #fdBox .fd-boosts{width:100%;border-collapse:collapse;margin-top:10px;font-size:14px}#fdBox .fd-boosts th,#fdBox .fd-boosts td{padding:4px 8px;text-align:right;border-bottom:1px solid var(--line)}#fdBox .fd-boosts th:first-child,#fdBox .fd-boosts td:first-child{text-align:left}#fdBox .fd-boosts th{color:var(--muted);font-weight:600}#fdBox .fd-boosts td.tot{color:var(--gold);font-weight:700}
       #fdBox .fd-w{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:8px 0}#fdBox .fd-w input[type=number]{width:64px}
     </style>
     <div class="savehead fd-top"><h2 id="fdTitle">The Final Dig</h2><span id="fdAtt"></span><span id="fdSpeed"></span></div>
@@ -1230,6 +1231,7 @@ table.kvt td.n { text-align: left; }
           <p><button class="btn" type="button" data-fd="start" id="fdNext">Start</button></p>
         </div>
         <div id="fdWon" hidden><p class="fd-ch">Chapter 1 complete</p><h3>The Final Layer Boss is down</h3><p id="fdWonStory"></p><div class="fd-stats" id="fdWonStats"></div><p class="note">Placeholder ending: James's text goes here.</p><p><button class="btn" type="button" data-fd="credits">Credits</button></p></div>
+        <table class="fd-boosts" id="fdBoosts" aria-label="Boosts"></table>
         <div class="fd-bots" id="fdBots"></div>
         <p class="note" id="fdRes"></p>
       </div>
@@ -9681,7 +9683,7 @@ function fdDraw(force) {
     const need = fdGate(A.boss), rate = A.rate || 0;
     $("fdNeed").innerHTML = `Digging <b>${fmt(rate)}</b> layers/s. ${fdBossName(A.boss)} heals ${A.ticks ? (A.ticks + 1 >= 100 ? `<b>back to full</b> every ${fmtTime(fdHealEvery(A.boss))} now` : `<b>${A.ticks + 1}%</b> next, every ${fmtTime(fdHealEvery(A.boss))}`) : `from ${Math.round(FDC.healAt * 100)}% down, 1% then 2% then 3%…, every ${fmtTime(fdHealEvery(A.boss))}`}. ` +
       (rate >= need ? `You're past the ${fmt(need)}/s it takes to outdig that.` : `<span class="warn">It takes ${fmt(need)}/s to outdig the healing: below that, it wins.</span>`);
-    $("fdRun").textContent = `This attempt: ${fmt(A.layers)} layers · ${A.nE.toFixed(A.nE % 1 ? 1 : 0)} boosts (worth ${Math.floor(A.nE * FDC.keep)} points if it ends here) · run boosts: dig +${A.tmp.dig}, research +${A.tmp.res}, XP +${A.tmp.xp}`;
+    $("fdRun").textContent = `This attempt: ${fmt(A.layers)} layers · ${A.nE.toFixed(A.nE % 1 ? 1 : 0)} boosts (worth ${Math.floor(A.nE * FDC.keep)} points if it ends here)`;
   }
   if (F.state === "between") {
     const last = F.hist[F.hist.length - 1];
@@ -9698,6 +9700,11 @@ function fdDraw(force) {
   }
   for (const k of ["dig", "res", "xp"]) { const el = $("fdLv-" + k); if (el) el.textContent = `level ${F.lv[k]} · ×${(1 + FDC.boostPer * F.lv[k]).toFixed(2)}`; const wi = $("fdW-" + k); if (wi && document.activeElement !== wi) wi.value = F.auto.w[k]; }
   const ac = $("fdAutoStart"); if (ac) ac.checked = !!F.auto.start;
+  { const run = F.state === "dig" && A ? A.tmp : { dig: 0, res: 0, xp: 0 }, names = { dig: "Dig speed", res: "Research", xp: "Crew XP" }, pc = (n) => `+${Math.round(n * FDC.boostPer * 100)}%`;
+    const lvAll = ["dig", "res", "xp"].reduce((a, k) => a + F.lv[k] + run[k], 0);
+    $("fdBoosts").innerHTML = `<thead><tr><th>Boost</th><th>Base Boost levels</th><th>This run</th><th>Total</th></tr></thead><tbody>` +
+      ["dig", "res", "xp"].map(k => `<tr><td>${names[k]}</td><td>${F.lv[k]} (${pc(F.lv[k])})</td><td>${run[k] ? `+${run[k]} (${pc(run[k])})` : "—"}</td><td class="tot">×${(1 + FDC.boostPer * (F.lv[k] + run[k])).toFixed(2)}</td></tr>`).join("") +
+      `<tr><td>Game speed</td><td colspan="2">${lvAll} levels in all, +${Math.round(lvAll * FDC.speedPer * 100)}%</td><td class="tot">×${achSpeed().toFixed(2)}</td></tr></tbody>`; }
   // bots and research
   const crew = fdCrew(), bD = fdB("dig");
   $("fdBots").innerHTML = [0, 1, 2, 3].map(b => { const L = crew.filter(t => t.fdBase === b); if (!L.length) return ""; const d = L.reduce((a, t) => a + fdDig(t), 0) * bD;
