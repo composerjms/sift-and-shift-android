@@ -739,7 +739,8 @@ body.phone .boardrow { flex: 1 1 0; min-height: 0; margin: 0; align-items: cente
 body.phone .board-frame { flex: none; max-width: none; }
 .ph-maphead { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-family: var(--f-display); font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .ph-maphead .seg button { min-height: 34px; padding: 0 11px; }
-body.phone.map0 .board-col .boardrow { display: none !important; }   /* Dec 11: Map off on the phone */
+body.phone.map0 .board-col .boardrow { display: none !important; }
+body.phone.watching .board-col > .foot-btns { display: contents !important; } body.phone.watching .board-col > .foot-btns > :not(#camSeg) { display: none !important; }   /* Dec 11: the camera buttons in phone full screen */   /* Dec 11: Map off on the phone */
 .ph-mapinfo { font-size: 0.8rem; color: var(--muted); padding-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 body.phone .board-col > .toast, body.phone .board-col > .chatter { left: 8px; }
 body.phone:not([data-pv="map"]) .board-col { flex: 0 0 0; overflow: visible; }
@@ -8582,7 +8583,7 @@ function wire() {
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && mgOpen) { e.stopPropagation(); MG.close(); } }, true);
   document.getElementById("mgBtn").addEventListener("click", () => { if (watching) setWatch(false); MG.open(); });
   document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && watching) setWatch(false); });
-  document.addEventListener("mousemove", poke);
+  document.addEventListener("mousemove", poke); document.addEventListener("touchstart", poke, { passive: true });   /* Dec 11: a tap brings the controls back on the phone */
   document.getElementById("camSeg").addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b || !V3.ready) return;
     if (b.dataset.cam === "tour") {   // each click: the next speed, then off
