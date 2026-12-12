@@ -1199,6 +1199,8 @@ table.kvt td.n { text-align: left; }
       #fdBox .fd-step.seen{color:var(--fg)}#fdBox .fd-step.beat{background:var(--good);color:#14171c;border-color:var(--good)}#fdBox .fd-step.now{outline:2px solid var(--gold)}
       #fdBox .fd-bots{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-top:8px}#fdBox .fd-bot{background:var(--panel-2);border-radius:8px;padding:8px}#fdBox .fd-bot span{color:var(--gold);float:right}#fdBox .fd-bot small{display:block;color:var(--muted);margin-top:4px}
       #fdBox .fd-boost{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;margin:6px 0}#fdBox .fd-boost .btns{display:flex;gap:4px;flex-wrap:wrap}
+      #fdBox .fd-ch{font:700 13px Inter,sans-serif;letter-spacing:.06em;color:var(--gold);margin:0}#fdBox #fdWon h3{font-size:26px}
+      #fdBox .fd-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:10px 0}#fdBox .fd-stats div{background:var(--panel-2);border-radius:8px;padding:8px}#fdBox .fd-stats b{display:block;font-size:20px;color:var(--fg)}#fdBox .fd-stats span{font-size:12px;color:var(--muted)}
       #fdBox .fd-w{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:8px 0}#fdBox .fd-w input[type=number]{width:64px}
     </style>
     <div class="savehead fd-top"><h2 id="fdTitle">The Final Dig</h2><span id="fdAtt"></span><span id="fdSpeed"></span></div>
@@ -1227,7 +1229,7 @@ table.kvt td.n { text-align: left; }
           <p class="note" id="fdAutoNote"></p>
           <p><button class="btn" type="button" data-fd="start" id="fdNext">Start</button></p>
         </div>
-        <div id="fdWon" hidden><h3>The Final Layer Boss is down</h3><p id="fdWonTxt"></p><p class="note">The ending goes here.</p></div>
+        <div id="fdWon" hidden><p class="fd-ch">Chapter 1 complete</p><h3>The Final Layer Boss is down</h3><p id="fdWonStory"></p><div class="fd-stats" id="fdWonStats"></div><p class="note">Placeholder ending: James's text goes here.</p><p><button class="btn" type="button" data-fd="credits">Credits</button></p></div>
       </div>
     </div>
     <div class="fd-bots" id="fdBots"></div>
@@ -9544,6 +9546,7 @@ function fdResXP(id, amt) {   // research without the towers (no re-pairing ever
 }
 function fdCrewSpend() {   // the crew spend skill points and prestige, quietly
   for (const t of fdCrew()) {
+    if (!(t.points > 0 || t.perkPts > 0)) continue;   // nothing to spend: nothing can change
     let order = [...SPECS[t.type].filter(x => !isPerk(x)), ...SPECS[t.type].filter(isPerk)];
     if (isPersonal()) { const P = personal(), get = (id) => SPECS[t.type].find(x => x.id === id); const o2 = [...(P.skills[t.type] || []).map(get), ...(P.perks[t.type] || []).filter(x => x.on).map(x => get(x.id))].filter(Boolean); if (o2.length) order = o2; }
     for (const s of order) { while (addSpec(t, s)) {} }
@@ -9606,7 +9609,7 @@ function fdTick(dt) {
     if (A.boss === FD_N - 1 && !A.finalSeen) { A.finalSeen = true; A.limit += FDC.finalBonusH * 3600; toast("The Final Layer Boss. Corporate adds 9 hours to your shift: get back to work."); }
   } else {
     if (A.bhp <= FDC.healAt * fdHP(A.boss) && A.nextHeal === null) A.nextHeal = A.time + fdHealEvery(A.boss);
-    if (A.nextHeal !== null && A.time >= A.nextHeal) { A.ticks++; const h = FDC.healStep * A.ticks * fdHP(A.boss); A.bhp = Math.min(fdHP(A.boss), A.bhp + h); A.healed += h; A.nextHeal += fdHealEvery(A.boss); }
+    if (A.nextHeal !== null && A.time >= A.nextHeal) { A.ticks++; const h = FDC.healStep * A.ticks * fdHP(A.boss); A.bhp = Math.min(fdHP(A.boss), A.bhp + h); A.healed += h; A.nextHeal += fdHealEvery(A.boss); if (A.bhp > FDC.healAt * fdHP(A.boss)) { A.ticks = 0; A.nextHeal = null; } }   // back above the line: the ramp starts over
   }
   A.time += dt;
   if (A.time >= A.limit) fdEnd(false);
@@ -9619,7 +9622,7 @@ function fdEnd(won) {
     stars: fdCrew().map(t => t.star), res: Object.assign({}, S.research.lvl), lv: Object.assign({}, F.lv) };
   F.hist.push(row); logEv("fd_attempt", row);
   F.state = won ? "won" : "between"; F.autoAt = performance.now() + 3000; F.a = null;
-  if (won) { F.wonAt = new Date().toISOString(); toast("The Final Layer Boss is down."); }
+  if (won) { F.wonAt = new Date().toISOString(); if (S.office) S.office.ch1Done = F.wonAt; logEv("fd_won", { att: F.att, gameH: +F.gameH.toFixed(2), real: F.hist.reduce((a, r) => a + (r.real || 0), 0) }); toast("The Final Layer Boss is down. Chapter 1 complete."); }
   save(); fdDraw(true);
 }
 function fdSpend(k, n) { const F = S.fd; n = Math.min(n, F.pts); if (n <= 0) return; F.lv[k] += n; F.pts -= n; fdDraw(true); }
@@ -9629,10 +9632,16 @@ function fdAutoSpend() {   // spread the points by weight: each goes to the boos
 }
 function fdFrame(dt) {
   const F = S.fd; if (!F) return;
+  // Dec 11: run on the wall clock, not frames. A window behind another one stops drawing, so the time it missed is owed and caught
+  // up here, a slice per frame (about 25 ms of work), instead of being lost. A gap over 10 minutes (a reload, a sleeping computer) counts as 10.
+  const nowW = Date.now(), wall = F.wallAt ? Math.min(600, Math.max(0, (nowW - F.wallAt) / 1000)) : dt; F.wallAt = nowW;
   if (F.state === "dig" && !paused) {
-    let g = dt * gameRate(); F.a.real += dt;
-    while (g > 1e-9 && F.state === "dig") { const s = Math.min(g, 1); fdTick(s); g -= s; }
-  } else if (F.state === "between" && autoplay && F.auto.start && !paused && performance.now() >= (F.autoAt || 0)) { fdAutoSpend(); fdStart(); }
+    F.a.real += wall; F.owed = Math.min(12 * 3600, (F.owed || 0) + wall * gameRate());
+    const t0 = performance.now();
+    while (F.owed > 1e-9 && F.state === "dig" && performance.now() - t0 < 25) { const s = Math.min(F.owed, 1); fdTick(s); F.owed -= s; }
+    if (F.state !== "dig") F.owed = 0;
+  } else F.owed = 0;
+  if (F.state === "between" && autoplay && F.auto.start && !paused && performance.now() >= (F.autoAt || 0)) { fdAutoSpend(); fdStart(); }
   fdDraw(false);
 }
 // ---- the screen ----
@@ -9643,7 +9652,7 @@ function fdDraw(force) {
   const now = performance.now(); if (!force && now - fdDrawT < 250) { fdCanvas(); return; } fdDrawT = now;
   const F = S.fd, A = F.a, $ = (id) => document.getElementById(id), pct = (x) => (x * 100).toFixed(x < 0.1 ? 1 : 0) + "%";
   $("fdAtt").textContent = F.state === "won" ? `Won on attempt ${F.att}` : F.state === "dig" ? `Attempt ${F.att}` : `Before attempt ${F.att + 1}`;
-  $("fdSpeed").textContent = `game speed ×${achSpeed().toFixed(2)} · ${F.gameH.toFixed(1)} game hours so far`;
+  $("fdSpeed").textContent = `game speed ×${achSpeed().toFixed(2)} · ${(F.gameH + (F.a ? F.a.time / 3600 : 0)).toFixed(1)} game hours so far`;
   const dig = F.state === "dig";
   $("fdFight").hidden = !dig; $("fdBetween").hidden = F.state !== "between"; $("fdWon").hidden = F.state !== "won";
   if (dig) {
@@ -9665,7 +9674,11 @@ function fdDraw(force) {
     $("fdNext").textContent = `Start attempt ${F.att + 1}`;
     $("fdAutoNote").textContent = autoplay && F.auto.start ? "Autoplay spends the points by these weights and starts the next attempt in a moment." : "Spend the points, then start the next attempt.";
   }
-  if (F.state === "won") { const w = F.hist[F.hist.length - 1]; $("fdWonTxt").textContent = `Attempt ${F.att}, ${F.gameH.toFixed(1)} game hours in all. 3 trillion layers down, because they could.`; }
+  if (F.state === "won") {
+    const H = F.hist, real = H.reduce((a, r) => a + (r.real || 0), 0), layers = H.reduce((a, r) => a + (r.layers || 0), 0), lv = F.lv.dig + F.lv.res + F.lv.xp, crew = fdCrew();
+    $("fdWonStory").textContent = "Three trillion layers. You thought it would be a flat trillion; Corporate made it three, because they could. Four Base Bots and a crew the company said it didn't need dug through every one of them.";
+    $("fdWonStats").innerHTML = [["Attempts", F.att], ["Game hours", F.gameH.toFixed(1)], ["Real time", fmtTime(real)], ["Layers dug", fmt(layers)], ["Base Boost levels", lv], ["Top crew star", Math.max(...crew.map(t => t.star)) + "★"], ["Suction research", S.research.lvl.suction || 0], ["Promotions", (S.office && S.office.promos) || 0]].map(([k, v]) => `<div><b>${v}</b><span>${k}</span></div>`).join("");
+  }
   for (const k of ["dig", "res", "xp"]) { const el = $("fdLv-" + k); if (el) el.textContent = `level ${F.lv[k]} · ×${(1 + FDC.boostPer * F.lv[k]).toFixed(2)}`; const wi = $("fdW-" + k); if (wi && document.activeElement !== wi) wi.value = F.auto.w[k]; }
   const ac = $("fdAutoStart"); if (ac) ac.checked = !!F.auto.start;
   // bots and research
@@ -9676,29 +9689,75 @@ function fdDraw(force) {
   $("fdLadder").innerHTML = Array.from({ length: FD_N }, (_, i) => `<span class="fd-step${F.beat[i] != null ? " beat" : F.seen[i] != null ? " seen" : ""}${dig && A.boss === i ? " now" : ""}" title="${fdBossName(i)}: ${fmt(fdHP(i))} layers, needs ${fmt(fdGate(i))}/s${F.beat[i] != null ? ", first beaten on attempt " + F.beat[i] : ""}">${i >= FDC.ladder ? "F" : i + 1}</span>`).join("");
   fdCanvas();
 }
+// Dec 11 (James): the board moves. Cosmetic only: the dig itself runs at full speed underneath; this shows each bot's crew walking out,
+// digging the middle cell, and carrying it home, with the boss cell's health, heal pulses and the break when it falls.
+const FD_COL = { single: "#e8c15a", ssweep: "#f2d27a", rake: "#7fd6a2", srake: "#a6e8c2", multi: "#c9a2f2", cross: "#f2b45a", xchg: "#f59f6a", combine: "#ff7a6b" };
+const FD_SIZE = { single: 0.22, rake: 0.22, cross: 0.22, ssweep: 0.3, srake: 0.3, multi: 0.32, xchg: 0.32, combine: 0.42 };
+const fdAnim = { fx: [], rings: [], boss: -1, ticks: 0, flash: 0, last: 0 };
 function fdCanvas() {
   const cv = document.getElementById("fdBoard"); if (!cv || !S.fd) return;
   const w = cv.clientWidth || 300, dpr = window.devicePixelRatio || 1; if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(w * dpr); }
   const g = cv.getContext("2d"), n = 25, c = w / (n + 2), F = S.fd, A = F.a, cs = getComputedStyle(document.body);
+  const now = performance.now() / 1000, dtv = Math.min(0.1, now - (fdAnim.last || now)); fdAnim.last = now;
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, w);
-  g.strokeStyle = cs.getPropertyValue("--line") || "#555"; g.lineWidth = 1;
+  // site grid
+  g.strokeStyle = cs.getPropertyValue("--line") || "#555"; g.globalAlpha = 0.5; g.lineWidth = 1;
   for (let i = 0; i <= n; i++) { g.beginPath(); g.moveTo(c + i * c, c); g.lineTo(c + i * c, c + n * c); g.stroke(); g.beginPath(); g.moveTo(c, c + i * c); g.lineTo(c + n * c, c + i * c); g.stroke(); }
-  const mid = c + 12 * c, frac = A ? Math.max(0, A.bhp) / fdHP(A.boss) : 1, t = performance.now() / 1000;
-  g.fillStyle = A && A.boss >= FDC.ladder ? "#c0392b" : "#8a6a3a"; g.fillRect(mid, mid, c, c);
-  g.fillStyle = "rgba(232,193,90,0.9)"; g.fillRect(mid, mid + c * (1 - frac), c, c * frac);
-  const corners = [[0.5, 0.5], [n + 1.5, 0.5], [0.5, n + 1.5], [n + 1.5, n + 1.5]];
-  corners.forEach(([x, y], b) => { const px = x * c, py = y * c;
-    if (F.state === "dig") { g.strokeStyle = `rgba(159,211,255,${0.45 + 0.35 * Math.sin(t * 6 + b)})`; g.lineWidth = 2; g.beginPath(); g.moveTo(px, py); g.lineTo(mid + c / 2, mid + c / 2); g.stroke(); }
-    g.fillStyle = "#9fd3ff"; g.fillRect(px - c * 0.45, py - c * 0.45, c * 0.9, c * 0.9); g.fillStyle = "#14171c"; g.font = `bold ${Math.max(9, c * 0.6)}px Inter, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(String(b + 1), px, py + 1); });
+  g.globalAlpha = 1;
+  const mx = c + 12.5 * c, my = mx, dig = F.state === "dig", won = F.state === "won";
+  // events: a heal tick pulses green; a boss falling bursts
+  if (A) {
+    if (fdAnim.boss !== A.boss) { if (fdAnim.boss >= 0 && A.boss > fdAnim.boss) { fdAnim.flash = 1; for (let k = 0; k < 40; k++) { const a = Math.random() * 6.283, v = (2 + Math.random() * 6) * c; fdAnim.fx.push({ x: mx, y: my, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1.2, t: 0, col: "#ffe9a8", r: c * 0.14 }); } } fdAnim.boss = A.boss; fdAnim.ticks = A.ticks; }
+    if (A.ticks > fdAnim.ticks) { fdAnim.rings.push({ t: 0, life: 0.9 }); fdAnim.ticks = A.ticks; }
+  } else { fdAnim.boss = -1; fdAnim.ticks = 0; }
+  if (won && Math.random() < 0.5 && !still) { const a = Math.random() * 6.283, v = (1 + Math.random() * 4) * c; fdAnim.fx.push({ x: mx, y: my, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 2 * c, life: 1.6, t: 0, col: ["#e8c15a", "#7fd6a2", "#9fd3ff", "#ff7a6b"][(Math.random() * 4) | 0], r: c * 0.12 }); }
+  // the boss cell: health fills from the bottom; red for the final boss
+  const bs = c * 1.7, hp = A ? Math.max(0, A.bhp) / fdHP(A.boss) : (won ? 0 : 1), fin = A && A.boss >= FDC.ladder;
+  g.fillStyle = fin ? "#6e2a24" : "#5a4630"; g.fillRect(mx - bs / 2, my - bs / 2, bs, bs);
+  g.fillStyle = fin ? "#ff7a6b" : "#e8c15a"; g.fillRect(mx - bs / 2, my - bs / 2 + bs * (1 - hp), bs, bs * hp);
+  if (A && hp > 0) { g.strokeStyle = "rgba(255,255,255,0.55)"; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(mx - bs / 2, my - bs / 2 + bs * (1 - FDC.healAt)); g.lineTo(mx + bs / 2, my - bs / 2 + bs * (1 - FDC.healAt)); g.stroke(); g.setLineDash([]); }
+  g.strokeStyle = "#14171c"; g.lineWidth = 2; g.strokeRect(mx - bs / 2, my - bs / 2, bs, bs);
+  if (A) { g.fillStyle = cs.getPropertyValue("--fg") || "#eee"; g.font = `600 ${Math.max(10, c * 0.7)}px Inter, sans-serif`; g.textAlign = "center"; g.textBaseline = "bottom"; g.fillText(fin ? "FINAL" : "Boss " + (A.boss + 1), mx, my - bs / 2 - 4); }
+  for (const r of fdAnim.rings) { r.t += dtv; const k = r.t / r.life; g.strokeStyle = `rgba(127,214,162,${1 - k})`; g.lineWidth = 3; g.beginPath(); g.arc(mx, my, bs * (0.6 + 1.4 * k), 0, 6.283); g.stroke(); }
+  fdAnim.rings = fdAnim.rings.filter(r => r.t < r.life);
+  if (fdAnim.flash > 0) { g.fillStyle = `rgba(255,255,255,${fdAnim.flash * 0.5})`; g.fillRect(0, 0, w, w); fdAnim.flash = Math.max(0, fdAnim.flash - dtv * 2); }
+  // bases and crew: each walks out, digs, and carries it home (about 3 s a round trip, staggered)
+  const corners = [[0.5, 0.5], [n + 1.5, 0.5], [0.5, n + 1.5], [n + 1.5, n + 1.5]], crew = fdCrew();
+  corners.forEach(([cx, cy], b) => {
+    const bx = cx * c, by = cy * c, L = crew.filter(t => t.base === b);
+    g.fillStyle = "#9fd3ff"; g.fillRect(bx - c * 0.5, by - c * 0.5, c, c); g.fillStyle = "#14171c"; g.font = `bold ${Math.max(9, c * 0.6)}px Inter, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(String(b + 1), bx, by + 1);
+    const ang = Math.atan2(by - my, bx - mx);
+    L.forEach((t, j) => {
+      const spread = (j - (L.length - 1) / 2) * 0.16, ra = ang + spread, rx = mx + Math.cos(ra) * bs * 0.85, ry = my + Math.sin(ra) * bs * 0.85;
+      let x, y, carry = false, digging = false;
+      if (dig && !still) {
+        const T = 3.2, ph = ((now / T) + j * 0.137 + b * 0.31) % 1;
+        if (ph < 0.35) { const k = ph / 0.35; x = bx + (rx - bx) * k; y = by + (ry - by) * k; }
+        else if (ph < 0.65) { x = rx + Math.sin(now * 20 + j) * c * 0.06; y = ry; digging = true; }
+        else { const k = (ph - 0.65) / 0.35; x = rx + (bx - rx) * k; y = ry + (by - ry) * k; carry = true; }
+        if (digging && Math.random() < 0.08) fdAnim.fx.push({ x: mx + (Math.random() - 0.5) * bs * 0.6, y: my + (Math.random() - 0.5) * bs * 0.6, vx: (rx - mx) * (0.5 + Math.random()), vy: -c * (2 + Math.random() * 2), life: 0.7, t: 0, col: "#b08a5a", r: c * 0.09, grav: 1 });
+      } else { const k = 0.25 + (j % 4) * 0.09; x = bx + (mx - bx) * k * 0.4 + spread * c * 3 * Math.cos(ang + 1.57); y = by + (my - by) * k * 0.4 + spread * c * 3 * Math.sin(ang + 1.57); }
+      const r = c * (FD_SIZE[t.type] || 0.25);
+      g.fillStyle = FD_COL[t.type] || "#ddd"; g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill();
+      g.strokeStyle = "#14171c"; g.lineWidth = 1; g.stroke();
+      if (carry) { g.fillStyle = "#b08a5a"; g.beginPath(); g.arc(x, y - r, r * 0.55, 0, 6.283); g.fill(); }
+    });
+  });
+  // dirt and sparks
+  for (const p of fdAnim.fx) { p.t += dtv; p.x += p.vx * dtv; p.y += p.vy * dtv; if (p.grav) p.vy += c * 9 * dtv; g.globalAlpha = Math.max(0, 1 - p.t / p.life); g.fillStyle = p.col; g.beginPath(); g.arc(p.x, p.y, p.r, 0, 6.283); g.fill(); }
+  g.globalAlpha = 1; fdAnim.fx = fdAnim.fx.filter(p => p.t < p.life); if (fdAnim.fx.length > 400) fdAnim.fx.splice(0, fdAnim.fx.length - 400);
 }
 document.addEventListener("click", (e) => {
   const b = e.target.closest && e.target.closest("[data-fd]"); if (!b || !S) return; const k = b.dataset.fd;
   if (k === "open") { if (b.dataset.armed) { fdEnter(); } else { b.dataset.armed = "1"; b.textContent = "Click again to begin. Everything but the Office resets."; } return; }
   if (!S.fd) return;
   if (k === "start") fdStart();
+  else if (k === "credits") { const cb = document.getElementById("creditsBox"); if (cb) { cb.hidden = false; altScreen(cb, true); } }
   else if (k === "auto") { fdAutoSpend(); fdDraw(true); }
   else if (k.startsWith("+")) { const [n, kind] = k.slice(1).split(":"); fdSpend(kind, n === "all" ? S.fd.pts : +n); }
 });
+document.addEventListener("click", (e) => { if (e.target && e.target.id === "creditsClose" && S && S.fd) setTimeout(() => { const cb = document.getElementById("creditsBox"); if (cb) { cb.hidden = true; altScreen(cb, false); } fdOpen(); }, 0); });   // back to the Final Dig after the credits
 document.addEventListener("change", (e) => { if (e.target && e.target.matches && e.target.matches("[data-fdsw]")) { try { localStorage.setItem("siftshift-fd", e.target.checked ? "1" : "0"); } catch (x) {} try { officeRender(); } catch (x) { try { renderOffice(); } catch (y) {} } } });
 document.addEventListener("input", (e) => {
   if (!S || !S.fd) return; const id = e.target.id || "";
@@ -9761,7 +9820,7 @@ function frame(now) {
   if (inGame && S && !S.trial && !S.fd) slotGrow();   /* V11.1 */
   if (needCrewRebuild) buildCrew();
   if (PADX !== sidePad()) applyPadX();
-  if (mgOpen) {} else if (drawOff || (map0on && !document.body.classList.contains("phone"))) { renderDps(); renderReadout(); } else if (V3.on) { update3D(); renderDps(); renderReadout(); } else render();   // nothing to draw under the break room
+  if (mgOpen || fdActive()) {} else if (drawOff || (map0on && !document.body.classList.contains("phone"))) { renderDps(); renderReadout(); } else if (V3.on) { update3D(); renderDps(); renderReadout(); } else render();   // nothing to draw under the break room
   renderLabBox(now); renderToolBox(now);
   uiTimer += dt; saveTimer += dt; if ((tutT += rawDt) > 1) { tutT = 0; try { tutCheck(); } catch (e) {} }
   if (!paused && inGame) stepChatter(dt);
