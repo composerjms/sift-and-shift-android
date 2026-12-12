@@ -9662,6 +9662,7 @@ function fdDraw(force) {
   const box = document.getElementById("fdBox"); if (!box || box.hidden || !S.fd) return;
   const now = performance.now(); if (!force && now - fdDrawT < 250) { fdCanvas(); return; } fdDrawT = now;
   const F = S.fd, A = F.a, $ = (id) => document.getElementById(id), pct = (x) => (x * 100).toFixed(x < 0.1 ? 1 : 0) + "%";
+  { const ab = $("autoBtn"); if (ab) { const t = autoplay ? "Autoplay on 1×" : "Autoplay off"; if (ab.textContent !== t) ab.textContent = t; } }   // the speed setting doesn't apply here
   $("fdAtt").textContent = F.state === "won" ? `Won on attempt ${F.att}` : F.state === "dig" ? `Attempt ${F.att}` : `Before attempt ${F.att + 1}`;
   $("fdSpeed").textContent = `1× (the Final Dig ignores the speed setting) · game speed ×${achSpeed().toFixed(2)} · ${(F.gameH + (F.a ? F.a.time / 3600 : 0)).toFixed(1)} game hours so far · frame ${Math.round(fdFrameMs)} ms${F.owed > 1 ? ` · catching up ${fmtTime(F.owed)}` : ""}`;
   const dig = F.state === "dig";
@@ -9837,7 +9838,7 @@ function frame(now) {
   if (!paused && inGame) stepChatter(dt);
   if (uiTimer > 0.25) {
     uiTimer = 0; updateUpgrades(); updateCrew(); updateRampMarks();
-    if (autoSpeed) { const ab = document.getElementById("autoSpdBtn"); if (ab) ab.textContent = `Auto ${speed}×`; }
+    if (autoSpeed) { const ab = document.getElementById("autoSpdBtn"); if (ab) ab.textContent = `Auto ${fdActive() ? 1 : speed}×`; }
     offBankTick();
     ttUiTick(); officeUiTick();
     { const mb = document.getElementById("mgBtn"), un = !!(S.mg && S.mg.unlocked) && !S.trial; mb.hidden = !un; if (un) { const nx = MG.nextIn(), mins = Math.ceil(nx / 60);
@@ -9881,7 +9882,7 @@ function applyApSpeed(force) {   // Autoplay on: Auto (or the admin's fixed spee
   if (want === "auto") { autoSpeed = true; try { autoSpeedStart(S ? S.map : 1); } catch (e) {} autoMapAll = false; }
   else { autoSpeed = false; speed = want; }
 }
-function syncAutoBtn() { applyApSpeed(); const ab = document.getElementById("autoBtn"); if (ab) { ab.setAttribute("aria-pressed", autoplay); const t = autoplay ? `Autoplay on ${Math.round(speed)}×` : "Autoplay off"; if (ab.textContent !== t) ab.textContent = t; } }
+function syncAutoBtn() { applyApSpeed(); const ab = document.getElementById("autoBtn"); if (ab) { ab.setAttribute("aria-pressed", autoplay); const t = autoplay ? `Autoplay on ${fdActive() ? 1 : Math.round(speed)}×` : "Autoplay off";   /* Dec 11: the Final Dig is always 1× */ if (ab.textContent !== t) ab.textContent = t; } }
 setInterval(() => { try { syncAutoBtn(); } catch (e) {} }, 500);
 let viewCtlEl = null, watchHome = null;
 function syncViewSeg() { if (!viewCtlEl) return; const cur = map0on ? "off" : (typeof V3 !== "undefined" && V3.on ? "3d" : "2d"); for (const b of viewCtlEl.querySelectorAll("[data-mv]")) b.setAttribute("aria-pressed", String(b.dataset.mv === cur)); }
