@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sift &amp; Shift v1.2.1.2</title>
+<title>Sift &amp; Shift v1.2.1.3</title>
 <script>/* three.js r128, MIT license, bundled so the desktop app works offline */
 /**
  * @license
@@ -1088,7 +1088,7 @@ table.kvt td.n { text-align: left; }
 
 <div class="title-screen" id="titleScreen" role="dialog" aria-modal="true" aria-labelledby="tHead">
   <div class="title-card">
-    <h1 id="tHead">Sift &amp; Shift <span style="color:var(--gold)">v1.2.1.2</span></h1>
+    <h1 id="tHead">Sift &amp; Shift <span style="color:var(--gold)">v1.2.1.3</span></h1>
     <p class="note" id="tSub">Flatten the solar system, one layer at a time.</p>
     <div id="tBody"></div>
   </div>
@@ -1096,7 +1096,7 @@ table.kvt td.n { text-align: left; }
 <div class="wrap">
   <header class="top">
     <div class="brand">
-      <h1>Sift &amp; Shift <span style="color:var(--gold)">v1.2.1.2</span></h1>
+      <h1>Sift &amp; Shift <span style="color:var(--gold)">v1.2.1.3</span></h1>
       <span class="contract-chip" id="cChip" hidden><i id="cChipBar"></i><span id="cChipText"></span></span><span class="contract-chip promo-chip" id="pChip" hidden><i id="pChipBar"></i><span id="pChipText"></span></span>
       <span class="sub" id="subLine">The Moon · map n is n² layers deep</span>
     </div>
@@ -9617,12 +9617,10 @@ function fdBots() {
 }
 function fdTick(dt) {
   const F = S.fd, A = F.a, price = salePrice(), bD = fdB("dig"), bX = fdB("xp"), bR = fdB("res");
-  let total = 0;
-  for (const B of fdBots()) {
-    if (!B.L.length) continue;
-    const d = B.rate * bD * dt; total += d;
-    const xp = 0.25 * d * price / B.L.length * bX; for (const t of B.L) gainXP(t, xp);
-  }
+  let total = 0; const bots = fdBots();
+  for (const B of bots) if (B.L.length) total += B.rate * bD * dt;
+  const share = 0.25 * total * price / 4 * bX;   /* Dec 11 (James): one XP pot, split equally across the four bots, then equally within each bot (as the tuner does) */
+  for (const B of bots) { if (!B.L.length) continue; const xp = share / B.L.length; for (const t of B.L) gainXP(t, xp); }
   for (const r of RESEARCH) fdResXP(r.id, total / RESEARCH.length * bR);
   A.layers += total; A.bhp -= total; A.rate = total / dt;
   while (A.bhp <= A.thresh * fdHP(A.boss) && A.thresh > 0) { A.nE += fdTier(A.boss); A.tmp[["dig", "res", "xp"][(Math.random() * 3) | 0]]++; A.thresh -= FDC.dropPct; }
@@ -12497,7 +12495,7 @@ function officeUiTick() {
 // Every line has: at (clock time), e (what happened), r (the run id: a new game gets a new one, promotions keep it),
 // c (contract), m (map), g (game seconds); during Tech Testing also tr (the trial). Each file starts with a "day" line
 // (written whenever a session first writes to that file) giving the version, slot, run id, promotion and where things stood.
-const LOG_V = "v1.2.1.2";   /* Dec 9 (James): A.B.C.D. A = chapter or expansion (chapter 1 = 1); B = a full design set of additions within the chapter (the hallway pieces, then the final dig setup, will each bump it); C = the stage being built and tested toward finishing that B (old V11.5 = C 5); D = each balance or autoplay tweak along the way, back to 0 when C goes up. Cosmetic and tool-only builds keep the number. (Earlier logs say v11.x.) */
+const LOG_V = "v1.2.1.3";   /* Dec 9 (James): A.B.C.D. A = chapter or expansion (chapter 1 = 1); B = a full design set of additions within the chapter (the hallway pieces, then the final dig setup, will each bump it); C = the stage being built and tested toward finishing that B (old V11.5 = C 5); D = each balance or autoplay tweak along the way, back to 0 when C goes up. Cosmetic and tool-only builds keep the number. (Earlier logs say v11.x.) */
 let logBuf = [], logHeadKey = "", apNow = false, userAct = false;   // userAct: inside a click or key press (Nov 18: picks autoplay makes outside its own turn were being logged as yours)
 for (const ev of ["click", "keydown", "change"]) window.addEventListener(ev, () => { userAct = true; setTimeout(() => { userAct = false; }, 0); }, true);
 const logStat = { lines: 0, bytes: 0, last: "", fails: 0, where: "" };   // what this session has written (shown on the Stats tab)   // apNow: autoplay is the one buying
