@@ -9558,7 +9558,12 @@ function fdMakeTool(type, b) {   // a fresh 1★ crew member docked at base b (n
 }
 function fdEnter() {
   const O = S.office, charge = Math.max(0, O.pts || 0);
-  const roster = O.lastRoster && O.lastRoster.some(L => L.length) ? O.lastRoster : [0, 1, 2, 3].map(b => fdCrew().filter(t => t.base === b).map(t => t.type));
+  let roster = O.lastRoster && O.lastRoster.some(L => L.length) ? O.lastRoster : null, from = "recorded";
+  if (!roster) {   // promoted on a build before the crew was recorded: rebuild the end-game mix from the autoplay crew target, one Combine per base
+    from = "target"; const T = S.target || {}, list = [];
+    for (const [k, type] of [["ss", "ssweep"], ["sr", "srake"], ["m", "multi"], ["xi", "xchg"], ["s", "single"], ["r", "rake"], ["x", "cross"]]) for (let j = 0; j < (T[k] || 0); j++) list.push(type);
+    roster = [0, 1, 2, 3].map(b => ["combine"]); list.forEach((type, j) => roster[j % 4].push(type));
+  }
   S.tools = S.tools.filter(t => isG(t)); roster.forEach((L, b) => L.forEach(type => fdMakeTool(type, b)));
   const crew = fdCrew();
   S.fd = { v: 1, startedAt: new Date().toISOString(), charge, pts: Math.ceil(charge / FDC.chargePer), lv: { dig: 0, res: 0, xp: 0 }, att: 0, hist: [], seen: [], beat: [], state: "between",
@@ -9569,7 +9574,7 @@ function fdEnter() {
   for (const k in S.research.lvl) S.research.lvl[k] = 0; for (const k in S.research.xp) S.research.xp[k] = 0;
   for (const t of crew) { t.star = 1; t.level = 1; t.xp = 0; t.points = 0; t.perkPts = 0; t.spec = {}; t.cans = 0; t.att = null; if (t.atts) t.atts = {}; t.carry = 0; t.carryLucky = 0; t.vetStart = 0; }
   S.turboN = 0; S.mopOn = false; S.tailOn = false;
-  logEv("fd_start", { charge: Math.round(charge), pts: S.fd.pts, roster: S.fd.roster.map(L => L.join("+")) });
+  logEv("fd_start", { charge: Math.round(charge), pts: S.fd.pts, from, roster: S.fd.roster.map(L => L.join("+")) });
   save(); fdOpen();
 }
 function fdStart() {
@@ -9648,7 +9653,7 @@ function fdDraw(force) {
     $("fdClock").textContent = `${fmtTime(left)} of game time left${A.finalSeen ? " (shift extended)" : ""}`;
     $("fdClockFill").style.width = pct(left / A.limit);
     const need = fdGate(A.boss), rate = A.rate || 0;
-    $("fdNeed").innerHTML = `Digging <b>${fmt(rate)}</b> layers/s. ${fdBossName(A.boss)} heals ${A.ticks ? `<b>${A.ticks + 1}%</b> next, every ${fmtTime(fdHealEvery(A.boss))}` : `from ${Math.round(FDC.healAt * 100)}% down, 1% then 2% then 3%…, every ${fmtTime(fdHealEvery(A.boss))}`}. ` +
+    $("fdNeed").innerHTML = `Digging <b>${fmt(rate)}</b> layers/s. ${fdBossName(A.boss)} heals ${A.ticks ? (A.ticks + 1 >= 100 ? `<b>back to full</b> every ${fmtTime(fdHealEvery(A.boss))} now` : `<b>${A.ticks + 1}%</b> next, every ${fmtTime(fdHealEvery(A.boss))}`) : `from ${Math.round(FDC.healAt * 100)}% down, 1% then 2% then 3%…, every ${fmtTime(fdHealEvery(A.boss))}`}. ` +
       (rate >= need ? `You're past the ${fmt(need)}/s it takes to outdig that.` : `<span class="warn">It takes ${fmt(need)}/s to outdig the healing: below that, it wins.</span>`);
     $("fdRun").textContent = `This attempt: ${fmt(A.layers)} layers · ${A.nE.toFixed(A.nE % 1 ? 1 : 0)} boosts (worth ${Math.floor(A.nE * FDC.keep)} points if it ends here) · run boosts: dig +${A.tmp.dig}, research +${A.tmp.res}, XP +${A.tmp.xp}`;
   }
@@ -9694,6 +9699,7 @@ document.addEventListener("click", (e) => {
   else if (k === "auto") { fdAutoSpend(); fdDraw(true); }
   else if (k.startsWith("+")) { const [n, kind] = k.slice(1).split(":"); fdSpend(kind, n === "all" ? S.fd.pts : +n); }
 });
+document.addEventListener("change", (e) => { if (e.target && e.target.matches && e.target.matches("[data-fdsw]")) { try { localStorage.setItem("siftshift-fd", e.target.checked ? "1" : "0"); } catch (x) {} try { officeRender(); } catch (x) { try { renderOffice(); } catch (y) {} } } });
 document.addEventListener("input", (e) => {
   if (!S || !S.fd) return; const id = e.target.id || "";
   if (id.startsWith("fdW-")) { const v = parseFloat(e.target.value); S.fd.auto.w[id.slice(4)] = isFinite(v) && v >= 0 ? v : 0; }
@@ -12276,7 +12282,7 @@ function hallFloorHTML(O) {
   return `<div class="of-floor of-hall"><div class="of-tag${here ? " here" : ""}" title="Floor 5, the hallway${here ? ": your desk is on this floor" : ""}">5${here ? "<small>desk</small>" : ""}</div>${doors}${co}</div>`;
 }
 function hallSideHTML(k) {
-  if (k === "corner") return `<h3>Corner Office <small>Floor 5, the end of the hallway</small></h3>${fdUnlocked() ? `<p>The door is open. Somewhere under this site is whatever Corporate buried: three trillion layers down, because they could.</p><p><button class="btn" type="button" data-fd="open">Open the Corner Office: start the Final Dig</button></p><p class="note">Test build. Going in resets everything but the Office: contract strength, research, achievements and crew stars. Your banked promotion points come with you as Base Boost Points (1 for every ${FDC.chargePer}, rounded up). Keep a save code from before.</p>` : `<p class="note">Sealed. Whatever Corporate buried is behind this door, and it won't open until the hallway is complete${fdOn() ? `, and a full run has been played with all five doors open` : ""}.</p>`}${(() => { const O = officeS(), full = doorTier("turbo") >= DOORS.turbo.tiers; return full ? `<p><b>Final Dig charge:</b> ${fmt(Math.floor(O.pts || 0))} promotion points banked. Every point you hold goes into the Final Dig when this door opens.</p>` : `<p class="note">Once every door is open, the promotion points you bank are kept here as the Final Dig charge.</p>`; })()}`;
+  if (k === "corner") return `<h3>Corner Office <small>Floor 5, the end of the hallway</small></h3>${fdUnlocked() ? `<p>The door is open. Somewhere under this site is whatever Corporate buried: three trillion layers down, because they could.</p><p><button class="btn" type="button" data-fd="open">Open the Corner Office: start the Final Dig</button></p><p class="note">Test build. Going in resets everything but the Office: contract strength, research, achievements and crew stars. Your banked promotion points come with you as Base Boost Points (1 for every ${FDC.chargePer}, rounded up). Keep a save code from before.</p>` : `<p class="note">Sealed. Whatever Corporate buried is behind this door, and it won't open until the hallway is complete${fdOn() ? `, and a full run has been played with all five doors open` : ""}.</p>${fdOn() ? "" : `<p><label class="chk"><input type="checkbox" data-fdsw> Final Dig (test switch; also in Stats → Admin)</label></p>`}`}${(() => { const O = officeS(), full = doorTier("turbo") >= DOORS.turbo.tiers; return full ? `<p><b>Final Dig charge:</b> ${fmt(Math.floor(O.pts || 0))} promotion points banked. Every point you hold goes into the Final Dig when this door opens.</p>` : `<p class="note">Once every door is open, the promotion points you bank are kept here as the Final Dig charge.</p>`; })()}`;
   const h = HALL.find(x => x.id === k), d = DOORS[k], t = doorTier(k), n = hallNow(k);
   return `<h3>${h.name} <small>Floor 5, the hallway · door ${HALL.indexOf(h) + 1}</small></h3><p class="note">${h.about}</p>
     <div class="of-piece${t ? " has" : ""}"><div class="of-ph"><b>${t ? "Tier " + t + " of " + d.tiers : "Not open"}</b><span class="of-pips">${Array.from({ length: d.tiers }, (_, i) => `<i class="${i < t ? "on" : ""}"></i>`).join("")}</span></div>
