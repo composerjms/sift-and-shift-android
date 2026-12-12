@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sift &amp; Shift v1.2.1.8</title>
+<title>Sift &amp; Shift v1.2.1.9</title>
 <script>/* three.js r128, MIT license, bundled so the desktop app works offline */
 /**
  * @license
@@ -1088,7 +1088,7 @@ table.kvt td.n { text-align: left; }
 
 <div class="title-screen" id="titleScreen" role="dialog" aria-modal="true" aria-labelledby="tHead">
   <div class="title-card">
-    <h1 id="tHead">Sift &amp; Shift <span style="color:var(--gold)">v1.2.1.8</span></h1>
+    <h1 id="tHead">Sift &amp; Shift <span style="color:var(--gold)">v1.2.1.9</span></h1>
     <p class="note" id="tSub">Flatten the solar system, one layer at a time.</p>
     <div id="tBody"></div>
   </div>
@@ -1096,7 +1096,7 @@ table.kvt td.n { text-align: left; }
 <div class="wrap">
   <header class="top">
     <div class="brand">
-      <h1>Sift &amp; Shift <span style="color:var(--gold)">v1.2.1.8</span></h1>
+      <h1>Sift &amp; Shift <span style="color:var(--gold)">v1.2.1.9</span></h1>
       <span class="contract-chip" id="cChip" hidden><i id="cChipBar"></i><span id="cChipText"></span></span><span class="contract-chip promo-chip" id="pChip" hidden><i id="pChipBar"></i><span id="pChipText"></span></span>
       <span class="sub" id="subLine">The Moon · map n is n² layers deep</span>
     </div>
@@ -9535,15 +9535,17 @@ document.addEventListener("visibilitychange", () => {
 // boss ("get back to work, your shift"). Numbers from the Final Dig tuner (Dec 11).
 const FDC = { ladder: 20, hp1: 2e4, hpLast: 3e10, finalHp: 3e12, attemptH: 3, finalBonusH: 9, healAt: 0.66, healStep: 0.01, gate1: 200, gateFinal: 250000,
   dropPct: 0.2, keep: 0.5, boostPer: 0.01, m11: 1.5, m16: 2, mFinal: 2, creep: 0.0001, creepFrom: 400, speedPer: 0.01, chargePer: 100,
-  healEvery: 180, guardMax: 25, guardPer: 0.01 };   // Dec 12 (James): heals ramp continuously (1% of HP per 3 min, then 2%...) and never reset; Heal guard replaces Crew XP
+  healEvery: 180, guardMax: 25, guardPer: 0.01, trip: 4, hit1: 1.005, hitStep: 0.00002 };   // Dec 12 (James): a heal every 3 min (1% of HP, then 2%...), never resetting; each bot's trip (4 real s, as the board shows it) shrinks the next heal; Heal guard replaces Crew XP
 const fdOn = () => { try { return localStorage.getItem("siftshift-fd") === "1"; } catch (e) { return false; } };
 const fdActive = () => !!(S && S.fd && inGame);
 const FD_N = FDC.ladder + 1;
 const fdHP = (i) => i >= FDC.ladder ? FDC.finalHp : FDC.hp1 * Math.pow(FDC.hpLast / FDC.hp1, FDC.ladder > 1 ? i / (FDC.ladder - 1) : 0);
 const fdGate = (i) => FDC.gate1 * Math.pow(FDC.gateFinal / FDC.gate1, i / (FD_N - 1));   // dig speed a boss needs: below it, its healing wins
 const fdHealEvery = () => FDC.healEvery;
-// how much of the healing the bots' constant hits take off: the boss number in %, plus 1% per Heal guard level (up to 25)
+// Dec 12 (James): the most the hits can take off one heal: the boss number in %, plus 1% per Heal guard level (up to 25)
 const fdCut = (i) => Math.min(0.95, (i + 1) / 100 + FDC.guardPer * Math.min(FDC.guardMax, (S.fd && S.fd.lv.guard) || 0));
+// what n attacks since the last heal have taken off it: attack k divides what's left by hit1 - hitStep*(k-1), down to 1; never past the cap
+function fdHitCut(n, i) { let left = 1; for (let k = 0; k < n; k++) { const d = FDC.hit1 - FDC.hitStep * k; if (d <= 1) break; left /= d; } return Math.min(fdCut(i), 1 - left); }
 function fdMigrate() { const F = S && S.fd; if (!F) return; if (F.lv.xp != null) { F.pts += F.lv.xp; delete F.lv.xp; } if (F.lv.guard == null) F.lv.guard = 0;   // Dec 12: Crew XP levels come back as points
   if (F.auto.w.xp != null) delete F.auto.w.xp; if (F.auto.w.guard == null) F.auto.w.guard = 1; if (F.a && F.a.tmp) delete F.a.tmp.xp; }
 const fdTier = (i) => i >= FDC.ladder ? FDC.mFinal : i < 10 ? 1 : i < 15 ? FDC.m11 : FDC.m16;   // points per boost: bosses 1–10 ×1, 11–15 ×1.5, 16–20 ×2
@@ -9629,21 +9631,26 @@ function fdTick(dt) {
   for (const B of bots) { if (!B.L.length) continue; const xp = share / B.L.length; for (const t of B.L) gainXP(t, xp); }
   for (const r of RESEARCH) fdResXP(r.id, total / RESEARCH.length * bR);
   A.layers += total; A.bhp -= total; A.rate = total / dt;
-  if (!A.dipped && A.healStart != null && A.rate < (A.healRate || 0)) A.dipped = true;   /* Dec 12 (James): "End this attempt" opens the first time the healing outpaces the dig */
-  if (autoplay && A.dipped && A.bhp > 0.25 * fdHP(A.boss)) { A.time += dt; return fdEnd(false, true); }   /* Dec 12 (James): autoplay ends the attempt once the button opens, unless the boss is down to its last 25%: then it fights on, and ends if the boss heals back above that */   /* ...while the boss is in its healing zone, so a slow start on a fresh crew doesn't count */   /* Dec 12 (James): "End this attempt" opens the first time the dig drops below what it takes to win */
+  if (A.healStart != null && A.rate < (A.healRate || 0)) { A.dipped = true; A.dipB = A.boss; }   /* Dec 12 (James): "End this attempt" opens the first time the healing outpaces the dig */
+  if (autoplay && A.dipB === A.boss && A.bhp > 0.25 * fdHP(A.boss)) { A.time += dt; return fdEnd(false, true); }   /* Dec 12 (James): autoplay ends the attempt once the button opens, unless the boss is down to its last 25%: then it fights on, and ends if the boss heals back above that */   /* ...while the boss is in its healing zone, so a slow start on a fresh crew doesn't count */   /* Dec 12 (James): "End this attempt" opens the first time the dig drops below what it takes to win */
   while (A.bhp <= A.thresh * fdHP(A.boss) && A.thresh > 0) { A.nE += fdTier(A.boss); A.tmp[Math.random() < 0.5 ? "dig" : "res"]++;   /* Dec 12 (James): drops are dig or research only */ A.thresh -= FDC.dropPct; }
   if (A.bhp <= 0) {
     if (F.beat[A.boss] == null) F.beat[A.boss] = F.att;
     logEv("fd_boss", { att: F.att, boss: A.boss + 1, t: Math.round(A.time) });
     A.boss++;
     if (A.boss >= FD_N) { A.time += dt; return fdEnd(true); }
-    A.bhp = fdHP(A.boss); A.ticks = 0; A.nextHeal = null; A.healStart = null; A.healRate = 0; A.thresh = 1 - FDC.dropPct;
+    A.bhp = fdHP(A.boss); A.ticks = 0; A.nextHeal = null; A.healStart = null; A.healRate = 0; A.hits = 0; A.thresh = 1 - FDC.dropPct;
     if (F.seen[A.boss] == null) F.seen[A.boss] = F.att;
     if (A.boss === FD_N - 1 && !A.finalSeen) { A.finalSeen = true; A.limit += FDC.finalBonusH * 3600; toast("The Final Layer Boss. Corporate adds 9 hours to your shift: get back to work."); }
   } else {
     const HP = fdHP(A.boss), I = FDC.healEvery;
-    if (A.healStart == null && A.bhp <= FDC.healAt * HP) A.healStart = A.time;   // once it starts, it never stops (Dec 12, James)
-    if (A.healStart != null) { const e = A.time - A.healStart; A.healRate = FDC.healStep * (1 + e / I) * HP / I * (1 - fdCut(A.boss)); const h = Math.min(HP - A.bhp, A.healRate * dt); if (h > 0) { A.bhp += h; A.healed += h; } A.ticks = Math.floor(e / I); }
+    A.hits = (A.hits || 0) + 4 * dt / (FDC.trip * achSpeed());   // four bots, one attack per round trip (the trip takes 4 real seconds)
+    if (A.healStart == null && A.bhp <= FDC.healAt * HP) { A.healStart = A.time; A.nextHeal = A.time + I; A.hits = 0; }   // once it starts, it never stops (Dec 12, James)
+    if (A.healStart != null && A.nextHeal == null) A.nextHeal = A.time + I;   // an attempt saved by v1.2.1.9
+    if (A.healStart != null) {
+      const cut = fdHitCut(Math.floor(A.hits), A.boss); A.nextAmt = FDC.healStep * (A.ticks + 1) * HP; A.cutNow = cut; A.healRate = A.nextAmt * (1 - cut) / I;
+      if (A.time >= A.nextHeal) { const h = Math.min(HP - A.bhp, A.nextAmt * (1 - cut)); if (h > 0) { A.bhp += h; A.healed += h; } A.ticks++; A.nextHeal += I; A.hits = 0; }
+    }
   }
   A.time += dt;
   if (A.time >= A.limit) fdEnd(false);
@@ -9694,12 +9701,12 @@ function fdDraw(force) {
   if (dig) {
     const hp = fdHP(A.boss), frac = Math.max(0, A.bhp) / hp, left = Math.max(0, A.limit - A.time);
     $("fdBoss").textContent = fdBossName(A.boss) + (A.boss < FDC.ladder ? ` of ${FDC.ladder}` : "");
-    $("fdHpFill").style.width = pct(frac); $("fdHpTxt").textContent = `${fmt(Math.max(0, A.bhp))} of ${fmt(hp)} layers (${pct(frac)}) · ` + (A.healStart != null ? `healing ${fmt(A.healRate || 0)}/s and rising` : `no healing until it drops below ${Math.round(FDC.healAt * 100)}%`);
+    $("fdHpFill").style.width = pct(frac); $("fdHpTxt").textContent = `${fmt(Math.max(0, A.bhp))} of ${fmt(hp)} layers (${pct(frac)}) · ` + (A.healStart != null ? `next heal in ${fmtTime(Math.max(0, A.nextHeal - A.time))}: ${fmt(A.nextAmt || 0)} cut to ${fmt((A.nextAmt || 0) * (1 - (A.cutNow || 0)))} so far (−${((A.cutNow || 0) * 100).toFixed(1)}% of a possible ${Math.round(fdCut(A.boss) * 100)}%)` : `no healing until it drops below ${Math.round(FDC.healAt * 100)}%`);
     $("fdClock").textContent = `${fmtTime(left)} of game time left${A.finalSeen ? " (shift extended)" : ""}`;
     $("fdClockFill").style.width = pct(left / A.limit);
     const rate = A.rate || 0, heal = A.healRate || 0, cutPc = Math.round(fdCut(A.boss) * 100);
-    $("fdNeed").innerHTML = `Digging <b>${fmt(rate)}</b> layers/s. ` + (A.healStart == null ? `${fdBossName(A.boss)} starts healing once it drops below ${Math.round(FDC.healAt * 100)}%, and from then on heals faster and faster. Your bots' hits take ${cutPc}% off its healing.`
-      : `${fdBossName(A.boss)} is healing <b>${fmt(heal)}</b> layers/s (${cutPc}% taken off by your bots' hits), and it keeps rising. ` + (rate >= heal ? `You're still outdigging it.` : `<span class="warn">It's healing faster than you dig.</span>`));
+    $("fdNeed").innerHTML = `Digging <b>${fmt(rate)}</b> layers/s. ` + (A.healStart == null ? `${fdBossName(A.boss)} starts healing once it drops below ${Math.round(FDC.healAt * 100)}%: a heal every ${fmtTime(FDC.healEvery)}, 1% of its HP, then 2%, 3%… and it never lets up. Each bot's trip shrinks the next heal, up to ${cutPc}% of it.`
+      : `${fdBossName(A.boss)}'s heals work out to <b>${fmt(heal)}</b> layers/s, and they keep growing. ` + (rate >= heal ? `You're still outdigging them.` : `<span class="warn">It's healing faster than you dig.</span>`));
     { const q = $("fdQuit"); if (q) { q.disabled = !A.dipped; if (!q.dataset.armed && q.textContent !== "End this attempt") q.textContent = "End this attempt";
         $("fdQuitNote").textContent = A.dipped ? "Ends now as a loss: half the boosts become Base Boost Points." : "Opens the first time the boss heals faster than you dig."; } }
     $("fdRun").textContent = `This attempt: ${fmt(A.layers)} layers · ${A.nE.toFixed(A.nE % 1 ? 1 : 0)} boosts (worth ${Math.floor(A.nE * FDC.keep)} points if it ends here)`;
@@ -9717,13 +9724,13 @@ function fdDraw(force) {
     $("fdWonStory").textContent = "Three trillion layers. You thought it would be a flat trillion; Corporate made it three, because they could. Four Base Bots and a crew the company said it didn't need dug through every one of them.";
     $("fdWonStats").innerHTML = [["Attempts", F.att], ["Game hours", F.gameH.toFixed(1)], ["Real time", fmtTime(real)], ["Layers dug", fmt(layers)], ["Base Boost levels", lv], ["Top crew star", Math.max(...crew.map(t => t.star)) + "★"], ["Suction research", S.research.lvl.suction || 0], ["Promotions", (S.office && S.office.promos) || 0]].map(([k, v]) => `<div><b>${v}</b><span>${k}</span></div>`).join("");
   }
-  for (const k of ["dig", "res", "guard"]) { const el = $("fdLv-" + k); if (el) el.textContent = k === "guard" ? `level ${F.lv.guard} of ${FDC.guardMax} · hits take the boss number +${F.lv.guard}% off healing` : `level ${F.lv[k]} · ×${(1 + FDC.boostPer * F.lv[k]).toFixed(2)}`; const wi = $("fdW-" + k); if (wi && document.activeElement !== wi) wi.value = F.auto.w[k]; }
+  for (const k of ["dig", "res", "guard"]) { const el = $("fdLv-" + k); if (el) el.textContent = k === "guard" ? `level ${F.lv.guard} of ${FDC.guardMax} · trips can cut each heal by up to the boss number +${F.lv.guard}%` : `level ${F.lv[k]} · ×${(1 + FDC.boostPer * F.lv[k]).toFixed(2)}`; const wi = $("fdW-" + k); if (wi && document.activeElement !== wi) wi.value = F.auto.w[k]; }
   const ac = $("fdAutoStart"); if (ac) ac.checked = !!F.auto.start;
   { const run = F.state === "dig" && A ? Object.assign({ guard: 0 }, A.tmp) : { dig: 0, res: 0, guard: 0 }, names = { dig: "Dig speed", res: "Research" }, pc = (n) => `+${Math.round(n * FDC.boostPer * 100)}%`;
     const lvAll = ["dig", "res", "guard"].reduce((a, k) => a + (F.lv[k] || 0) + (run[k] || 0), 0);
     $("fdBoosts").innerHTML = `<thead><tr><th>Boost</th><th>Base Boost levels</th><th>This run</th><th>Total</th></tr></thead><tbody>` +
       ["dig", "res"].map(k => `<tr><td>${names[k]}</td><td>${F.lv[k]} (${pc(F.lv[k])})</td><td>${run[k] ? `+${run[k]} (${pc(run[k])})` : "—"}</td><td class="tot">×${(1 + FDC.boostPer * (F.lv[k] + run[k])).toFixed(2)}</td></tr>`).join("") +
-      `<tr><td>Heal guard</td><td>${F.lv.guard} of ${FDC.guardMax} (+${F.lv.guard}%)</td><td>—</td><td class="tot">${A && F.state === "dig" ? `−${Math.round(fdCut(A.boss) * 100)}% healing` : `+${F.lv.guard}%`}</td></tr>` +
+      `<tr><td>Heal guard</td><td>${F.lv.guard} of ${FDC.guardMax} (+${F.lv.guard}%)</td><td>—</td><td class="tot">${A && F.state === "dig" ? `up to −${Math.round(fdCut(A.boss) * 100)}% a heal` : `+${F.lv.guard}%`}</td></tr>` +
       `<tr><td>Game speed</td><td colspan="2">${lvAll} levels in all, +${Math.round(lvAll * FDC.speedPer * 100)}%</td><td class="tot">×${achSpeed().toFixed(2)}</td></tr></tbody>`; }
   // bots and research
   const crew = fdCrew(), bD = fdB("dig");
@@ -12512,7 +12519,7 @@ function officeUiTick() {
 // Every line has: at (clock time), e (what happened), r (the run id: a new game gets a new one, promotions keep it),
 // c (contract), m (map), g (game seconds); during Tech Testing also tr (the trial). Each file starts with a "day" line
 // (written whenever a session first writes to that file) giving the version, slot, run id, promotion and where things stood.
-const LOG_V = "v1.2.1.8";   /* Dec 9 (James): A.B.C.D. A = chapter or expansion (chapter 1 = 1); B = a full design set of additions within the chapter (the hallway pieces, then the final dig setup, will each bump it); C = the stage being built and tested toward finishing that B (old V11.5 = C 5); D = each balance or autoplay tweak along the way, back to 0 when C goes up. Cosmetic and tool-only builds keep the number. (Earlier logs say v11.x.) */
+const LOG_V = "v1.2.1.9";   /* Dec 9 (James): A.B.C.D. A = chapter or expansion (chapter 1 = 1); B = a full design set of additions within the chapter (the hallway pieces, then the final dig setup, will each bump it); C = the stage being built and tested toward finishing that B (old V11.5 = C 5); D = each balance or autoplay tweak along the way, back to 0 when C goes up. Cosmetic and tool-only builds keep the number. (Earlier logs say v11.x.) */
 let logBuf = [], logHeadKey = "", apNow = false, userAct = false;   // userAct: inside a click or key press (Nov 18: picks autoplay makes outside its own turn were being logged as yours)
 for (const ev of ["click", "keydown", "change"]) window.addEventListener(ev, () => { userAct = true; setTimeout(() => { userAct = false; }, 0); }, true);
 const logStat = { lines: 0, bytes: 0, last: "", fails: 0, where: "" };   // what this session has written (shown on the Stats tab)   // apNow: autoplay is the one buying
