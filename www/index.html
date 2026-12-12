@@ -9572,7 +9572,7 @@ function fdEnter() {
   const crew = fdCrew();
   S.fd = { v: 1, startedAt: new Date().toISOString(), charge, pts: Math.ceil(charge / FDC.chargePer), lv: { dig: 0, res: 0, xp: 0 }, att: 0, hist: [], seen: [], beat: [], state: "between",
     auto: { w: { dig: 1, res: 1, xp: 1 }, start: true }, roster: [0, 1, 2, 3].map(b => crew.filter(t => t.base === b).map(t => t.type)), gameH: 0 };
-  O.pts = 0;
+  O.pts = 0; if (O.between) { delete O.between; try { officeBetween(false); } catch (e) {} }   // going in from between runs: no new run waits behind it
   // back to base: only the Office stays
   S.contract.n = 0; S.contract.dustMult = 1; for (const k in S.up) S.up[k] = 0; for (const k in S.syn) S.syn[k] = 0;
   for (const k in S.research.lvl) S.research.lvl[k] = 0; for (const k in S.research.xp) S.research.xp[k] = 0;
@@ -9761,7 +9761,8 @@ function fdCanvas() {
 }
 document.addEventListener("click", (e) => {
   const b = e.target.closest && e.target.closest("[data-fd]"); if (!b || !S) return; const k = b.dataset.fd;
-  if (k === "open") { if (b.dataset.armed) { fdEnter(); } else { b.dataset.armed = "1"; b.textContent = "Click again to begin. Everything but the Office resets."; } return; }
+  if (k === "back") { if (S.fd) fdOpen(); return; }
+  if (k === "open") { if (S.fd) { fdOpen(); return; } if (b.dataset.armed) { fdEnter(); } else { b.dataset.armed = "1"; b.textContent = "Click again to begin. Everything but the Office resets."; } return; }
   if (!S.fd) return;
   if (k === "start") fdStart();
   else if (k === "credits") { const cb = document.getElementById("creditsBox"); if (cb) { cb.hidden = false; altScreen(cb, true); } }
@@ -11383,6 +11384,7 @@ function loadSlot(n) {
   curSlot = n; inGame = true; try { themeApply(); } catch (e) {}
   resetRuntime(); applyLoaded({ state: r.state });
   enterGame();
+  if (S.fd) { if (S.office) delete S.office.between; officeBetween(false); fdOpen(); return; }   // Dec 11: a save in the Final Dig goes straight back to it (no offline bank: it keeps its own clock)
   if (S.office && S.office.between) { officeBetween(true); return; }   // v8: left between runs: back to the Office
   try { const away = (Date.now() - Date.parse(r.meta && r.meta.savedAt)) / 1000; if (away > 60 && !S.trial) offlineStart(away); } catch (e) {}   // Nov 18: banked, played back at 10×
 }
@@ -12352,7 +12354,7 @@ function hallFloorHTML(O) {
   return `<div class="of-floor of-hall"><div class="of-tag${here ? " here" : ""}" title="Floor 5, the hallway${here ? ": your desk is on this floor" : ""}">5${here ? "<small>desk</small>" : ""}</div>${doors}${co}</div>`;
 }
 function hallSideHTML(k) {
-  if (k === "corner") return `<h3>Corner Office <small>Floor 5, the end of the hallway</small></h3>${fdUnlocked() ? `<p>The door is open. Somewhere under this site is whatever Corporate buried: three trillion layers down, because they could.</p><p><button class="btn" type="button" data-fd="open">Open the Corner Office: start the Final Dig</button></p><p class="note">Test build. Going in resets everything but the Office: contract strength, research, achievements and crew stars. Your banked promotion points come with you as Base Boost Points (1 for every ${FDC.chargePer}, rounded up). Keep a save code from before.</p>` : `<p class="note">Sealed. Whatever Corporate buried is behind this door, and it won't open until the hallway is complete${fdOn() ? `, and a full run has been played with all five doors open` : ""}.</p>${fdOn() ? "" : `<p><label class="chk"><input type="checkbox" data-fdsw> Final Dig (test switch; also in Stats → Admin)</label></p>`}`}${(() => { const O = officeS(), full = doorTier("turbo") >= DOORS.turbo.tiers; return full ? `<p><b>Final Dig charge:</b> ${fmt(Math.floor(O.pts || 0))} promotion points banked. Every point you hold goes into the Final Dig when this door opens.</p>` : `<p class="note">Once every door is open, the promotion points you bank are kept here as the Final Dig charge.</p>`; })()}`;
+  if (k === "corner") return `<h3>Corner Office <small>Floor 5, the end of the hallway</small></h3>${S.fd ? `<p>The Final Dig is under way: ${S.fd.state === "won" ? "won" : `attempt ${S.fd.att}${S.fd.state === "dig" ? "" : " done"}`}.</p><p><button class="btn" type="button" data-fd="back">Back to the Final Dig</button></p>` : fdUnlocked() ? `<p>The door is open. Somewhere under this site is whatever Corporate buried: three trillion layers down, because they could.</p><p><button class="btn" type="button" data-fd="open">Open the Corner Office: start the Final Dig</button></p><p class="note">Test build. Going in resets everything but the Office: contract strength, research, achievements and crew stars. Your banked promotion points come with you as Base Boost Points (1 for every ${FDC.chargePer}, rounded up). Keep a save code from before.</p>` : `<p class="note">Sealed. Whatever Corporate buried is behind this door, and it won't open until the hallway is complete${fdOn() ? `, and a full run has been played with all five doors open` : ""}.</p>${fdOn() ? "" : `<p><label class="chk"><input type="checkbox" data-fdsw> Final Dig (test switch; also in Stats → Admin)</label></p>`}`}${(() => { const O = officeS(), full = doorTier("turbo") >= DOORS.turbo.tiers; return full ? `<p><b>Final Dig charge:</b> ${fmt(Math.floor(O.pts || 0))} promotion points banked. Every point you hold goes into the Final Dig when this door opens.</p>` : `<p class="note">Once every door is open, the promotion points you bank are kept here as the Final Dig charge.</p>`; })()}`;
   const h = HALL.find(x => x.id === k), d = DOORS[k], t = doorTier(k), n = hallNow(k);
   return `<h3>${h.name} <small>Floor 5, the hallway · door ${HALL.indexOf(h) + 1}</small></h3><p class="note">${h.about}</p>
     <div class="of-piece${t ? " has" : ""}"><div class="of-ph"><b>${t ? "Tier " + t + " of " + d.tiers : "Not open"}</b><span class="of-pips">${Array.from({ length: d.tiers }, (_, i) => `<i class="${i < t ? "on" : ""}"></i>`).join("")}</span></div>
