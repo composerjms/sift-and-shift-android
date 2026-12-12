@@ -8315,6 +8315,7 @@ function renderStory() {
 function serialize() {
   return JSON.parse(JSON.stringify(S, function (k, v) {
     if (k === "target" && this && this.uid) return undefined;   // a tool's walking target, not the autoplay targets
+    if (k === "bots" && this && this.bhp != null) return undefined;   // the Final Dig's per-bot cache (it holds the crew themselves)
     return ["claim", "mode", "lastVer", "failVer", "_arrived", "gt", "cw", "ch", "anchor", "win"].includes(k) ? undefined : v;
   }));
 }
@@ -9587,17 +9588,26 @@ function fdStart() {
   if (F.seen[0] == null) F.seen[0] = F.att;
   fdDraw(true);
 }
+// Dec 11 (James): each Base Bot is one unit: its dig speed is its crew's combined speed, worked out every 10 game seconds (the crew
+// inside still level from the bot's XP share, so the bot grows), not 35 crew every game second.
+function fdBots() {
+  const F = S.fd, A = F.a;
+  if (!A.bots || A.time - (A.botsAt || -1e9) >= 10) {
+    const crew = fdCrew(); A.bots = [0, 1, 2, 3].map(b => { const L = crew.filter(t => t.base === b); return { L, rate: L.reduce((a, t) => a + fdDig(t), 0) }; }); A.botsAt = A.time;
+    fdCrewSpend();
+  }
+  return A.bots;
+}
 function fdTick(dt) {
-  const F = S.fd, A = F.a, crew = fdCrew(), price = salePrice(), bD = fdB("dig"), bX = fdB("xp"), bR = fdB("res");
+  const F = S.fd, A = F.a, price = salePrice(), bD = fdB("dig"), bX = fdB("xp"), bR = fdB("res");
   let total = 0;
-  for (let b = 0; b < 4; b++) {
-    const L = crew.filter(t => t.base === b); if (!L.length) continue;
-    let d = 0; for (const t of L) d += fdDig(t); d *= bD * dt; total += d;
-    const xp = 0.25 * d * price / L.length * bX; for (const t of L) gainXP(t, xp);
+  for (const B of fdBots()) {
+    if (!B.L.length) continue;
+    const d = B.rate * bD * dt; total += d;
+    const xp = 0.25 * d * price / B.L.length * bX; for (const t of B.L) gainXP(t, xp);
   }
   for (const r of RESEARCH) fdResXP(r.id, total / RESEARCH.length * bR);
   A.layers += total; A.bhp -= total; A.rate = total / dt;
-  if ((A.spendAcc += dt) >= 1) { A.spendAcc = 0; fdCrewSpend(); }
   while (A.bhp <= A.thresh * fdHP(A.boss) && A.thresh > 0) { A.nE += fdTier(A.boss); A.tmp[["dig", "res", "xp"][(Math.random() * 3) | 0]]++; A.thresh -= FDC.dropPct; }
   if (A.bhp <= 0) {
     if (F.beat[A.boss] == null) F.beat[A.boss] = F.att;
@@ -9638,24 +9648,16 @@ function fdFrame(dt) {
   const nowW = Date.now(), wall = F.wallAt ? Math.min(600, Math.max(0, (nowW - F.wallAt) / 1000)) : dt; F.wallAt = nowW;
   if (F.state === "dig" && !paused) {
     F.a.real += wall; F.owed = Math.min(12 * 3600, (F.owed || 0) + wall * gameRate());
-    const t0 = performance.now(); let done = 0;
-    while (F.owed > 1e-9 && F.state === "dig" && performance.now() - t0 < 25) { const s = Math.min(F.owed, 1); fdTick(s); F.owed -= s; done += s; }
-    const used = performance.now() - t0;
-    if (done > 0.5) fdCost = fdCost ? fdCost * 0.9 + (used / done) * 0.1 : used / done;   // ms of work per game second
-    // Dec 11: Auto speed here is what a frame can afford: about 12 ms of digging per frame (was the 400× ceiling, which froze slower computers).
-    // A window coming back from behind another one still catches up its missed time; a steady backlog means too fast, so it eases down.
-    if (autoSpeed && fdCost > 0 && wall < 1) {
-      const fit = Math.max(1, Math.min(autoMax(), Math.floor(12 / fdCost / Math.max(1 / 60, wall) / Math.max(0.01, achSpeed()))));
-      speed = F.owed > gameRate() * 2 ? Math.max(1, Math.min(fit, Math.floor(speed * 0.8))) : Math.round(speed * 0.85 + fit * 0.15) || 1;
-      if (F.owed > gameRate() * 4 && wall < 0.5) F.owed = gameRate() * 2;   // a backlog from a too-fast stretch is dropped, not ground through
-    }
+    if (autoSpeed) speed = autoMax();   // Dec 11 (James): four Base Bots are light work: Auto is simply the ceiling here
+    const t0 = performance.now();
+    while (F.owed > 1e-9 && F.state === "dig" && performance.now() - t0 < 25) { const s = Math.min(F.owed, 1); fdTick(s); F.owed -= s; }
     if (F.state !== "dig") F.owed = 0;
   } else F.owed = 0;
   if (F.state === "between" && autoplay && F.auto.start && !paused && performance.now() >= (F.autoAt || 0)) { fdAutoSpend(); fdStart(); }
   fdDraw(false);
 }
 // ---- the screen ----
-let fdDrawT = 0, fdCost = 0, fdFrameMs = 0, fdFrameAt = 0;
+let fdDrawT = 0, fdFrameMs = 0, fdFrameAt = 0;
 function fdOpen() { const box = document.getElementById("fdBox"); if (!box) return; box.hidden = false; altScreen(box, true); fdDraw(true); }
 function fdDraw(force) {
   const box = document.getElementById("fdBox"); if (!box || box.hidden || !S.fd) return;
@@ -9732,27 +9734,26 @@ function fdCanvas() {
   for (const r of fdAnim.rings) { r.t += dtv; const k = r.t / r.life; g.strokeStyle = `rgba(127,214,162,${1 - k})`; g.lineWidth = 3; g.beginPath(); g.arc(mx, my, bs * (0.6 + 1.4 * k), 0, 6.283); g.stroke(); }
   fdAnim.rings = fdAnim.rings.filter(r => r.t < r.life);
   if (fdAnim.flash > 0) { g.fillStyle = `rgba(255,255,255,${fdAnim.flash * 0.5})`; g.fillRect(0, 0, w, w); fdAnim.flash = Math.max(0, fdAnim.flash - dtv * 2); }
-  // bases and crew: each walks out, digs, and carries it home (about 3 s a round trip, staggered)
+  // the four Base Bots: each walks out, digs the cell, and carries the load home (about 4 s a round trip, staggered)
   const corners = [[0.5, 0.5], [n + 1.5, 0.5], [0.5, n + 1.5], [n + 1.5, n + 1.5]], crew = fdCrew();
   corners.forEach(([cx, cy], b) => {
-    const bx = cx * c, by = cy * c, L = crew.filter(t => t.base === b);
-    g.fillStyle = "#9fd3ff"; g.fillRect(bx - c * 0.5, by - c * 0.5, c, c); g.fillStyle = "#14171c"; g.font = `bold ${Math.max(9, c * 0.6)}px Inter, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(String(b + 1), bx, by + 1);
-    const ang = Math.atan2(by - my, bx - mx);
-    L.forEach((t, j) => {
-      const spread = (j - (L.length - 1) / 2) * 0.16, ra = ang + spread, rx = mx + Math.cos(ra) * bs * 0.85, ry = my + Math.sin(ra) * bs * 0.85;
-      let x, y, carry = false, digging = false;
-      if (dig && !still) {
-        const T = 3.2, ph = ((now / T) + j * 0.137 + b * 0.31) % 1;
-        if (ph < 0.35) { const k = ph / 0.35; x = bx + (rx - bx) * k; y = by + (ry - by) * k; }
-        else if (ph < 0.65) { x = rx + Math.sin(now * 20 + j) * c * 0.06; y = ry; digging = true; }
-        else { const k = (ph - 0.65) / 0.35; x = rx + (bx - rx) * k; y = ry + (by - ry) * k; carry = true; }
-        if (digging && Math.random() < 0.08) fdAnim.fx.push({ x: mx + (Math.random() - 0.5) * bs * 0.6, y: my + (Math.random() - 0.5) * bs * 0.6, vx: (rx - mx) * (0.5 + Math.random()), vy: -c * (2 + Math.random() * 2), life: 0.7, t: 0, col: "#b08a5a", r: c * 0.09, grav: 1 });
-      } else { const k = 0.25 + (j % 4) * 0.09; x = bx + (mx - bx) * k * 0.4 + spread * c * 3 * Math.cos(ang + 1.57); y = by + (my - by) * k * 0.4 + spread * c * 3 * Math.sin(ang + 1.57); }
-      const r = c * (FD_SIZE[t.type] || 0.25);
-      g.fillStyle = FD_COL[t.type] || "#ddd"; g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill();
-      g.strokeStyle = "#14171c"; g.lineWidth = 1; g.stroke();
-      if (carry) { g.fillStyle = "#b08a5a"; g.beginPath(); g.arc(x, y - r, r * 0.55, 0, 6.283); g.fill(); }
-    });
+    const bx = cx * c, by = cy * c, L = crew.filter(t => t.base === b); if (!L.length) return;
+    g.fillStyle = "#44484f"; g.fillRect(bx - c * 0.6, by - c * 0.6, c * 1.2, c * 1.2);
+    const ang = Math.atan2(by - my, bx - mx), rx = mx + Math.cos(ang) * bs * 0.95, ry = my + Math.sin(ang) * bs * 0.95;
+    let x = bx, y = by, carry = false, digging = false;
+    if (dig && !still) {
+      const ph = ((now / 4) + b * 0.25) % 1;
+      if (ph < 0.3) { const k = ph / 0.3; x = bx + (rx - bx) * k; y = by + (ry - by) * k; }
+      else if (ph < 0.7) { x = rx + Math.sin(now * 24 + b) * c * 0.08; y = ry + Math.cos(now * 19 + b) * c * 0.05; digging = true; }
+      else { const k = (ph - 0.7) / 0.3; x = rx + (bx - rx) * k; y = ry + (by - ry) * k; carry = true; }
+      if (digging && Math.random() < 0.35) fdAnim.fx.push({ x: mx + (Math.random() - 0.5) * bs * 0.6, y: my + (Math.random() - 0.5) * bs * 0.6, vx: (rx - mx) * (0.6 + Math.random()), vy: -c * (2 + Math.random() * 3), life: 0.8, t: 0, col: "#b08a5a", r: c * 0.11, grav: 1 });
+    }
+    const r = c * 0.75;
+    if (digging) { g.strokeStyle = "rgba(159,211,255,0.7)"; g.lineWidth = 3; g.beginPath(); g.moveTo(x, y); g.lineTo(mx, my); g.stroke(); }
+    g.fillStyle = "#9fd3ff"; g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill(); g.strokeStyle = "#14171c"; g.lineWidth = 2; g.stroke();
+    if (carry) { g.fillStyle = "#b08a5a"; g.beginPath(); g.arc(x, y - r * 0.9, r * 0.55, 0, 6.283); g.fill(); g.stroke(); }
+    g.fillStyle = "#14171c"; g.font = `bold ${Math.max(10, c * 0.75)}px Inter, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(String(b + 1), x, y + 1);
+    g.fillStyle = cs.getPropertyValue("--muted") || "#aaa"; g.font = `${Math.max(9, c * 0.5)}px Inter, sans-serif`; g.fillText(`${L.length} crew`, bx + (bx < mx ? 1 : -1) * c * 1.6, by + (by < my ? 1 : -1) * c * 0.9);
   });
   // dirt and sparks
   for (const p of fdAnim.fx) { p.t += dtv; p.x += p.vx * dtv; p.y += p.vy * dtv; if (p.grav) p.vy += c * 9 * dtv; g.globalAlpha = Math.max(0, 1 - p.t / p.life); g.fillStyle = p.col; g.beginPath(); g.arc(p.x, p.y, p.r, 0, 6.283); g.fill(); }
