@@ -738,7 +738,8 @@ body.phone .board-col > .foot-btns, body.phone .depthcol, body.phone .perf-under
 body.phone .boardrow { flex: 1 1 0; min-height: 0; margin: 0; align-items: center; justify-content: center; }
 body.phone .board-frame { flex: none; max-width: none; }
 .ph-maphead { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-family: var(--f-display); font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-.ph-maphead .seg button { min-height: 34px; padding: 0 14px; }
+.ph-maphead .seg button { min-height: 34px; padding: 0 11px; }
+body.phone.map0 .board-col .boardrow { display: none !important; }   /* Dec 11: Map off on the phone */
 .ph-mapinfo { font-size: 0.8rem; color: var(--muted); padding-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 body.phone .board-col > .toast, body.phone .board-col > .chatter { left: 8px; }
 body.phone:not([data-pv="map"]) .board-col { flex: 0 0 0; overflow: visible; }
@@ -1319,7 +1320,7 @@ THE SOFTWARE.</pre></details>
 
   <div class="main">
     <div class="board-col">
-      <div class="ph-only ph-maphead"><span id="phSite"></span><div class="seg" id="phView" role="group" aria-label="View"><button type="button" data-v="2d">2D</button><button type="button" data-v="3d">3D</button></div></div>
+      <div class="ph-only ph-maphead"><span id="phSite"></span><div class="seg" id="phView" role="group" aria-label="View"><button type="button" data-v="off">Off</button><button type="button" data-v="2d">2D</button><button type="button" data-v="3d">3D</button><button type="button" data-v="full" title="Just the board, full screen">Full</button></div></div>
       <div class="boardrow">
         <div class="depthcol" aria-label="Depth scale: full depth at the top, clean at the bottom">
           <span class="dlab top">Full</span>
@@ -8721,7 +8722,11 @@ function wirePhone(setMenu) {
   });
   // 2D / 3D
   document.querySelectorAll("#phView button").forEach(b => b.addEventListener("click", () => {
-    const want = b.dataset.v === "3d"; if (want !== !!V3.on) document.getElementById("view3dBtn").click();
+    const v = b.dataset.v;   /* Dec 11: Off and Full screen back on the phone */
+    if (v === "full") { if (map0on) document.getElementById("map0Btn").click(); document.getElementById("watchBtn").click(); phUpdate(); return; }
+    if (v === "off") { if (!map0on) document.getElementById("map0Btn").click(); fitLayout.key = null; requestAnimationFrame(fitLayout); phUpdate(); return; }
+    if (map0on) document.getElementById("map0Btn").click();
+    const want = v === "3d"; if (want !== !!V3.on) document.getElementById("view3dBtn").click();
     fitLayout.key = null; requestAnimationFrame(fitLayout); phUpdate();
   }));
   // menu: Reports and the header buttons the phone hides
@@ -8763,7 +8768,7 @@ function phUpdate() {
     sel.value = autoSpeed ? "auto" : String(speed);
     sel.options[sel.options.length - 1].textContent = autoSpeed ? `Auto ${Math.round(speed)}×` : "Auto";
   }
-  document.querySelectorAll("#phView button").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.v === "3d") === !!V3.on)));
+  { const cur = map0on ? "off" : (V3.on ? "3d" : "2d"); document.querySelectorAll("#phView button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === cur))); }
   try { document.getElementById("phSite").textContent = `${capFirst(siteName(S.contract.n))} · ${W}×${H}`; } catch (e) {}
   const chip = document.getElementById("cChip"), ct = document.getElementById("cChipText"), mg = document.getElementById("mgBtn"), bank = document.getElementById("mgBank");
   const bits = [], ob = document.getElementById("offBankChip"); if (ob && !ob.hidden && ob.textContent) bits.push(ob.textContent);
