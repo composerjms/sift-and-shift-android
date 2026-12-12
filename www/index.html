@@ -721,10 +721,14 @@ body.phone .controls { flex-wrap: nowrap; gap: 6px; width: 100%; }
 body.phone .controls .btn { min-height: 40px; padding: 0 10px; white-space: nowrap; }
 body.phone #menuBtn { margin-left: auto; }
 .ph-speed { min-height: 40px; min-width: 92px; padding: 0 8px; background: var(--panel); color: var(--accent); border: 1px solid var(--line); border-radius: 8px; font-family: var(--f-mono); font-size: 0.95rem; }
-body.phone .readout { flex: none; grid-template-columns: 1.6fr repeat(3, minmax(0, 1fr)) !important; gap: 0; }
+body.phone .readout { flex: none; grid-template-columns: repeat(6, minmax(0, 1fr)) !important; gap: 0; }   /* Dec 11 (James): five cells on the phone: Prom-Cont-Map and Money on top, Cleared, Time and Finish below */
+body.phone .readout { width: 100%; align-self: stretch; }
+body.phone .readout > div { grid-column: span 2; }
+body.phone .readout > .ph-pcm, body.phone .readout > div:has(#rDust) { grid-column: span 3; }
+body.phone .readout > div:has(#rHouses), body.phone .readout > #viewCtl { display: none !important; }
 body.phone .readout > div:has(#rMap), body.phone #drawOffNote { display: none !important; }
 body.phone .readout > div { padding: 5px 2px; min-width: 0; }
-body.phone .readout > div:has(#rDust), body.phone .readout > div:has(#rCarry), body.phone .readout > div:has(#rDepth), body.phone .readout > div:has(#rRate), body.phone .readout > div:has(#rSize), body.phone .readout > div:has(#rCellT) { display: none !important; }
+body.phone .readout > div:has(#rCarry), body.phone .readout > div:has(#rDepth), body.phone .readout > div:has(#rRate), body.phone .readout > div:has(#rSize), body.phone .readout > div:has(#rCellT) { display: none !important; }
 body.phone .readout .lbl { font-size: 0.6rem; letter-spacing: 0.04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 body.phone .readout .val { font-size: 0.9rem; white-space: nowrap; }
 body.phone .readout .val small, body.phone .readout .sub { display: none; }
