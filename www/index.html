@@ -9572,7 +9572,7 @@ function fdEnter() {
   const crew = fdCrew();
   S.fd = { v: 1, startedAt: new Date().toISOString(), charge, pts: Math.ceil(charge / FDC.chargePer), lv: { dig: 0, res: 0, xp: 0 }, att: 0, hist: [], seen: [], beat: [], state: "between",
     auto: { w: { dig: 1, res: 1, xp: 1 }, start: true }, roster: [0, 1, 2, 3].map(b => crew.filter(t => t.base === b).map(t => t.type)), gameH: 0 };
-  O.pts = 0; if (O.between) { delete O.between; try { officeBetween(false); } catch (e) {} }   // going in from between runs: no new run waits behind it
+  O.pts = 0; if (O.between) { delete O.between; try { officeBetween(false); } catch (e) {} } officeBreak = false;   // going in from between runs: no new run waits behind it
   // back to base: only the Office stays
   S.contract.n = 0; S.contract.dustMult = 1; for (const k in S.up) S.up[k] = 0; for (const k in S.syn) S.syn[k] = 0;
   for (const k in S.research.lvl) S.research.lvl[k] = 0; for (const k in S.research.xp) S.research.xp[k] = 0;
@@ -9782,7 +9782,7 @@ function frame(now) {
   // Nov 28: frame-rate cap (Menu → Frame rate): skip this screen refresh if the last frame was too recent; the next one makes up the time
   if (fpsCap && now - lastDrawT < 1000 / fpsCap - 3) { requestAnimationFrame(frame); return; }
   // Nov 28: nothing moving (paused, the Office between runs, a contract card up): draw once, then wait for input or a change
-  const idleNow = inGame && (paused || officeBreak || summaryOpen) && !(mgOpen && !paused);
+  const idleNow = inGame && (fdActive() ? paused : (paused || officeBreak || summaryOpen)) && !(mgOpen && !paused);   // Dec 11: the Final Dig keeps running unless it's paused
   if (idleNow && idleDrawn && !idleKick) { last = now; lastFrameWall = Date.now(); setTimeout(() => requestAnimationFrame(frame), 250); return; }
   idleDrawn = idleNow; idleKick = false; lastDrawT = now;
   const workT0 = performance.now();
@@ -11384,7 +11384,7 @@ function loadSlot(n) {
   curSlot = n; inGame = true; try { themeApply(); } catch (e) {}
   resetRuntime(); applyLoaded({ state: r.state });
   enterGame();
-  if (S.fd) { if (S.office) delete S.office.between; officeBetween(false); fdOpen(); return; }   // Dec 11: a save in the Final Dig goes straight back to it (no offline bank: it keeps its own clock)
+  if (S.fd) { if (S.office) delete S.office.between; officeBetween(false); officeBreak = false; fdOpen(); return; }   // Dec 11: a save in the Final Dig goes straight back to it (no offline bank: it keeps its own clock)
   if (S.office && S.office.between) { officeBetween(true); return; }   // v8: left between runs: back to the Office
   try { const away = (Date.now() - Date.parse(r.meta && r.meta.savedAt)) / 1000; if (away > 60 && !S.trial) offlineStart(away); } catch (e) {}   // Nov 18: banked, played back at 10×
 }
