@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sift &amp; Shift v1.2.1.1</title>
+<title>Sift &amp; Shift v1.2.1.2</title>
 <script>/* three.js r128, MIT license, bundled so the desktop app works offline */
 /**
  * @license
@@ -1082,7 +1082,7 @@ table.kvt td.n { text-align: left; }
 
 <div class="title-screen" id="titleScreen" role="dialog" aria-modal="true" aria-labelledby="tHead">
   <div class="title-card">
-    <h1 id="tHead">Sift &amp; Shift <span style="color:var(--gold)">v1.2.1.1</span></h1>
+    <h1 id="tHead">Sift &amp; Shift <span style="color:var(--gold)">v1.2.1.2</span></h1>
     <p class="note" id="tSub">Flatten the solar system, one layer at a time.</p>
     <div id="tBody"></div>
   </div>
@@ -1090,7 +1090,7 @@ table.kvt td.n { text-align: left; }
 <div class="wrap">
   <header class="top">
     <div class="brand">
-      <h1>Sift &amp; Shift <span style="color:var(--gold)">v1.2.1.1</span></h1>
+      <h1>Sift &amp; Shift <span style="color:var(--gold)">v1.2.1.2</span></h1>
       <span class="contract-chip" id="cChip" hidden><i id="cChipBar"></i><span id="cChipText"></span></span><span class="contract-chip promo-chip" id="pChip" hidden><i id="pChipBar"></i><span id="pChipText"></span></span>
       <span class="sub" id="subLine">The Moon · map n is n² layers deep</span>
     </div>
@@ -3679,7 +3679,7 @@ const TYPE_RANK = { combine: 0, xchg: 0, multi: 0, cross: 1, srake: 1, rake: 2, 
 function stepOrder() {
   return S.tools.map((t, i) => [t, i]).sort((a, b) => (TYPE_RANK[a[0].type] - TYPE_RANK[b[0].type]) || (a[1] - b[1])).map(x => x[0]);
 }
-// ---------- Hallway doors (Dec 10, James: free, one tier per promotion; part of the game from v1.2.1.1, Dec 11) ----------
+// ---------- Hallway doors (Dec 10, James: free, one tier per promotion; part of the game from v1.2.1.2, Dec 11) ----------
 // Door 1, faster wind-down: crew and Gleaners move faster once the board is dug (the recall), cutting that time by `per` a tier.
 // Door 2, paired crew: in mop-up, a benched crew member waiting in base pairs with one still digging (same type first)
 //   and lends it `per` of its own dig speed a tier. One helper per digger.
@@ -9647,8 +9647,7 @@ function fdFrame(dt) {
   // up here, a slice per frame (about 25 ms of work), instead of being lost. A gap over 10 minutes (a reload, a sleeping computer) counts as 10.
   const nowW = Date.now(), wall = F.wallAt ? Math.min(600, Math.max(0, (nowW - F.wallAt) / 1000)) : dt; F.wallAt = nowW;
   if (F.state === "dig" && !paused) {
-    F.a.real += wall; F.owed = Math.min(12 * 3600, (F.owed || 0) + wall * gameRate());
-    if (autoSpeed) speed = autoMax();   // Dec 11 (James): four Base Bots are light work: Auto is simply the ceiling here
+    F.a.real += wall; F.owed = Math.min(12 * 3600, (F.owed || 0) + wall * achSpeed());   // Dec 11 (James): always 1×: only the Office and the boosts speed it up
     const t0 = performance.now();
     while (F.owed > 1e-9 && F.state === "dig" && performance.now() - t0 < 25) { const s = Math.min(F.owed, 1); fdTick(s); F.owed -= s; }
     if (F.state !== "dig") F.owed = 0;
@@ -9664,7 +9663,7 @@ function fdDraw(force) {
   const now = performance.now(); if (!force && now - fdDrawT < 250) { fdCanvas(); return; } fdDrawT = now;
   const F = S.fd, A = F.a, $ = (id) => document.getElementById(id), pct = (x) => (x * 100).toFixed(x < 0.1 ? 1 : 0) + "%";
   $("fdAtt").textContent = F.state === "won" ? `Won on attempt ${F.att}` : F.state === "dig" ? `Attempt ${F.att}` : `Before attempt ${F.att + 1}`;
-  $("fdSpeed").textContent = `${autoSpeed ? "Auto " : ""}${speed}× · game speed ×${achSpeed().toFixed(2)} · ${(F.gameH + (F.a ? F.a.time / 3600 : 0)).toFixed(1)} game hours so far · frame ${Math.round(fdFrameMs)} ms${F.owed > 1 ? ` · catching up ${fmtTime(F.owed)}` : ""}`;
+  $("fdSpeed").textContent = `1× (the Final Dig ignores the speed setting) · game speed ×${achSpeed().toFixed(2)} · ${(F.gameH + (F.a ? F.a.time / 3600 : 0)).toFixed(1)} game hours so far · frame ${Math.round(fdFrameMs)} ms${F.owed > 1 ? ` · catching up ${fmtTime(F.owed)}` : ""}`;
   const dig = F.state === "dig";
   $("fdFight").hidden = !dig; $("fdBetween").hidden = F.state !== "between"; $("fdWon").hidden = F.state !== "won";
   if (dig) {
@@ -12475,7 +12474,7 @@ function officeUiTick() {
 // Every line has: at (clock time), e (what happened), r (the run id: a new game gets a new one, promotions keep it),
 // c (contract), m (map), g (game seconds); during Tech Testing also tr (the trial). Each file starts with a "day" line
 // (written whenever a session first writes to that file) giving the version, slot, run id, promotion and where things stood.
-const LOG_V = "v1.2.1.1";   /* Dec 9 (James): A.B.C.D. A = chapter or expansion (chapter 1 = 1); B = a full design set of additions within the chapter (the hallway pieces, then the final dig setup, will each bump it); C = the stage being built and tested toward finishing that B (old V11.5 = C 5); D = each balance or autoplay tweak along the way, back to 0 when C goes up. Cosmetic and tool-only builds keep the number. (Earlier logs say v11.x.) */
+const LOG_V = "v1.2.1.2";   /* Dec 9 (James): A.B.C.D. A = chapter or expansion (chapter 1 = 1); B = a full design set of additions within the chapter (the hallway pieces, then the final dig setup, will each bump it); C = the stage being built and tested toward finishing that B (old V11.5 = C 5); D = each balance or autoplay tweak along the way, back to 0 when C goes up. Cosmetic and tool-only builds keep the number. (Earlier logs say v11.x.) */
 let logBuf = [], logHeadKey = "", apNow = false, userAct = false;   // userAct: inside a click or key press (Nov 18: picks autoplay makes outside its own turn were being logged as yours)
 for (const ev of ["click", "keydown", "change"]) window.addEventListener(ev, () => { userAct = true; setTimeout(() => { userAct = false; }, 0); }, true);
 const logStat = { lines: 0, bytes: 0, last: "", fails: 0, where: "" };   // what this session has written (shown on the Stats tab)   // apNow: autoplay is the one buying
