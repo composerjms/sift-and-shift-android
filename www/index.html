@@ -4392,7 +4392,7 @@ function buildAutoBox() {
       </tbody></table></div>
       <div><button class="btn" type="button" id="tgtAdd">Add a Post-fusion row</button> ${combineOpen() ? `<span class="note">Plus one combine harvester per base (they're capped at one each), made from a multi-tool and an interchange.</span>` : ""}</div>
       <span class="note" id="tgtSlots"></span></div>
-    ${S.fd || fdUnlocked() ? (() => { const a = fdAP(); return `<div class="settings fdauto"><span>Final Dig:</span>
+    ${true /* Dec 13 (James): always shown in this admin build, like research and fusion; later, a first-time dialog offers a suggestion when it unlocks */ ? (() => { const a = fdAP(); return `<div class="settings fdauto"><span>Final Dig:</span>
       <label>dig <input type="number" id="apFdW-dig" min="0" step="1" value="${a.w.dig}"></label><label>research <input type="number" id="apFdW-res" min="0" step="1" value="${a.w.res}"></label><label>heal guard <input type="number" id="apFdW-guard" min="0" step="1" value="${a.w.guard}"></label>
       <label class="chk"><input type="checkbox" id="apFdStart"${a.start ? " checked" : ""}> spend Base Boost Points by these weights and start the next attempt</label>
       <span class="note">Each point goes to whichever boost is furthest below its share. Heal guard stops at ${FDC.guardMax} levels; after that its share goes to the others.</span></div>`; })() : ""}
