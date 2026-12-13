@@ -657,6 +657,8 @@ select {
 
 /* Dec 10 (James): Menu and Autoplay setup take over the board and side panel as their own screen; the status column stays */
 body.alt-screen .main > .board-col, body.alt-screen .main > .panel { visibility: hidden; }
+body.fd-screen:not(.phone) .readout, body.fd-screen:not(.phone) .dps { display: none !important; }   /* Dec 12 (James): PC only for now */
+body.rd-left.fd-screen:not(.phone) .main > .savebox.alt { grid-column: 1 / -1; }   /* ...and the Final Dig takes its room */
 .main > .savebox.alt { grid-column: 1 / -1; grid-row: 1; align-self: stretch; height: 0; min-height: 100%; overflow-y: auto; z-index: 5; align-content: start; }   /* height 0 + min-height 100%: exactly the board's height, scrolling inside */
 body.rd-left .main > .savebox.alt { grid-column: 2 / -1; }
 .savebox { background: var(--panel); border: 1px solid var(--gold); border-radius: 8px; padding: 12px 14px; display: grid; gap: 8px; }
@@ -1232,8 +1234,7 @@ table.kvt td.n { text-align: left; }
           <div class="fd-boost"><div><b>Dig speed</b> <span class="note" id="fdLv-dig"></span></div><div class="btns"><button class="btn" type="button" data-fd="+1:dig">+1</button><button class="btn" type="button" data-fd="+10:dig">+10</button><button class="btn" type="button" data-fd="+all:dig">All</button></div></div>
           <div class="fd-boost"><div><b>Research</b> <span class="note" id="fdLv-res"></span></div><div class="btns"><button class="btn" type="button" data-fd="+1:res">+1</button><button class="btn" type="button" data-fd="+10:res">+10</button><button class="btn" type="button" data-fd="+all:res">All</button></div></div>
           <div class="fd-boost"><div><b>Heal guard</b> <span class="note" id="fdLv-guard"></span></div><div class="btns"><button class="btn" type="button" data-fd="+1:guard">+1</button><button class="btn" type="button" data-fd="+10:guard">+10</button><button class="btn" type="button" data-fd="+all:guard">Max</button></div></div>
-          <div class="fd-w"><span>Autoplay weights:</span><label>dig <input type="number" id="fdW-dig" min="0" step="1"></label><label>research <input type="number" id="fdW-res" min="0" step="1"></label><label>heal guard <input type="number" id="fdW-guard" min="0" step="1"></label><button class="btn" type="button" data-fd="auto">Spend by weight</button></div>
-          <label class="chk"><input type="checkbox" id="fdAutoStart"> With autoplay on, spend by weight and start the next attempt</label>
+          <div class="fd-w"><button class="btn" type="button" data-fd="auto">Spend by weight</button> <span class="note" id="fdWNow"></span></div>
           <p class="note" id="fdAutoNote"></p>
           <p><button class="btn" type="button" data-fd="start" id="fdNext">Start</button></p>
         </div>
@@ -4391,6 +4392,10 @@ function buildAutoBox() {
       </tbody></table></div>
       <div><button class="btn" type="button" id="tgtAdd">Add a Post-fusion row</button> ${combineOpen() ? `<span class="note">Plus one combine harvester per base (they're capped at one each), made from a multi-tool and an interchange.</span>` : ""}</div>
       <span class="note" id="tgtSlots"></span></div>
+    ${S.fd || fdUnlocked() ? (() => { const a = fdAP(); return `<div class="settings fdauto"><span>Final Dig:</span>
+      <label>dig <input type="number" id="apFdW-dig" min="0" step="1" value="${a.w.dig}"></label><label>research <input type="number" id="apFdW-res" min="0" step="1" value="${a.w.res}"></label><label>heal guard <input type="number" id="apFdW-guard" min="0" step="1" value="${a.w.guard}"></label>
+      <label class="chk"><input type="checkbox" id="apFdStart"${a.start ? " checked" : ""}> spend Base Boost Points by these weights and start the next attempt</label>
+      <span class="note">Each point goes to whichever boost is furthest below its share. Heal guard stops at ${FDC.guardMax} levels; after that its share goes to the others.</span></div>`; })() : ""}
     <p class="note">Autoplay is in the ${endgamePhase() ? "post-fusion" : "pre-fusion"} phase. Rules that read the last map recalculate at the end of every map. <button class="btn" id="apReset" type="button">Restore defaults</button></p>`;
   for (const k in AUTO_OPTS) if (!ADMIN_AP.includes(k) && deskLocked(k)) { const sel = body.querySelector(`#ap-${k}`); sel.disabled = true; sel.title = `Opens with Front desk tier ${DESK_GATE[k]} (Office lobby)`; }
   for (const k in AUTO_OPTS) { if (ADMIN_AP.includes(k)) continue; const sel = body.querySelector(`#ap-${k}`); sel.value = AP(k); sel.addEventListener("change", () => { S.auto[k] = sel.value; if (k === "brain") { if (autoplay && anyLab() && resAuto()) resAutoFocus(); buildAutoBox(); } }); }
@@ -5381,7 +5386,7 @@ function updateStats() {
         <details class="st-sec" data-sec="recent"><summary>Recent maps</summary><div data-part="recent"></div></details>
         <details class="st-sec" data-sec="hist"><summary>Contract history</summary><div data-part="hist"></div></details>
         <details class="st-sec" data-sec="spill"><summary>Spill per map</summary><div data-part="spill"></div></details>
-        <details class="st-sec" data-sec="admsw" open><summary>Testing switches</summary><div class="zoomrow"><label class="chk"><input type="checkbox" id="fdChk"> Final Dig (test)</label> <span class="note">once a full run has been played with all five hallway doors open, the Corner Office opens onto the Final Dig. Everything but the Office resets when you go in: keep a save code from before.</span></div><div class="zoomrow"><label>Autoplay speed <select id="admSpeedSel"><option value="auto">Auto: as fast as this computer allows</option><option value="stage">Auto, capped by promotion (test): at most 1× p0–2, 5× p3–5, 10× p6–8, 15× p9–11, 20× p12+</option><option value="promo">Auto, capped at the promotion number (test): at most 1× p0–1, then p2 2×, p6 6×, p12 12×…</option><option value="1">1×: normal pace (autoplay decides, nothing sped up)</option>${[5, 10, 15, 20, 25, 50, 100, 200].map(v => `<option value="${v}">Fixed ${v}×</option>`).join("")}</select></label> <span class="note">admin only: a fixed speed for tests; players get Auto</span></div>${ADMIN_AP.map(k => `<div class="zoomrow"><label>${AUTO_OPTS[k].label} <select data-admap="${k}">${AUTO_OPTS[k].opts.map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select></label></div>`).join("")}<div id="admMoveHere"></div></details>
+        <details class="st-sec" data-sec="admsw" open><summary>Testing switches</summary><div class="zoomrow"><label>Autoplay speed <select id="admSpeedSel"><option value="auto">Auto: as fast as this computer allows</option><option value="stage">Auto, capped by promotion (test): at most 1× p0–2, 5× p3–5, 10× p6–8, 15× p9–11, 20× p12+</option><option value="promo">Auto, capped at the promotion number (test): at most 1× p0–1, then p2 2×, p6 6×, p12 12×…</option><option value="1">1×: normal pace (autoplay decides, nothing sped up)</option>${[5, 10, 15, 20, 25, 50, 100, 200].map(v => `<option value="${v}">Fixed ${v}×</option>`).join("")}</select></label> <span class="note">admin only: a fixed speed for tests; players get Auto</span></div>${ADMIN_AP.map(k => `<div class="zoomrow"><label>${AUTO_OPTS[k].label} <select data-admap="${k}">${AUTO_OPTS[k].opts.map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select></label></div>`).join("")}<div id="admMoveHere"></div></details>
         <details class="st-sec" data-sec="steady" open><summary>Steady table columns</summary><label class="chk"><input type="checkbox" id="steadyChk"> Keep table columns from shifting as numbers change</label><p class="note">On by default. Turn it off to test whether it costs speed on this computer.</p></details>
         <details class="st-sec" data-sec="sbox" open><summary>Suggestion Box</summary><label class="chk"><input type="checkbox" id="sbChk"> Record each run and review it at the promotion (shown in the Office between runs)</label><p class="note">Keeps one short row per map in the save while it's on. The Office setting “Buy what the Suggestion Box suggests” records whether this is on or not.</p></details>
         <details class="st-sec" data-sec="pbar" open><summary>Promotion progress bar</summary><label class="chk"><input type="checkbox" id="promoBarChk"> Show how far through this promotion you are, in the header</label><p class="note">Counts maps: the maps each signed contract actually took, the rest at their opening map (plus this run's average extra maps before signing), the cap contract, and the overtime your autoplay setting will dig.</p></details>
@@ -9536,7 +9541,7 @@ document.addEventListener("visibilitychange", () => {
 const FDC = { ladder: 20, hp1: 2e4, hpLast: 3e10, finalHp: 3e12, attemptH: 3, finalBonusH: 9, healAt: 0.66, healStep: 0.01, gate1: 200, gateFinal: 250000,
   dropPct: 0.2, keep: 0.5, boostPer: 0.01, m11: 1.5, m16: 2, mFinal: 2, creep: 0.0001, creepFrom: 400, speedPer: 0.01, chargePer: 100,
   healEvery: 180, guardMax: 25, guardPer: 0.01, trip: 4, hit1: 1.005, hitStep: 0.00002 };   // Dec 12 (James): a heal every 3 min (1% of HP, then 2%...), never resetting; each bot's trip (4 real s, as the board shows it) shrinks the next heal; Heal guard replaces Crew XP
-const fdOn = () => { try { return localStorage.getItem("siftshift-fd") === "1"; } catch (e) { return false; } };
+const fdOn = () => true;   // Dec 12 (James): the Final Dig is part of the game now, no test switch
 const fdActive = () => !!(S && S.fd && inGame);
 const FD_N = FDC.ladder + 1;
 const fdHP = (i) => i >= FDC.ladder ? FDC.finalHp : FDC.hp1 * Math.pow(FDC.hpLast / FDC.hp1, FDC.ladder > 1 ? i / (FDC.ladder - 1) : 0);
@@ -9546,8 +9551,10 @@ const fdHealEvery = () => FDC.healEvery;
 const fdCut = (i) => Math.min(0.95, (i + 1) / 100 + FDC.guardPer * Math.min(FDC.guardMax, (S.fd && S.fd.lv.guard) || 0));
 // what n attacks since the last heal have taken off it: attack k divides what's left by hit1 - hitStep*(k-1), down to 1; never past the cap
 function fdHitCut(n, i) { let left = 1; for (let k = 0; k < n; k++) { const d = FDC.hit1 - FDC.hitStep * k; if (d <= 1) break; left /= d; } return Math.min(fdCut(i), 1 - left); }
+// Dec 12 (James): the Final Dig's autoplay settings live in Autoplay setup (kept with the other autoplay settings)
+function fdAP() { if (!S.auto.fd) { const old = S.fd && S.fd.auto; S.auto.fd = { w: Object.assign({ dig: 1, res: 1, guard: 1 }, old && old.w), start: old ? old.start !== false : true }; delete S.auto.fd.w.xp; } return S.auto.fd; }
 function fdMigrate() { const F = S && S.fd; if (!F) return; if (F.lv.xp != null) { F.pts += F.lv.xp; delete F.lv.xp; } if (F.lv.guard == null) F.lv.guard = 0;   // Dec 12: Crew XP levels come back as points
-  if (F.auto.w.xp != null) delete F.auto.w.xp; if (F.auto.w.guard == null) F.auto.w.guard = 1; if (F.a && F.a.tmp) delete F.a.tmp.xp; }
+  if (F.auto && F.auto.w) { delete F.auto.w.xp; if (F.auto.w.guard == null) F.auto.w.guard = 1; } fdAP(); if (F.a && F.a.tmp) delete F.a.tmp.xp; }
 const fdTier = (i) => i >= FDC.ladder ? FDC.mFinal : i < 10 ? 1 : i < 15 ? FDC.m11 : FDC.m16;   // points per boost: bosses 1–10 ×1, 11–15 ×1.5, 16–20 ×2
 const fdBossName = (i) => i >= FDC.ladder ? "the Final Layer Boss" : `Layer Boss ${i + 1}`;
 const fdUnlocked = () => { const O = S && S.office; return !!(fdOn() && O && O.hallFrom && O.promos >= O.hallFrom + 5); };   // a full run with all five doors open
@@ -9668,7 +9675,7 @@ function fdEnd(won, quit) {
 }
 function fdSpend(k, n) { const F = S.fd; n = Math.min(n, F.pts, k === "guard" ? FDC.guardMax - (F.lv.guard || 0) : Infinity); if (n <= 0) return; F.lv[k] += n; F.pts -= n; fdDraw(true); }
 function fdAutoSpend() {   // spread the points by weight: each goes to the boost furthest below its share
-  const F = S.fd, K = ["dig", "res", "guard"], w = K.map(k => Math.max(0, +F.auto.w[k] || 0)), ws = w.reduce((a, b) => a + b, 0); if (!ws) return;
+  const F = S.fd, K = ["dig", "res", "guard"], w = K.map(k => Math.max(0, +fdAP().w[k] || 0)), ws = w.reduce((a, b) => a + b, 0); if (!ws) return;
   while (F.pts > 0) { let bi = -1, bv = Infinity; K.forEach((k, i) => { if (!w[i] || (k === "guard" && F.lv.guard >= FDC.guardMax)) return; const v = F.lv[k] / (w[i] / ws); if (v < bv) { bv = v; bi = i; } }); if (bi < 0) break; F.lv[K[bi]]++; F.pts--; }
 }
 function fdFrame(dt) { if (S && S.fd && (S.fd.lv.xp != null || S.fd.lv.guard == null)) fdMigrate();
@@ -9683,7 +9690,7 @@ function fdFrame(dt) { if (S && S.fd && (S.fd.lv.xp != null || S.fd.lv.guard == 
     while (F.owed > 1e-9 && F.state === "dig" && performance.now() - t0 < 25) { const s = Math.min(F.owed, 1); fdTick(s); F.owed -= s; }
     if (F.state !== "dig") F.owed = 0;
   } else F.owed = 0;
-  if (F.state === "between" && autoplay && F.auto.start && !paused && performance.now() >= (F.autoAt || 0)) { fdAutoSpend(); fdStart(); }
+  if (F.state === "between" && autoplay && fdAP().start && !paused && performance.now() >= (F.autoAt || 0)) { fdAutoSpend(); fdStart(); }
   fdDraw(false);
 }
 // ---- the screen ----
@@ -9717,15 +9724,15 @@ function fdDraw(force) {
       `The company kept everything but the Office. ${F.charge ? `Your banked promotion points (${fmt(F.charge)}) come with you as <b>${Math.ceil(F.charge / FDC.chargePer)}</b> Base Boost Points.` : ""}`;
     $("fdPts").textContent = F.pts;
     $("fdNext").textContent = `Start attempt ${F.att + 1}`;
-    $("fdAutoNote").textContent = autoplay && F.auto.start ? "Autoplay spends the points by these weights and starts the next attempt in a moment." : "Spend the points, then start the next attempt.";
+    $("fdAutoNote").textContent = autoplay && fdAP().start ? "Autoplay spends the points by these weights and starts the next attempt in a moment." : "Spend the points, then start the next attempt.";
   }
   if (F.state === "won") {
     const H = F.hist, real = H.reduce((a, r) => a + (r.real || 0), 0), layers = H.reduce((a, r) => a + (r.layers || 0), 0), lv = F.lv.dig + F.lv.res + (F.lv.guard || 0), crew = fdCrew();
     $("fdWonStory").textContent = "Three trillion layers. You thought it would be a flat trillion; Corporate made it three, because they could. Four Base Bots and a crew the company said it didn't need dug through every one of them.";
     $("fdWonStats").innerHTML = [["Attempts", F.att], ["Game hours", F.gameH.toFixed(1)], ["Real time", fmtTime(real)], ["Layers dug", fmt(layers)], ["Base Boost levels", lv], ["Top crew star", Math.max(...crew.map(t => t.star)) + "★"], ["Suction research", S.research.lvl.suction || 0], ["Promotions", (S.office && S.office.promos) || 0]].map(([k, v]) => `<div><b>${v}</b><span>${k}</span></div>`).join("");
   }
-  for (const k of ["dig", "res", "guard"]) { const el = $("fdLv-" + k); if (el) el.textContent = k === "guard" ? `level ${F.lv.guard} of ${FDC.guardMax} · trips can cut each heal by up to the boss number +${F.lv.guard}%` : `level ${F.lv[k]} · ×${(1 + FDC.boostPer * F.lv[k]).toFixed(2)}`; const wi = $("fdW-" + k); if (wi && document.activeElement !== wi) wi.value = F.auto.w[k]; }
-  const ac = $("fdAutoStart"); if (ac) ac.checked = !!F.auto.start;
+  for (const k of ["dig", "res", "guard"]) { const el = $("fdLv-" + k); if (el) el.textContent = k === "guard" ? `level ${F.lv.guard} of ${FDC.guardMax} · trips can cut each heal by up to the boss number +${F.lv.guard}%` : `level ${F.lv[k]} · ×${(1 + FDC.boostPer * F.lv[k]).toFixed(2)}`; }
+  { const w = fdAP().w, el = $("fdWNow"); if (el) el.textContent = `weights dig ${w.dig}, research ${w.res}, heal guard ${w.guard} (change them in Autoplay setup)`; }
   { const run = F.state === "dig" && A ? Object.assign({ guard: 0 }, A.tmp) : { dig: 0, res: 0, guard: 0 }, names = { dig: "Dig speed", res: "Research" }, pc = (n) => `+${Math.round(n * FDC.boostPer * 100)}%`;
     const lvAll = ["dig", "res", "guard"].reduce((a, k) => a + (F.lv[k] || 0) + (run[k] || 0), 0);
     $("fdBoosts").innerHTML = `<thead><tr><th>Boost</th><th>Base Boost levels</th><th>This run</th><th>Total</th></tr></thead><tbody>` +
@@ -9817,11 +9824,12 @@ document.addEventListener("click", (e) => { if (e.target && e.target.id === "cre
 document.addEventListener("change", (e) => { if (e.target && e.target.matches && e.target.matches("[data-fdsw]")) { try { localStorage.setItem("siftshift-fd", e.target.checked ? "1" : "0"); } catch (x) {} try { officeRender(); } catch (x) { try { renderOffice(); } catch (y) {} } } });
 document.addEventListener("input", (e) => {
   if (!S || !S.fd) return; const id = e.target.id || "";
-  if (id.startsWith("fdW-")) { const v = parseFloat(e.target.value); S.fd.auto.w[id.slice(4)] = isFinite(v) && v >= 0 ? v : 0; }
-  if (id === "fdAutoStart") S.fd.auto.start = e.target.checked;
+  if (id.startsWith("apFdW-")) { const v = parseFloat(e.target.value); fdAP().w[id.slice(6)] = isFinite(v) && v >= 0 ? v : 0; e.target.value = fdAP().w[id.slice(6)]; }
+  if (id === "apFdStart") fdAP().start = e.target.checked;
 });
 /*FD_END*/
 function frame(now) {
+  { const fb = document.getElementById("fdBox"), on = !!(fb && !fb.hidden && S && S.fd); if (document.body.classList.contains("fd-screen") !== on) document.body.classList.toggle("fd-screen", on); }   // Dec 12 (James): the Final Dig hides the status column
   if (bgAway) { last = now; requestAnimationFrame(frame); return; }   // Nov 26: in the background on a phone: nothing runs; the time away is credited on return
   // Nov 28: frame-rate cap (Menu → Frame rate): skip this screen refresh if the last frame was too recent; the next one makes up the time
   if (fpsCap && now - lastDrawT < 1000 / fpsCap - 3) { requestAnimationFrame(frame); return; }
@@ -12244,8 +12252,11 @@ setInterval(() => { try { steadyTables(); } catch (e) {} }, 500);
 addEventListener("resize", () => { TBL_W.clear(); for (const t of document.querySelectorAll("table[data-fx]")) unsteady(t); });
 // Nov 27 (testing): autoplay's Office: open rooms with any keys, one piece in every open room, then the cheapest piece
 // until the points run out, then start the next run
+// Dec 12 (James): with nothing left to buy in the Office and the Corner Office open, autoplay goes on into the Final Dig
+const officeAllMax = (O = officeS()) => ROOMS.every(r => r.soon || (roomOpen(r.id) && r.pieces.every(p => (O.furn[p.key] || 0) >= p.tiers.length)));
 function autoOffice() {
   const O = officeS(); if (!O || !O.between || !autoplay || autoOffice.busy) return;
+  if (!S.fd && fdUnlocked() && officeAllMax(O)) { logEv("fd_auto", { promo: O.promos, pts: Math.floor(O.pts || 0) }); toast("Everything in the Office is bought and the Corner Office is open: autoplay is going on into the Final Dig."); fdEnter(); return; }
   { const m = AP("office"); if (m === "suggest") { sbAuto(O); return; } if (m === "list") { prioAuto(O); return; } if (m !== "cheap") return; }   // Adric: the priority list, and the Suggestion Box (admin)
   autoOffice.busy = true;
   try {
@@ -12398,7 +12409,7 @@ function hallFloorHTML(O) {
   return `<div class="of-floor of-hall"><div class="of-tag${here ? " here" : ""}" title="Floor 5, the hallway${here ? ": your desk is on this floor" : ""}">5${here ? "<small>desk</small>" : ""}</div>${doors}${co}</div>`;
 }
 function hallSideHTML(k) {
-  if (k === "corner") return `<h3>Corner Office <small>Floor 5, the end of the hallway</small></h3>${S.fd ? `<p>The Final Dig is under way: ${S.fd.state === "won" ? "won" : `attempt ${S.fd.att}${S.fd.state === "dig" ? "" : " done"}`}.</p><p><button class="btn" type="button" data-fd="back">Back to the Final Dig</button></p>` : fdUnlocked() ? `<p>The door is open. Somewhere under this site is whatever Corporate buried: three trillion layers down, because they could.</p><p><button class="btn" type="button" data-fd="open">Open the Corner Office: start the Final Dig</button></p><p class="note">Test build. Going in resets everything but the Office: contract strength, research, achievements and crew stars. Your banked promotion points come with you as Base Boost Points (1 for every ${FDC.chargePer}, rounded up). Keep a save code from before.</p>` : `<p class="note">Sealed. Whatever Corporate buried is behind this door, and it won't open until the hallway is complete${fdOn() ? `, and a full run has been played with all five doors open` : ""}.</p>${fdOn() ? "" : `<p><label class="chk"><input type="checkbox" data-fdsw> Final Dig (test switch; also in Stats → Admin)</label></p>`}`}${(() => { const O = officeS(), full = doorTier("turbo") >= DOORS.turbo.tiers; return full ? `<p><b>Final Dig charge:</b> ${fmt(Math.floor(O.pts || 0))} promotion points banked. Every point you hold goes into the Final Dig when this door opens.</p>` : `<p class="note">Once every door is open, the promotion points you bank are kept here as the Final Dig charge.</p>`; })()}`;
+  if (k === "corner") return `<h3>Corner Office <small>Floor 5, the end of the hallway</small></h3>${S.fd ? `<p>The Final Dig is under way: ${S.fd.state === "won" ? "won" : `attempt ${S.fd.att}${S.fd.state === "dig" ? "" : " done"}`}.</p><p><button class="btn" type="button" data-fd="back">Back to the Final Dig</button></p>` : fdUnlocked() ? `<p>The door is open. Somewhere under this site is whatever Corporate buried: three trillion layers down, because they could.</p><p><button class="btn" type="button" data-fd="open">Open the Corner Office: start the Final Dig</button></p><p class="note">Going in resets everything but the Office: contract strength, research, achievements and crew stars. Your banked promotion points come with you as Base Boost Points (1 for every ${FDC.chargePer}, rounded up). Keep a save code from before.</p>` : `<p class="note">Sealed. Whatever Corporate buried is behind this door, and it won't open until the hallway is complete${fdOn() ? `, and a full run has been played with all five doors open` : ""}.</p>`}${(() => { const O = officeS(), full = doorTier("turbo") >= DOORS.turbo.tiers; return full ? `<p><b>Final Dig charge:</b> ${fmt(Math.floor(O.pts || 0))} promotion points banked. Every point you hold goes into the Final Dig when this door opens.</p>` : `<p class="note">Once every door is open, the promotion points you bank are kept here as the Final Dig charge.</p>`; })()}`;
   const h = HALL.find(x => x.id === k), d = DOORS[k], t = doorTier(k), n = hallNow(k);
   return `<h3>${h.name} <small>Floor 5, the hallway · door ${HALL.indexOf(h) + 1}</small></h3><p class="note">${h.about}</p>
     <div class="of-piece${t ? " has" : ""}"><div class="of-ph"><b>${t ? "Tier " + t + " of " + d.tiers : "Not open"}</b><span class="of-pips">${Array.from({ length: d.tiers }, (_, i) => `<i class="${i < t ? "on" : ""}"></i>`).join("")}</span></div>
