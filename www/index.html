@@ -664,6 +664,7 @@ body.rd-left .main > .savebox.alt { grid-column: 2 / -1; }
 .savebox { background: var(--panel); border: 1px solid var(--gold); border-radius: 8px; padding: 12px 14px; display: grid; gap: 8px; }
 .savehead { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .savehead h2 { margin: 0; font-family: var(--f-display); font-size: 1rem; letter-spacing: 0.04em; text-transform: uppercase; }
+#mileList .mile-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--line, #444); }
 .savebox textarea { width: 100%; font-family: var(--f-mono); font-size: 0.72rem; background: var(--panel-2); color: var(--fg); border: 1px solid var(--line); border-radius: 4px; padding: 8px; word-break: break-all; }
 #saveMsg.err { color: var(--warn); }
 /* title screen */
@@ -1125,10 +1126,12 @@ table.kvt td.n { text-align: left; }
   <section class="savebox" id="saveBox" hidden aria-labelledby="saveTitle">
     <div class="savehead"><h2 id="saveTitle">Save code</h2><button class="btn" id="saveClose">Close</button></div>
     <p class="note" id="saveNote"></p>
+    <div id="mileWrap" hidden><h3 style="margin:6px 0">Milestone saves for this slot</h3><div id="mileList" class="note"></div></div>
     <textarea id="saveText" rows="5" spellcheck="false" aria-label="Save code"></textarea>
     <div class="foot-btns">
       <button class="btn" id="saveCopy">Copy code</button>
       <button class="btn" id="saveApply" hidden>Load this code</button>
+      <label class="btn" id="saveFileBtn" hidden>Load from a file…<input type="file" id="saveFile" accept=".txt,.json,text/plain" hidden></label>
     </div>
     <p class="note" id="saveMsg" role="status"></p>
   </section>
@@ -1807,7 +1810,7 @@ const AUTO_OPTS = {
   pdays:     { label: "Personal days", info: "Personal days come one per contract once the Meaner Gleaner unlocks: triple spill and charge, no cap, but they start over at each promotion. With breaks: whenever autoplay takes time off (unseen or on screen), it plays up to this many personal days first, then jumps over to the banked vacation runs; any left over wait for the next break (and are lost at promotion). Unseen breaks pause the main game while each run plays out, so a big number there means a longer pause. Has no effect if Meaner Gleaner breaks are left to you.", opts: [["b1", "With breaks: up to 1 personal day first, then vacation"], ["b2", "With breaks: up to 2 personal days first, then vacation"], ["breaks", "With breaks: up to 3 personal days first, then vacation"], ["b5", "With breaks: up to 5 personal days first, then vacation"], ["b10", "With breaks: up to 10 personal days first, then vacation"], ["b20", "With breaks: up to 20 personal days first, then vacation"], ["ball", "With breaks: all personal days first, then vacation"], ["never", "Never: leave them for me to play"]] },
   contracts: { label: "New contracts", info: "When it signs a new contract (a fresh start with permanent bonuses). It signs immediately, mid-map: it does not wait for the current map to finish.", opts: [["auto", "When the main dig slows: opening map +10%, then tighter each map (5, 8, 11 points…)"], ["asap", "Immediately, as soon as one is available"], ["never", "Never: you sign them"]] },
   promote:   { label: "Promotions (testing)", info: "Whether autoplay takes a promotion for you once this run's contract cap is reached (25 the first time, then 5 more each promotion). The run waits in the Office until you start the next one. Off by default. Overtime: maps dug past the cap add promotion points (+7% at 10 maps, +11% at 20, up to +25% at about 112), so the later choices keep digging first.", opts: [["manual", "Never: I'll promote myself in the Office"], ["asap", "As soon as one is available"], ["ot20", "After 20 maps of overtime (about +11%)"], ["ot50", "After 50 maps of overtime (about +18%)"], ["otmax", "At full overtime (+25%)"]] },
-  office:    { label: "Office between runs (testing)", info: "What autoplay does in the Office after a promotion. Buy cheapest: uses any room keys first (lowest floor first), then buys one piece in every open room that has none, then keeps buying the cheapest piece anywhere until the points run out, and starts the next run. If a room's first piece can't be afforded yet, it saves the points for it and starts the run.", opts: [["manual", "Leave it to me: the Office waits for me"], ["list", "Buy from my priority list (set it in the Office); a room key waits for me"], ["cheap", "Buy cheapest: open rooms, one piece in each, then cheapest; then start the next run"], ["suggest", "Buy what the Suggestion Box suggests (admin, testing): carries on, and only waits before a rebuild"]] },
+  office:    { label: "Office between runs (testing)", info: "What autoplay does in the Office after a promotion. Buy cheapest: uses any room keys first (lowest floor first), then buys one piece in every open room that has none, then keeps buying the cheapest piece anywhere until the points run out, and starts the next run. If a room's first piece can't be afforded yet, it saves the points for it and starts the run.", opts: [["manual", "Leave it to me: the Office waits for me"], ["list", "Buy from my priority list (set it in the Office); a room key waits for me"], ["cheap", "Buy cheapest: open rooms, one piece in each, then cheapest; then start the next run"], ["jbcheap", "Job boards first, then cheapest: a key opens a Job board whenever one can open, otherwise as Buy cheapest"], ["suggest", "Buy what the Suggestion Box suggests (admin, testing): carries on, and only waits before a rebuild"]] },
 };
 const ADMIN_AP = ["promote", "office"];   // Dec 5: the testing-only autoplay settings live in Stats → Admin
 const autoDefaults = () => ({ mg: "manual", mgAt: "n1", pdays: "breaks", canFirst: false, brain: "planner", style: "balanced", glean: "busy", layout: "type", hiring: "priced", rakes: "best", research: "lowest", summary: "stop", contracts: "auto", promote: "manual", office: "manual" });
@@ -2034,6 +2037,7 @@ let mileEvery = 0; try { mileEvery = +(localStorage.getItem("siftshift-milestone
 function milestoneSave(doneAt, end) {
   const done = doneAt != null ? doneAt : contractsSigned(); if (!mileEvery || (!end && done % mileEvery)) return;
   if (!end && BAL.contractCap && done >= promoAt()) return;   // the cap contract's save is made at promotion
+  try { mileKeep(`slot${curSlot}-${supSlug()}-p${logPromo()}-after-c${done}.txt`, { slot: curSlot, sup: supName(), promo: logPromo(), after: done, end: !!end }, makeCode()); } catch (e) {}   // Dec 13: the in-game copy that Load lists
   if (desk) {   // the Windows player: no download prompt, the code goes straight into the saves folder as a text file
     try { const name = `slot${curSlot}-${supSlug()}-p${logPromo()}-after-c${done}.txt`; const ok = desk.saveText ? desk.saveText(name, makeCode()) : desk.write(9000 + done, { milestone: true, slot: curSlot, after: done, code: makeCode() });
       if (ok !== false) toast(`Milestone save: contract ${done} done. It's in the saves folder (Menu → Open saves folder).`); } catch (e) {}
@@ -10195,15 +10199,35 @@ function wireSaveCodes() {
     setPaused(true); save();
     title.textContent = "Save code";
     note.textContent = `Game paused. This code holds the whole game: map ${S.map}, all tools, upgrades, research and the Office. The test log isn't in it: that's in the day's log files (Stats tab). Keep the code somewhere safe, then use Load to restore it.`;
-    ta.value = makeCode(); ta.readOnly = true; copy.hidden = false; apply.hidden = true; say("");
+    ta.value = makeCode(); ta.readOnly = true; copy.hidden = false; apply.hidden = true; say(""); document.getElementById("mileWrap").hidden = true; document.getElementById("saveFileBtn").hidden = true;
     box.hidden = false; ta.focus(); ta.select();
   });
   document.getElementById("loadBtn").addEventListener("click", () => {
     setPaused(true);
     title.textContent = "Load a save";
-    note.textContent = "Game paused. Paste a save code below and load it. Your current progress is replaced, so save first if you want to keep it.";
-    ta.value = ""; ta.readOnly = false; copy.hidden = true; apply.hidden = false; say("");
-    box.hidden = false; ta.focus();
+    note.textContent = "Game paused. Pick a milestone save, paste a save code below, or load a save file. Your current progress is replaced, so save first if you want to keep it.";
+    ta.value = ""; ta.readOnly = false; copy.hidden = true; apply.hidden = false; fileBtn.hidden = false; say("");
+    box.hidden = false; showMiles();
+  });
+  // Dec 13 (James): the milestone saves this slot has kept, newest first; click Load twice to load one
+  const mileWrap = document.getElementById("mileWrap"), mileListEl = document.getElementById("mileList"), fileBtn = document.getElementById("saveFileBtn");
+  let mileRows = [];
+  async function showMiles() {
+    mileRows = await mileList(curSlot);
+    mileWrap.hidden = false;
+    mileListEl.innerHTML = mileRows.length ? mileRows.map((m, i) => `<div class="mile-row"><span>${m.sup || "?"} · p${m.promo} · ${m.end ? `end of the promotion (contract ${m.after}, into the Office)` : `after contract ${m.after}`} · <span class="sub">${(m.at || "").slice(0, 16).replace("T", " ")} UTC</span></span> <button class="btn" type="button" data-mile="${i}">Load</button></div>`).join("")
+      : `None kept yet. Milestone saves are made when the milestone setting is on (Stats → Admin); this slot keeps its newest 5 plus the end of the last promotion.`;
+  }
+  mileListEl.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-mile]"); if (!b) return; const m = mileRows[+b.dataset.mile]; if (!m) return;
+    if (!b.dataset.armed) { mileListEl.querySelectorAll("[data-armed]").forEach(x => { delete x.dataset.armed; x.textContent = "Load"; }); b.dataset.armed = "1"; b.textContent = "Click again to replace this game"; return; }
+    try { const obj = readCode(m.code); applyLoaded(obj); say(`Loaded ${m.sup} p${m.promo} ${m.end ? "end of promotion" : "after contract " + m.after}: map ${S.map}. The game is paused; press Resume to continue.`); toast(`Milestone loaded: map ${S.map}. Paused.`); showMiles(); }
+    catch (err) { say(err.message, true); }
+  });
+  document.getElementById("saveFile").addEventListener("change", async (e) => {
+    const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return;
+    try { const txt = await f.text(); ta.value = txt; const obj = readCode(txt); applyLoaded(obj); say(`Loaded ${f.name}: map ${S.map}. The game is paused; press Resume to continue.`); toast(`Save file loaded: map ${S.map}. Paused.`); }
+    catch (err) { say(err.message, true); }
   });
   copy.addEventListener("click", () => {
     const txt = ta.value;
@@ -12257,12 +12281,13 @@ const officeAllMax = (O = officeS()) => ROOMS.every(r => r.soon || (roomOpen(r.i
 function autoOffice() {
   const O = officeS(); if (!O || !O.between || !autoplay || autoOffice.busy) return;
   if (!S.fd && fdUnlocked() && officeAllMax(O)) { logEv("fd_auto", { promo: O.promos, pts: Math.floor(O.pts || 0) }); toast("Everything in the Office is bought and the Corner Office is open: autoplay is going on into the Final Dig."); fdEnter(); return; }
-  { const m = AP("office"); if (m === "suggest") { sbAuto(O); return; } if (m === "list") { prioAuto(O); return; } if (m !== "cheap") return; }   // Adric: the priority list, and the Suggestion Box (admin)
+  { const m = AP("office"); if (m === "suggest") { sbAuto(O); return; } if (m === "list") { prioAuto(O); return; } if (m !== "cheap" && m !== "jbcheap") return; }   // Adric: the priority list, and the Suggestion Box (admin)
   autoOffice.busy = true;
   try {
     while (keysLeft(O) > 0) {   // V11.2 fallback: lowest floor first, its regular rooms before its Job board (a Job board only once both rooms beside it are open, unless nothing else can open)
       const can = ROOMS.filter(r => towerOk(r, O)), regOpen = (f) => ROOMS.filter(x => x.floor === f && !x.jb && !x.soon).every(x => O.opened[x.id]);
-      const pick = can.filter(r => !r.jb || regOpen(r.floor)).sort((a, b) => a.floor - b.floor || (a.jb ? 1 : 0) - (b.jb ? 1 : 0))[0] || can.sort((a, b) => a.floor - b.floor)[0];
+      const jbFirst = AP("office") === "jbcheap" ? can.filter(r => r.jb).sort((a, b) => a.floor - b.floor)[0] : null;   // Dec 13 (James): the middle-ground tester
+      const pick = jbFirst || can.filter(r => !r.jb || regOpen(r.floor)).sort((a, b) => a.floor - b.floor || (a.jb ? 1 : 0) - (b.jb ? 1 : 0))[0] || can.sort((a, b) => a.floor - b.floor)[0];
       if (!pick) break; O.opened[pick.id] = 1; O.v++; logEv("office", { what: "key " + pick.id, auto: 1 });
     }
     creditFloors(O);
@@ -12584,7 +12609,7 @@ function logFlush() {
 // ---- browser storage (IndexedDB): the fallback when there's no Windows player to write files ----
 let idbP = null, idbChain = Promise.resolve();
 function idbOpen() {
-  if (!idbP) idbP = new Promise((res) => { try { const r = indexedDB.open("siftshift-logs", 1); r.onupgradeneeded = () => r.result.createObjectStore("days"); r.onsuccess = () => res(r.result); r.onerror = () => res(null); } catch (e) { res(null); } });
+  if (!idbP) idbP = new Promise((res) => { try { const r = indexedDB.open("siftshift-logs", 2); r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains("days")) d.createObjectStore("days"); if (!d.objectStoreNames.contains("miles")) d.createObjectStore("miles"); }; r.onsuccess = () => res(r.result); r.onerror = () => res(null); } catch (e) { res(null); } });
   return idbP;
 }
 function idbAppend(name, text) {
@@ -12593,6 +12618,19 @@ function idbAppend(name, text) {
       g.onsuccess = () => st.put((g.result || "") + text, name); tx.oncomplete = () => res(); tx.onerror = () => res(); tx.onabort = () => res(); } catch (e) { res(); } }); });
   return idbChain;
 }
+// Dec 13 (James): milestone saves are also kept in the game itself, on every platform, so Load can list them.
+// Per slot: the 5 newest contract milestones, plus the newest promotion-end save (the one that takes you into the Office).
+function mileKeep(name, info, code) {
+  idbChain = idbChain.then(async () => { const db = await idbOpen(); if (!db) return;
+    await new Promise((res) => { try { const tx = db.transaction("miles", "readwrite"), st = tx.objectStore("miles");
+      st.put(Object.assign({ name, at: new Date().toISOString(), seq: Date.now() * 1000 + (mileKeep.n = ((mileKeep.n || 0) + 1) % 1000), code }, info), name);
+      const g = st.getAll(); g.onsuccess = () => { const mine = (g.result || []).filter(m => m.slot === info.slot).sort((a, b) => (b.seq || 0) - (a.seq || 0));
+        const ends = mine.filter(m => m.end), cons = mine.filter(m => !m.end);
+        for (const m of [...ends.slice(1), ...cons.slice(5)]) st.delete(m.name); };
+      tx.oncomplete = () => res(); tx.onerror = () => res(); tx.onabort = () => res(); } catch (e) { res(); } }); });
+  return idbChain;
+}
+async function mileList(slot) { await idbChain; const db = await idbOpen(); if (!db) return []; return new Promise((res) => { try { const r = db.transaction("miles").objectStore("miles").getAll(); r.onsuccess = () => res((r.result || []).filter(m => slot == null || m.slot === slot).sort((a, b) => (b.seq || 0) - (a.seq || 0))); r.onerror = () => res([]); } catch (e) { res([]); } }); }
 async function idbList() { await idbChain; const db = await idbOpen(); if (!db) return []; return new Promise((res) => { try { const r = db.transaction("days").objectStore("days").getAllKeys(); r.onsuccess = () => res(r.result || []); r.onerror = () => res([]); } catch (e) { res([]); } }); }
 async function idbGet(name) { await idbChain; const db = await idbOpen(); if (!db) return ""; return new Promise((res) => { try { const r = db.transaction("days").objectStore("days").get(name); r.onsuccess = () => res(r.result || ""); r.onerror = () => res(""); } catch (e) { res(""); } }); }
 // ---- what the save keeps instead of the whole map log: a few recent maps, and each contract's progress ----
