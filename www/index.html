@@ -1879,7 +1879,13 @@ function resPickFree(k) {   // a newly built tower starts on a track no other to
   if (used.has(T[k].focus)) { const f = RESEARCH.find(r => !used.has(r.id)); if (f) T[k].focus = f.id; }
 }
 // Dec 15 (James): every action a player would have to click, counted by kind for this promotion's run (logged with each contract and at promotion)
-function CLICK(cat, n = 1) { try { if (!S) return; const c = S.clicks || (S.clicks = {}); c[cat] = (c[cat] || 0) + n; } catch (e) {} }
+// The automation schedule (Dec 15): which kinds of click the player version would have automated, and from when. Built up promotion by promotion
+// from the clean run's numbers; autoplay still plays everything in tests, but the logs split each promotion's clicks into automated and still manual.
+// Each entry: [kind, promotion it's automated from, contract within that promotion (0 = from the start)]
+const AUTO_SCHED = [];
+function automatedNow(cat) { try { const p = (S.office && S.office.promos) || 0, c = S.contract ? S.contract.n : 0;
+  return AUTO_SCHED.some(([k, fp, fc]) => k === cat && (p > fp || (p === fp && c >= (fc || 0)))); } catch (e) { return false; } }
+function CLICK(cat, n = 1) { try { if (!S) return; const auto = automatedNow(cat), c = auto ? (S.clicksAuto || (S.clicksAuto = {})) : (S.clicks || (S.clicks = {})); c[cat] = (c[cat] || 0) + n; } catch (e) {} }
 const clickCat = (name) => /^Hire /.test(name) ? "hire" : /^Fused /.test(name) ? "fuse" : /^Add (row|column)/.test(name) ? "board" : /research tower|Tower annex/i.test(name) ? "towers" : "shop";
 function setResFocus(k, id) {   // point tower k at a track; if another built tower is on it, they swap
   const T = S.research.towers, other = T.findIndex((t, j) => j !== k && t.built && t.focus === id);
@@ -2019,7 +2025,7 @@ function signContract() {
   S = Object.assign(newState(), keep); S.mapStart = S.gameTime; projMarks = [];   // a signed contract leaves its map unfinished: no samples from it
   freshRun(); officeRunStart(); pigSave(endCash);
   { const O = officeS(); O.best = Math.max(O.best, S.contract.n); if (BAL.contractCap && S.contract.n === promoAt() - 1) setTimeout(() => toast(`Contract ${promoAt()} is this run's cap and its last: it doesn't sign. Reach map ${contractMapNow()} to complete it, then promote in the Office.`), 4000); }
-  logEv("contract", { done: sum.n, map: sum.map, len: sum.len, gain: +gain.toFixed(4), mult: +S.contract.dustMult.toPrecision(6), ach: achCount(), gspd: +achSpeed().toFixed(3), clicks: Object.assign({}, S.clicks || {}), tgt: S.target ? tgtLabel(tgtRowFor(sum.n)) : "" });   // the mix the finished contract was played with
+  logEv("contract", { done: sum.n, map: sum.map, len: sum.len, gain: +gain.toFixed(4), mult: +S.contract.dustMult.toPrecision(6), ach: achCount(), gspd: +achSpeed().toFixed(3), clicks: Object.assign({}, S.clicks || {}), clicksAuto: Object.assign({}, S.clicksAuto || {}), tgt: S.target ? tgtLabel(tgtRowFor(sum.n)) : "" });   // the mix the finished contract was played with
   showContractSummary(sum);
   report("start"); lotReport();
   gagAdvance();
@@ -11701,7 +11707,7 @@ function promote() {
   { const L = {}; for (const t of S.tools) if (t.base >= 0 && !isG(t)) L[t.type] = Math.max(L[t.type] || 0, t.star || 1); O.lastStars = L; }   // door 4 reads these: each type's highest star
   O.lastRoster = [0, 1, 2, 3].map(b => S.tools.filter(t => t.base === b && !isG(t)).map(t => t.type));   // Dec 11: the Final Dig's Base Bots are each base's crew at the end of the last full run
   try { milestoneSave(c, true); } catch (e) {}   // Nov 28: the run's end, overtime included, as the cap contract's milestone save
-  logEv("promo", { done: c, houses: h, hNat: hn, hBrick: hb, pts: got, overtime: overtimeMaps(), promo: O.promos + 1, ach: achCount(), gspd: +achSpeed().toFixed(3), clicks: Object.assign({}, S.clicks || {}) }); S.clicks = {};
+  logEv("promo", { done: c, houses: h, hNat: hn, hBrick: hb, pts: got, overtime: overtimeMaps(), promo: O.promos + 1, ach: achCount(), gspd: +achSpeed().toFixed(3), clicks: Object.assign({}, S.clicks || {}), clicksAuto: Object.assign({}, S.clicksAuto || {}), sched: AUTO_SCHED.map(a => a.join(":")) }); S.clicks = {}; S.clicksAuto = {};
   { const L = lifeO(); L.res = (L.res || 0) + resLevels(); L.fused = (L.fused || 0) + (S.fused || 0); }   // K9: lifetime research levels and fusions
   try { const sg = sbReview(got, c, O.sug); O.sug = sg; if (sg) logEv("suggest", { review: 1, promo: sg.promo, keys: sg.keys, buys: sg.buys.map(b => b.key + "#" + b.tier + ":" + b.h), saved: sg.saved, tidy: sg.tidy || undefined, pred: sg.pred, cut: sg.cut, base: sg.base, rebuild: sg.rebuild.gain, probs: sg.probs.map(p => p.title), check: sg.check || null }); } catch (e) { O.sug = { err: String(e && e.message || e), promo: O.promos + 1 }; }   // Adric: the Suggestion Box reviews the run that just ended
   O.pts += got; O.promos++; O.best = Math.max(O.best, c); O.respecs = 0; O.v++;
