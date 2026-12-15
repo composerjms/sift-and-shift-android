@@ -2020,7 +2020,7 @@ function signContract() {
   const keep = {
     contract: { n: c.n + 1, dustMult: c.dustMult * gain, resAt: resSum(), pulledAt: (S.research && S.research.pulled) || 0, playAt: S.playTime || 0,
       history: [...(c.history || []), { map: S.map, gain: +gain.toFixed(3), at: Math.round(S.gameTime), sum }] },
-    playTime: S.playTime, playSince: S.playSince, log: S.log, sbRows: S.sbRows, view: S.view, labReserve: S.labReserve, target: S.target, auto: S.auto, research: S.research, fieldLog: S.fieldLog, personalLog: S.personalLog, dpsN: S.dpsN, gameTime: S.gameTime, ramble: S.ramble, seen: S.seen, chatter: S.chatter, snubCount: S.snubCount, chatRecent: S.chatRecent, ach: S.ach, spillLog: S.spillLog, projAcc: S.projAcc, projShape: S.projShape, projV: S.projV, signSeed: S.signSeed, firsts: S.firsts, gagCaught: S.gagCaught, runId: S.runId, offBank: S.offBank, sup: S.sup, branchOf: S.branchOf, prog: S.prog, logMoved: S.logMoved, bricks: S.bricks, bricksSpent: S.bricksSpent, brickHouses: S.brickHouses, mg: S.mg, tt: S.tt, storyMax: S.storyMax, storyDone: S.storyDone, office: S.office,
+    playTime: S.playTime, playSince: S.playSince, log: S.log, sbRows: S.sbRows, view: S.view, labReserve: S.labReserve, target: S.target, auto: S.auto, research: S.research, fieldLog: S.fieldLog, personalLog: S.personalLog, dpsN: S.dpsN, gameTime: S.gameTime, ramble: S.ramble, seen: S.seen, chatter: S.chatter, snubCount: S.snubCount, chatRecent: S.chatRecent, ach: S.ach, spillLog: S.spillLog, projAcc: S.projAcc, projShape: S.projShape, projV: S.projV, signSeed: S.signSeed, firsts: S.firsts, gagCaught: S.gagCaught, runId: S.runId, offBank: S.offBank, sup: S.sup, branchOf: S.branchOf, clicks: S.clicks || {}, clicksAuto: S.clicksAuto || {}, prog: S.prog, logMoved: S.logMoved, bricks: S.bricks, bricksSpent: S.bricksSpent, brickHouses: S.brickHouses, mg: S.mg, tt: S.tt, storyMax: S.storyMax, storyDone: S.storyDone, office: S.office,
   };
   S = Object.assign(newState(), keep); S.mapStart = S.gameTime; projMarks = [];   // a signed contract leaves its map unfinished: no samples from it
   freshRun(); officeRunStart(); pigSave(endCash);
@@ -10068,7 +10068,7 @@ function ttStart(id, auto) {
   const deep = (x) => x == null ? x : JSON.parse(JSON.stringify(x));
   S = Object.assign(newState(), { contract: deep(TTSNAP.contract), research: deep(TTSNAP.research), auto: TTSNAP.auto, target: TTSNAP.target, gameTime: TTSNAP.gameTime, playTime: TTSNAP.playTime,
     playSince: TTSNAP.playSince, sbRows: TTSNAP.sbRows, view: TTSNAP.view, mg: deep(TTSNAP.mg), ach: deep(TTSNAP.ach), tt: deep(TTSNAP.tt), office: TTSNAP.office, runId: TTSNAP.runId, sup: TTSNAP.sup, logMoved: 1, storyMax: TTSNAP.storyMax, storyDone: TTSNAP.storyDone, bricks: TTSNAP.bricks, brickHouses: TTSNAP.brickHouses,
-    log: [], fieldLog: TTSNAP.fieldLog, personalLog: TTSNAP.personalLog, chatRecent: TTSNAP.chatRecent, seen: TTSNAP.seen, firsts: [], gagCaught: 1 });   // the main game's reports stay on view (nothing is added during a trial)
+    log: [], fieldLog: TTSNAP.fieldLog, personalLog: TTSNAP.personalLog, chatRecent: TTSNAP.chatRecent, seen: TTSNAP.seen, firsts: [], gagCaught: 1, clicks: deep(TTSNAP.clicks) || {}, clicksAuto: deep(TTSNAP.clicksAuto) || {} });   // Dec 15: clicks in a trial count toward the promotion   // the main game's reports stay on view (nothing is added during a trial)
   S.trial = { id, start: S.gameTime, auto: !!auto, goal, reached: 0 };
   logEv("trial", { start: id, goal: tiersOf(id)[goal - 1], auto: !!auto }); CLICK("trial");
   S.mapStart = S.gameTime;
@@ -10084,6 +10084,7 @@ function ttEnd(why) {
   logEv("trial", { end: T.id, why, tier: reached, best: ttBest(T.id), secs: Math.round(took) });
   const st = TTSNAP; TTSNAP = null;
   const r = st.tt; r.far = r.far || {}; r.far[T.id] = Math.max(r.far[T.id] || 0, mapNow); r.log = (r.log || []).concat([{ id: T.id, c: (st.contract.n || 0) + 1, map: mapNow, tier: reached, secs: Math.round(took), why }]).slice(-200);
+  st.clicks = S.clicks || {}; st.clicksAuto = S.clicksAuto || {};   // Dec 15: keep the trial's clicks
   S = sanitize(JSON.parse(JSON.stringify(st)));
   applyBoardSize(S.W || 10, S.H || 10, true);
   for (let b = 0; b < S.bases; b++) addGleaner(b);
