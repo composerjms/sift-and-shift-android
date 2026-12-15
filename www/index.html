@@ -1878,8 +1878,12 @@ function resPickFree(k) {   // a newly built tower starts on a track no other to
   const T = S.research.towers, used = new Set(T.filter((t, j) => j !== k && t.built).map(t => t.focus));
   if (used.has(T[k].focus)) { const f = RESEARCH.find(r => !used.has(r.id)); if (f) T[k].focus = f.id; }
 }
+// Dec 15 (James): every action a player would have to click, counted by kind for this promotion's run (logged with each contract and at promotion)
+function CLICK(cat, n = 1) { try { if (!S) return; const c = S.clicks || (S.clicks = {}); c[cat] = (c[cat] || 0) + n; } catch (e) {} }
+const clickCat = (name) => /^Hire /.test(name) ? "hire" : /^Fused /.test(name) ? "fuse" : /^Add (row|column)/.test(name) ? "board" : /research tower|Tower annex/i.test(name) ? "towers" : "shop";
 function setResFocus(k, id) {   // point tower k at a track; if another built tower is on it, they swap
   const T = S.research.towers, other = T.findIndex((t, j) => j !== k && t.built && t.focus === id);
+  if (T[k] && T[k].focus !== id) CLICK("research");
   if (other >= 0) T[other].focus = T[k].focus;
   T[k].focus = id;
 }
@@ -1987,6 +1991,7 @@ function freshRun() {
   resetCellTiming(); mopVer = -1; dpsKeyStr = ""; mapMaxSpill = 0;
 }
 function signContract() {
+  CLICK("contract");
   if (!contractReady()) return false;
   S.turboN = 0;   // door 5: the drills start cold each contract
   const endCash = S.money || 0;   // Dec 7: for the Piggy bank
@@ -2014,7 +2019,7 @@ function signContract() {
   S = Object.assign(newState(), keep); S.mapStart = S.gameTime; projMarks = [];   // a signed contract leaves its map unfinished: no samples from it
   freshRun(); officeRunStart(); pigSave(endCash);
   { const O = officeS(); O.best = Math.max(O.best, S.contract.n); if (BAL.contractCap && S.contract.n === promoAt() - 1) setTimeout(() => toast(`Contract ${promoAt()} is this run's cap and its last: it doesn't sign. Reach map ${contractMapNow()} to complete it, then promote in the Office.`), 4000); }
-  logEv("contract", { done: sum.n, map: sum.map, len: sum.len, gain: +gain.toFixed(4), mult: +S.contract.dustMult.toPrecision(6), ach: achCount(), gspd: +achSpeed().toFixed(3), tgt: S.target ? tgtLabel(tgtRowFor(sum.n)) : "" });   // the mix the finished contract was played with
+  logEv("contract", { done: sum.n, map: sum.map, len: sum.len, gain: +gain.toFixed(4), mult: +S.contract.dustMult.toPrecision(6), ach: achCount(), gspd: +achSpeed().toFixed(3), clicks: Object.assign({}, S.clicks || {}), tgt: S.target ? tgtLabel(tgtRowFor(sum.n)) : "" });   // the mix the finished contract was played with
   showContractSummary(sum);
   report("start"); lotReport();
   gagAdvance();
@@ -3960,6 +3965,7 @@ function buyGroup(name, cost) {   // v9: the everyday buys go into the map's lin
 function recordBuy(name) { const cost = Math.round(lastSpent * 100) / 100, g = buyGroup(name, cost);
   if (g) { const t = mapSpend[g] = mapSpend[g] || { n: 0, cost: 0 }; t.n++; t.cost += cost; }
   else logEv("buy", { what: name, cost, by: apNow ? "auto" : userAct ? "you" : autoplay ? "auto" : "game" });
+  if ((apNow || userAct || autoplay) && g !== "free") CLICK(g === "moves" ? "layout" : g === "parts" ? "parts" : g ? "shop" : clickCat(String(name)));
   lastSpent = 0; mapBuys.push(name); if (!/^moved |^[A-Z]+\d+ |^mop-up crew|^Fused /.test(name)) firstTime(name); }
 function pct(a, k) { let tot = 0; for (const x in a) tot += a[x]; return tot ? Math.round((a[k] || 0) / tot * 100) : 0; }
 function logMap(time) {
@@ -4712,7 +4718,7 @@ function canPrestige(t) {
 }
 function prestige(t) {
   if (t.base < 0 || !canPrestige(t)) return false;
-  t.star++; t.level = 1; t.xp = 0; t.points = 0; t.perkPts = 0; t.spec = {};
+  t.star++; t.level = 1; t.xp = 0; t.points = 0; t.perkPts = 0; t.spec = {}; CLICK("stars");
   for (const n of [2, 3, 5, 10, 15, 20]) if (t.star === n) firstTime(`first ${n}★ unit`);
   if ((t.type === "single" || isR(t)) && t.star === fuseNeed(t)) needCrewRebuild = true;
   boardVer++;
@@ -4725,6 +4731,7 @@ function addSpec(t, s) {
   if (s.grows && swiftLocked(t)) return false;   // V11.3: Swift comes last
   t.spec[s.id] = (t.spec[s.id] || 0) + 1;
   if (perk) t.perkPts--; else t.points--;
+  CLICK(perk ? "perks" : "spec");
   boardVer++; return true;
 }
 function statusText(t) {
@@ -7626,7 +7633,7 @@ function renderToolBox(now, force) {
     <p class="note">Click it again to close.</p>`;
   box.querySelector("#toolBoxX").onclick = () => toggleToolInfo(null);
 }
-function closeContractSummary() { const box = document.getElementById("cSum"); if (box) box.hidden = true; summaryOpen = false; GameMusic.unfeature(); }
+function closeContractSummary() { const box = document.getElementById("cSum"); if (box && !box.hidden) CLICK("summary"); if (box) box.hidden = true; summaryOpen = false; GameMusic.unfeature(); }
 function renderReadout(force) {
   { const t = performance.now(); if (!force && renderReadout.t && t - renderReadout.t < BAL.hudEvery) return; renderReadout.t = t; }
   const D = depth();
@@ -9080,7 +9087,7 @@ function startRun(pday) {   // a banked run, or a personal day (its own slot: no
   if (pday) { if (G.pdays <= 0) return false; G.pdays--; newRun(); R.pday = true; headStart(); return true; }
   if (G.bank <= 0) return false; G.bank--; newRun(); headStart(); return true;
 }
-function endRun() { if (!R || R.ended) return; R.ended = true; G.runs++; try { logEv("break", { wave: R.wave, spill: Math.round(R.earned), kills: R.kills, pday: !!R.pday, head: R.head || 0, picked: R.picked ? 1 : 0, pile: +((R.leak || 0) / Math.max(1, (R.leak || 0) + (R.kills || 0) - (R.kills0 || 0))).toFixed(3) }); } catch (e) {}
+function endRun() { if (!R || R.ended) return; R.ended = true; G.runs++; CLICK("breaks"); try { logEv("break", { wave: R.wave, spill: Math.round(R.earned), kills: R.kills, pday: !!R.pday, head: R.head || 0, picked: R.picked ? 1 : 0, pile: +((R.leak || 0) / Math.max(1, (R.leak || 0) + (R.kills || 0) - (R.kills0 || 0))).toFixed(3) }); } catch (e) {}
   G.pile = (R.leak || 0) / Math.max(1, (R.leak || 0) + (R.kills || 0) - (R.kills0 || 0));   // Dec 7: how much of this run's dirt reached the hull (a run that ends in a pile-up)
   if (R.rec && R.wave > 1) { lastRec = { snaps: R.rec.snaps, ch: R.rec.ch, best: R.wave, gt: typeof S !== "undefined" && S ? S.gameTime : 0 }; R.rec = null; } if (R.wave - 1 > G.best) G.best = R.wave - 1; G.runSpills = G.runSpills.concat(R.earned).slice(-5); }
 // how likely is it to survive this wave? Line up the dirt still coming by when it would arrive, spend the Gleaner's
@@ -10057,7 +10064,7 @@ function ttStart(id, auto) {
     playSince: TTSNAP.playSince, sbRows: TTSNAP.sbRows, view: TTSNAP.view, mg: deep(TTSNAP.mg), ach: deep(TTSNAP.ach), tt: deep(TTSNAP.tt), office: TTSNAP.office, runId: TTSNAP.runId, sup: TTSNAP.sup, logMoved: 1, storyMax: TTSNAP.storyMax, storyDone: TTSNAP.storyDone, bricks: TTSNAP.bricks, brickHouses: TTSNAP.brickHouses,
     log: [], fieldLog: TTSNAP.fieldLog, personalLog: TTSNAP.personalLog, chatRecent: TTSNAP.chatRecent, seen: TTSNAP.seen, firsts: [], gagCaught: 1 });   // the main game's reports stay on view (nothing is added during a trial)
   S.trial = { id, start: S.gameTime, auto: !!auto, goal, reached: 0 };
-  logEv("trial", { start: id, goal: tiersOf(id)[goal - 1], auto: !!auto });
+  logEv("trial", { start: id, goal: tiersOf(id)[goal - 1], auto: !!auto }); CLICK("trial");
   S.mapStart = S.gameTime;
   freshRun();
   if (T.rules.solo === "rake") { S.tools = S.tools.filter(t => isG(t)); addTool("rake"); }
@@ -11694,7 +11701,7 @@ function promote() {
   { const L = {}; for (const t of S.tools) if (t.base >= 0 && !isG(t)) L[t.type] = Math.max(L[t.type] || 0, t.star || 1); O.lastStars = L; }   // door 4 reads these: each type's highest star
   O.lastRoster = [0, 1, 2, 3].map(b => S.tools.filter(t => t.base === b && !isG(t)).map(t => t.type));   // Dec 11: the Final Dig's Base Bots are each base's crew at the end of the last full run
   try { milestoneSave(c, true); } catch (e) {}   // Nov 28: the run's end, overtime included, as the cap contract's milestone save
-  logEv("promo", { done: c, houses: h, hNat: hn, hBrick: hb, pts: got, overtime: overtimeMaps(), promo: O.promos + 1, ach: achCount(), gspd: +achSpeed().toFixed(3) });
+  logEv("promo", { done: c, houses: h, hNat: hn, hBrick: hb, pts: got, overtime: overtimeMaps(), promo: O.promos + 1, ach: achCount(), gspd: +achSpeed().toFixed(3), clicks: Object.assign({}, S.clicks || {}) }); S.clicks = {};
   { const L = lifeO(); L.res = (L.res || 0) + resLevels(); L.fused = (L.fused || 0) + (S.fused || 0); }   // K9: lifetime research levels and fusions
   try { const sg = sbReview(got, c, O.sug); O.sug = sg; if (sg) logEv("suggest", { review: 1, promo: sg.promo, keys: sg.keys, buys: sg.buys.map(b => b.key + "#" + b.tier + ":" + b.h), saved: sg.saved, tidy: sg.tidy || undefined, pred: sg.pred, cut: sg.cut, base: sg.base, rebuild: sg.rebuild.gain, probs: sg.probs.map(p => p.title), check: sg.check || null }); } catch (e) { O.sug = { err: String(e && e.message || e), promo: O.promos + 1 }; }   // Adric: the Suggestion Box reviews the run that just ended
   O.pts += got; O.promos++; O.best = Math.max(O.best, c); O.respecs = 0; O.v++;
