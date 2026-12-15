@@ -1882,7 +1882,7 @@ function resPickFree(k) {   // a newly built tower starts on a track no other to
 // The automation schedule (Dec 15): which kinds of click the player version would have automated, and from when. Built up promotion by promotion
 // from the clean run's numbers; autoplay still plays everything in tests, but the logs split each promotion's clicks into automated and still manual.
 // Each entry: [kind, promotion it's automated from, contract within that promotion (0 = from the start)]
-const AUTO_SCHED = [["spec", 0, 5], ["perks", 0, 5], ["stars", 0, 5], ["shop", 1, 0]];   // p1 run: shop was 71% of what was left. James: from the start of p1 (the Office after p0)   // p0 run (Dec 15): the crew card was 95% of p0's clicks; the crew box opens mid-p0, after contract 5
+const AUTO_SCHED = [["spec", 0, 5], ["perks", 0, 5], ["stars", 0, 5], ["shop", 1, 0], ["parts", 2, 0]];   // p2 run: parts were 44% of what was left (layout 31%, hire 18%)   // p1 run: shop was 71% of what was left. James: from the start of p1 (the Office after p0)   // p0 run (Dec 15): the crew card was 95% of p0's clicks; the crew box opens mid-p0, after contract 5
 function automatedNow(cat) { try { const p = (S.office && S.office.promos) || 0, c = S.contract ? S.contract.n : 0;
   return AUTO_SCHED.some(([k, fp, fc]) => k === cat && (p > fp || (p === fp && c >= (fc || 0)))); } catch (e) { return false; } }
 function CLICK(cat, n = 1) { try { if (!S) return; const auto = automatedNow(cat), c = auto ? (S.clicksAuto || (S.clicksAuto = {})) : (S.clicks || (S.clicks = {})); c[cat] = (c[cat] || 0) + n; if (!auto) handBook(cat); } catch (e) {} }
@@ -3993,7 +3993,7 @@ function buyGroup(name, cost) {   // v9: the everyday buys go into the map's lin
 function recordBuy(name) { const cost = Math.round(lastSpent * 100) / 100, g = buyGroup(name, cost);
   if (g) { const t = mapSpend[g] = mapSpend[g] || { n: 0, cost: 0 }; t.n++; t.cost += cost; }
   else logEv("buy", { what: name, cost, by: apNow ? "auto" : userAct ? "you" : autoplay ? "auto" : "game" });
-  if ((apNow || userAct || autoplay) && (g !== "free" || /^Fused /.test(name))) CLICK(g === "moves" ? "layout" : g === "parts" ? "parts" : g ? "shop" : clickCat(String(name)));
+  if ((apNow || userAct || autoplay) && (g !== "free" || /^Fused /.test(name))) CLICK(g === "moves" ? "layout" : g === "parts" ? "parts" : g && g !== "free" ? "shop" : clickCat(String(name)));
   lastSpent = 0; mapBuys.push(name); if (!/^moved |^[A-Z]+\d+ |^mop-up crew|^Fused /.test(name)) firstTime(name); }
 function pct(a, k) { let tot = 0; for (const x in a) tot += a[x]; return tot ? Math.round((a[k] || 0) / tot * 100) : 0; }
 function logMap(time) {
