@@ -3993,7 +3993,7 @@ function buyGroup(name, cost) {   // v9: the everyday buys go into the map's lin
 function recordBuy(name) { const cost = Math.round(lastSpent * 100) / 100, g = buyGroup(name, cost);
   if (g) { const t = mapSpend[g] = mapSpend[g] || { n: 0, cost: 0 }; t.n++; t.cost += cost; }
   else logEv("buy", { what: name, cost, by: apNow ? "auto" : userAct ? "you" : autoplay ? "auto" : "game" });
-  if ((apNow || userAct || autoplay) && g !== "free") CLICK(g === "moves" ? "layout" : g === "parts" ? "parts" : g ? "shop" : clickCat(String(name)));
+  if ((apNow || userAct || autoplay) && (g !== "free" || /^Fused /.test(name))) CLICK(g === "moves" ? "layout" : g === "parts" ? "parts" : g ? "shop" : clickCat(String(name)));
   lastSpent = 0; mapBuys.push(name); if (!/^moved |^[A-Z]+\d+ |^mop-up crew|^Fused /.test(name)) firstTime(name); }
 function pct(a, k) { let tot = 0; for (const x in a) tot += a[x]; return tot ? Math.round((a[k] || 0) / tot * 100) : 0; }
 function logMap(time) {
