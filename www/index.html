@@ -1882,7 +1882,7 @@ function resPickFree(k) {   // a newly built tower starts on a track no other to
 // The automation schedule (Dec 15): which kinds of click the player version would have automated, and from when. Built up promotion by promotion
 // from the clean run's numbers; autoplay still plays everything in tests, but the logs split each promotion's clicks into automated and still manual.
 // Each entry: [kind, promotion it's automated from, contract within that promotion (0 = from the start)]
-const AUTO_SCHED = [["spec", 0, 5], ["perks", 0, 5], ["stars", 0, 5]];   // p0 run (Dec 15): the crew card was 95% of p0's clicks; the crew box opens mid-p0, after contract 5
+const AUTO_SCHED = [["spec", 0, 5], ["perks", 0, 5], ["stars", 0, 5], ["shop", 1, 15]];   // p1 run: shop was 71% of what was left; past contract 15 it ran 500+ an hour   // p0 run (Dec 15): the crew card was 95% of p0's clicks; the crew box opens mid-p0, after contract 5
 function automatedNow(cat) { try { const p = (S.office && S.office.promos) || 0, c = S.contract ? S.contract.n : 0;
   return AUTO_SCHED.some(([k, fp, fc]) => k === cat && (p > fp || (p === fp && c >= (fc || 0)))); } catch (e) { return false; } }
 function CLICK(cat, n = 1) { try { if (!S) return; const auto = automatedNow(cat), c = auto ? (S.clicksAuto || (S.clicksAuto = {})) : (S.clicks || (S.clicks = {})); c[cat] = (c[cat] || 0) + n; if (!auto) handBook(cat); } catch (e) {} }
