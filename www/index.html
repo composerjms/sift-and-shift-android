@@ -8483,7 +8483,7 @@ function save() {
   if (!curSlot || !inGame) return;
   S.autoplayOn = autoplay;
   const st = TTSNAP || serialize();   // during a trial, the main game is what gets saved
-  store.write(curSlot, { meta: { savedAt: new Date().toISOString(), contract: (st.contract ? st.contract.n : 0) + 1, map: st.map, play: Math.round(st.playTime || 0), autoplay }, state: st });
+  store.write(curSlot, { meta: { savedAt: new Date().toISOString(), contract: (st.contract ? st.contract.n : 0) + 1, map: st.map, play: Math.round(st.playTime || 0), autoplay }, state: st, trial: TTSNAP ? ttSaveCopy() : undefined });
 }
 function sanitize(st) {
   const base = newState();
@@ -9589,7 +9589,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) { try { save(); } catch (e) {} if (bgStop) { try { GameMusic.sleep(); } catch (e) {} bgAway = true; } return; }
   if (bgAway) { bgAway = false; try { GameMusic.wake(); } catch (e) {} }
   const away = (Date.now() - lastFrameWall) / 1000;   // only time when the game wasn't running at all (a minimized desktop window keeps running)
-  if (away > 60 && inGame && S && !S.trial) { try { offlineStart(away); } catch (e) {} }
+  if (away > 60 && inGame && S) { try { offlineStart(away); } catch (e) {} }   // Dec 18: in a trial it's banked for the contract
   lastFrameWall = Date.now(); last = performance.now();
 });
 /*FD_START*/
@@ -10079,6 +10079,23 @@ const TT_BY = Object.fromEntries(TRIALS.map(t => [t.id, t]));
 const ttPlanet = () => { const tr = S && S.trial, T = tr && TT_BY[tr.id]; if (!T) return 0; return T.planets[Math.min(T.planets.length - 1, Math.max(ttBest(tr.id), tr.reached))]; };
 const viewN = () => S && S.trial ? ttPlanet() : (S && S.contract ? S.contract.n : 0);   // whose site the board shows: the contract's, or the trial tier's planet
 let TTSNAP = null;   // the contract, set aside while a trial runs
+// Dec 18 (James): a trial picks back up where it was. The save keeps the trial too (without the reports it shares with the contract).
+const TT_SHARED = ["fieldLog", "personalLog", "chatRecent", "seen", "office", "mg", "ach", "tt"];
+function ttSaveCopy() { const t = serialize(); for (const k of TT_SHARED) delete t[k]; return t; }
+function ttResume(tr) {   // just after loading the contract: step back into the trial it was saved in
+  if (!tr || !tr.trial || !TT_BY[tr.trial.id] || S.trial || S.fd) return false;
+  TTSNAP = serialize(); TTSNAP.autoplayOn = autoplay;
+  const deep = (x) => x == null ? x : JSON.parse(JSON.stringify(x));
+  const t = Object.assign({}, tr); for (const k of TT_SHARED) t[k] = k === "office" ? TTSNAP.office : k === "mg" || k === "ach" || k === "tt" ? deep(TTSNAP[k]) : TTSNAP[k];
+  S = sanitize(t);
+  applyBoardSize(S.W || 10, S.H || 10, true);
+  for (let b = 0; b < S.bases; b++) addGleaner(b);
+  ttVisuals(); ttBarSync(); needCrewRebuild = true;
+  try { buildUpgrades(); buildCrew(); updateStats(); render(); } catch (e) {}
+  logEv("trial", { resume: S.trial.id, map: S.map });
+  toast(`Tech Testing: back in ${TT_BY[S.trial.id].name}, where you left it.`);
+  return true;
+}
 const ttRec = () => { const st = TTSNAP || S; st.tt = st.tt || { v: 3, maps: Object.fromEntries(TRIALS.map(T => [T.id, tiersOf(T.id).slice()])), best: {}, time: {}, at: {}, tries: {}, tried: {}, log: [] }; return st.tt; };
 const ttBest = (id) => ((S.tt && S.tt.best) || {})[id] || 0;
 const ttB = (id) => { const k = ttBest(id); return k ? ttKit(TT_BY[id].b(k)) : 1; };   // v8 Tech Testing kit
@@ -11521,6 +11538,7 @@ function loadSlot(n) {
   if (S.fd) { if (S.office) delete S.office.between; officeBetween(false); officeBreak = false; fdOpen(); return; }   // Dec 11: a save in the Final Dig goes straight back to it (no offline bank: it keeps its own clock)
   if (S.office && S.office.between) { officeBetween(true); return; }   // v8: left between runs: back to the Office
   try { const away = (Date.now() - Date.parse(r.meta && r.meta.savedAt)) / 1000; if (away > 60 && !S.trial) offlineStart(away); } catch (e) {}   // Nov 18: banked, played back at 10×
+  try { ttResume(r.trial); } catch (e) {}   // Dec 18: the time away is banked for the contract (above); the trial picks back up
 }
 // ====================== v8 THE OFFICE (promotions) ======================
 // From contract 25 on you can take a promotion: the run starts over at contract 1, and you bank promotion points
@@ -12434,11 +12452,11 @@ function protoCheck(id, k) {
 let officeBreak = false;   // v8: between runs, the Office is open and the game waits
 function offlineStart(awaySecs) {   // Nov 18: time away goes into a bank that plays out at 10× once you're back
   if (!(awaySecs > 60)) return;
-  const rate = offlineRate(), game = awaySecs * rate * achSpeed();
-  S.offBank = (S.offBank || 0) + game;
-  logEv("offline", { away: Math.round(awaySecs), rate, game: Math.round(game), bank: Math.round(S.offBank) });
+  const rate = offlineRate(), game = awaySecs * rate * achSpeed(), B = S.trial && TTSNAP ? TTSNAP : S;   // Dec 18: during a trial it waits for the contract
+  B.offBank = (B.offBank || 0) + game; const bankNow = B.offBank;
+  logEv("offline", { away: Math.round(awaySecs), rate, game: Math.round(game), bank: Math.round(bankNow), inTrial: B !== S ? 1 : undefined });
   offSkipCards = false; offAsk();
-  toast(`Welcome back: ${fmtHMS(awaySecs)} away banked ${fmtHMS(game)} of game time (${Math.round(rate * 100)}% of the time away). It plays out at ${BAL.offlineSpeed}× until it's used up.`);
+  toast(`Welcome back: ${fmtHMS(awaySecs)} away banked ${fmtHMS(game)} of game time (${Math.round(rate * 100)}% of the time away). It plays out at ${BAL.offlineSpeed}× ${B !== S ? "once you're back on your contract" : "until it's used up"}.`);
 }
 let offSkipCards = false;   // this session's answer: play the bank straight through, skipping contract cards
 function offAsk() {   // only worth asking when autoplay would sign contracts and the cards would stop it
