@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sift &amp; Shift v1.2.1.11</title>
+<title>Sift &amp; Shift v1.2.1.12</title>
 <script>/* three.js r128, MIT license, bundled so the desktop app works offline */
 /**
  * @license
@@ -1091,7 +1091,7 @@ table.kvt td.n { text-align: left; }
 
 <div class="title-screen" id="titleScreen" role="dialog" aria-modal="true" aria-labelledby="tHead">
   <div class="title-card">
-    <h1 id="tHead">Sift &amp; Shift <span style="color:var(--gold)">v1.2.1.11</span></h1>
+    <h1 id="tHead">Sift &amp; Shift <span style="color:var(--gold)">v1.2.1.12</span></h1>
     <p class="note" id="tSub">Flatten the solar system, one layer at a time.</p>
     <div id="tBody"></div>
   </div>
@@ -1099,7 +1099,7 @@ table.kvt td.n { text-align: left; }
 <div class="wrap">
   <header class="top">
     <div class="brand">
-      <h1>Sift &amp; Shift <span style="color:var(--gold)">v1.2.1.11</span></h1>
+      <h1>Sift &amp; Shift <span style="color:var(--gold)">v1.2.1.12</span></h1>
       <span class="contract-chip" id="cChip" hidden><i id="cChipBar"></i><span id="cChipText"></span></span><span class="contract-chip promo-chip" id="pChip" hidden><i id="pChipBar"></i><span id="pChipText"></span></span>
       <span class="sub" id="subLine">The Moon · map n is n² layers deep</span>
     </div>
@@ -4959,7 +4959,7 @@ function rebalanceBases() {
 function runAutoplay() { apNow = true; try { runAutoplay0(); } finally { apNow = false; } }   // v8: purchases made here are logged as autoplay's
 function runAutoplay0() {
   handTick++; if (paceOn()) attnStep();
-  { const pm = AP("promote"), otOk = pm === "asap" || (pm === "ot20" && overtimeMaps() >= 20) || (pm === "ot50" && overtimeMaps() >= 50) || (pm === "otmax" && overtimeB() >= BAL.overtimeMax - 1e-9);   // Nov 24: or dig overtime first
+  { const pm = AP("promote"), otOk = pm === "asap" || (pm === "ot20" && overtimeDone() >= 20) || (pm === "ot50" && overtimeDone() >= 50) || (pm === "otmax" && overtimeB() >= BAL.overtimeMax - 1e-9);   // Nov 24: or dig overtime first
     if (pm && pm !== "manual" && otOk && promoReady() && !mgOpen) {
       if (summaryOpen) closeContractSummary(); promote(); return; } }   // v8: autoplay takes the promotion (testing)
   if (!S.trial && AP("mg") === "auto" && S.mg && S.mg.unlocked && S.mg.bank >= mgAtN() && !mgOpen && HAND("breaks")) mgAutoBreak();
@@ -7514,7 +7514,7 @@ function contractStatus() {
   const at = contractMapNow(), mode = AP("contracts");
   if (S.trial) return { text: `Lunch in ${fmtHMS(Math.max(0, ttLim() - (S.gameTime - S.trial.start)))}`, fill: Math.min(1, (S.gameTime - S.trial.start) / ttLim()) };
   if (atCap() && !capDone()) return { text: `Contract ${contractCap()} is this run's cap: complete it at map ${at} (map ${S.map} now), then promote or dig overtime`, fill: S.map / at };
-  if (atCap()) { const ot = overtimeMaps(); return { text: ot > 0 ? `Contract cap (${contractCap()}) · overtime: ${ot} map${ot > 1 ? "s" : ""} past ${at}, +${Math.round(overtimeB() * 100)}% promotion points · promote in the Office` : `Contract cap (${contractCap()}) reached · overtime starts after map ${at} · promote in the Office`, fill: ot > 0 ? 1 : S.map / at, go: ot > 0 }; }
+  if (atCap()) { const ot = overtimeMaps(); return { text: ot > 0 ? `Contract cap (${contractCap()}) · overtime: ${overtimeDone()} of ${otFull()} maps done, +${Math.round(overtimeB() * 100)}% promotion points · promote in the Office` : `Contract cap (${contractCap()}) reached · overtime starts after map ${at} · promote in the Office`, fill: ot > 0 ? Math.min(1, overtimeDone() / otFull()) : S.map / at, go: ot > 0 }; }
   if (!contractReady()) return S.contract.n > 0 || S.map >= at - 5 ? { text: `Contract ${S.contract.n + 2} opens at map ${at} · ${at - S.map} to go`, fill: 0 } : null;
   if (mode === "asap") return { text: `Contract ${S.contract.n + 2} ready · autoplay signs right away`, fill: 1, go: true };
   const P = contractPace(), g = Math.round(P.allow * 100), goal = (g >= 0 ? "+" : "−") + Math.abs(g);
@@ -11755,11 +11755,12 @@ document.addEventListener("change", (e) => { if (e.target && e.target.id === "ca
 const promoAt = () => Math.min(BAL.capMax, cap0() + BAL.capStep * ((S && S.office && S.office.promos) || 0));   // this run's promotion contract (and its cap)
 const contractCap = () => BAL.contractCap ? promoAt() : Infinity;
 const atCap = () => !(S && S.trial) && contractsSigned() >= contractCap() - 1;   // Nov 28: the cap contract is the run's last: you stay on it (it never signs); reaching its sign map completes it
-const overtimeMaps = () => atCap() ? Math.max(0, S.map - contractMapNow()) : 0;   // maps past the one that would have opened the next contract
+const overtimeMaps = () => atCap() ? Math.max(0, S.map - contractMapNow()) : 0;   // maps past the one that would have opened the next contract (the one being dug counts)
+const overtimeDone = () => Math.max(0, overtimeMaps() - 1);   // Dec 19 (James): the bonus counts finished overtime maps only
 // Dec 19 (James): full overtime is as many maps as the run has contracts (25 at p0, 100 at the cap), not a flat 75: short early runs
 // aren't a slog and late ones still dig a while. Overtime bricks scale with it, so a full overtime still builds the houses 75 maps did.
 const otFull = () => Math.max(5, contractCap() < Infinity ? contractCap() : BAL.otFullMaps);
-const overtimeB = () => Math.min(BAL.overtimeMax, 0.1 * Math.log(1 + overtimeMaps() * BAL.otFullMaps0 / otFull() / 10));   // V11.3 (Dec 3, James): the same curve squeezed so the +25% ceiling comes at 75 maps, not 112
+const overtimeB = () => Math.min(BAL.overtimeMax, 0.1 * Math.log(1 + overtimeDone() * BAL.otFullMaps0 / otFull() / 10));   // V11.3 (Dec 3, James): the same curve squeezed so the +25% ceiling comes at 75 maps, not 112
 const promoBase = () => { const c = contractsDone(); let h = 0; try { h = promoHouses(); } catch (e) {} return c * (1 + h / 25); };
 const promoPts = () => Math.round(promoBase() * (1 + overtimeB()));
 const capDone = () => atCap() && (contractsSigned() >= contractCap() || S.map >= contractMapNow());   // the cap contract is complete (old saves already signed past it count too)
@@ -11772,13 +11773,13 @@ function promote() {
   { const L = {}; for (const t of S.tools) if (t.base >= 0 && !isG(t)) L[t.type] = Math.max(L[t.type] || 0, t.star || 1); O.lastStars = L; }   // door 4 reads these: each type's highest star
   O.lastRoster = [0, 1, 2, 3].map(b => S.tools.filter(t => t.base === b && !isG(t)).map(t => t.type));   // Dec 11: the Final Dig's Base Bots are each base's crew at the end of the last full run
   try { milestoneSave(c, true); } catch (e) {}   // Nov 28: the run's end, overtime included, as the cap contract's milestone save
-  logEv("promo", { done: c, houses: h, hNat: hn, hBrick: hb, pts: got, overtime: overtimeMaps(), promo: O.promos + 1, ach: achCount(), gspd: +achSpeed().toFixed(3), clicks: Object.assign({}, S.clicks || {}), clicksAuto: Object.assign({}, S.clicksAuto || {}), sched: AUTO_SCHED.map(a => a.join(":")), cap0: cap0(), pace: paceOn() ? 1 : 0, attn: paceOn() && attnCfg() ? `${attnCfg().on}/${attnCfg().off}` : "" }); S.clicks = {}; S.clicksAuto = {};
+  logEv("promo", { done: c, houses: h, hNat: hn, hBrick: hb, pts: got, overtime: overtimeDone(), promo: O.promos + 1, ach: achCount(), gspd: +achSpeed().toFixed(3), clicks: Object.assign({}, S.clicks || {}), clicksAuto: Object.assign({}, S.clicksAuto || {}), sched: AUTO_SCHED.map(a => a.join(":")), cap0: cap0(), pace: paceOn() ? 1 : 0, attn: paceOn() && attnCfg() ? `${attnCfg().on}/${attnCfg().off}` : "" }); S.clicks = {}; S.clicksAuto = {};
   { const L = lifeO(); L.res = (L.res || 0) + resLevels(); L.fused = (L.fused || 0) + (S.fused || 0); }   // K9: lifetime research levels and fusions
   try { const sg = sbReview(got, c, O.sug); O.sug = sg; if (sg) logEv("suggest", { review: 1, promo: sg.promo, keys: sg.keys, buys: sg.buys.map(b => b.key + "#" + b.tier + ":" + b.h), saved: sg.saved, tidy: sg.tidy || undefined, pred: sg.pred, cut: sg.cut, base: sg.base, rebuild: sg.rebuild.gain, probs: sg.probs.map(p => p.title), check: sg.check || null }); } catch (e) { O.sug = { err: String(e && e.message || e), promo: O.promos + 1 }; }   // Adric: the Suggestion Box reviews the run that just ended
   O.pts += got; O.promos++; O.best = Math.max(O.best, c); O.respecs = 0; O.v++;
   O.playTotal = (O.playTotal || 0) + (S.playTime || 0);
   O.runs.push({ promo: O.promos, c, houses: h, pts: got, game: Math.round(S.gameTime || 0), play: Math.round(S.playTime || 0), at: new Date().toISOString(),
-    ot: S.capAt != null ? Math.round(S.gameTime - S.capAt) : null, otMaps: overtimeMaps(), avgC: Math.round(avgContractSecs() || 0) });   // Dec 3: for the promotion progress estimate
+    ot: S.capAt != null ? Math.round(S.gameTime - S.capAt) : null, otMaps: overtimeDone(), avgC: Math.round(avgContractSecs() || 0) });   // Dec 3: for the promotion progress estimate
   const deskT = O.furn["lobby.desk"] || 0, old = S, mgOld = old.mg || {};
   const keepAll = !BAL.deskGate;   // testing: with the Front desk gate off, a promotion keeps every autoplay setting and the crew targets
   const auto = keepAll || deskT >= 1 ? JSON.parse(JSON.stringify(old.auto || {})) : autoDefaults();
@@ -12215,7 +12216,7 @@ function sbReview(got, c, prev) {   // at the promotion, before the points are a
   const O = officeS(), freeUsed = Math.max(0, Object.keys(O.floorFree || {}).length - (O.freeRedo || 0));
   const P = { id: S.runId, r: S.runId, promo: O.promos, v: LOG_V, sup: supName(), vGuess: false, ev: [], maps,
     start: { furn: Object.assign({}, O.furn), opened: Object.keys(O.opened), pts: O.pts, freeUsed },
-    end: { done: c, pts: got, overtime: overtimeMaps(), gspd: +achSpeed().toFixed(3) } };
+    end: { done: c, pts: got, overtime: overtimeDone(), gspd: +achSpeed().toFixed(3) } };
   const out = SSReview.plan(P, sbCatalog()), st = out.st;
   const hUpTo = (cut) => st.contractH.filter(x => x.c <= cut).reduce((a, x) => a + x.h, 0);
   const cut = Math.max(1, c - 1), base = hUpTo(cut);
@@ -12573,7 +12574,7 @@ function renderOffice() {
   const ch = O.between ? cheapestPiece() : null, chTxt = ch ? `<div class="of-cheapline">Cheapest now: <b>${ch.t ? ch.p.tiers[ch.t] : ch.p.tiers[0]}</b> (${ch.p.name}, ${ch.room.name}) · ${ch.cost} pts${ch.cost > O.pts ? " · not enough points yet" : ""}${keysLeft(O) > 0 ? " · you also have a room key to use" : ""} <button class="btn of-cheapbuy" data-buy="${ch.p.key}"${canBuy(ch.p) === true ? "" : " disabled"}>Buy it · ${ch.cost} pts</button></div>` : "";   // Nov 24: testing aid
   const head = O.between ? `${chTxt}<div class="of-promo of-start"><b>Between runs.</b> You're now ${RANKS[Math.min(RANKS.length - 1, O.promos)]}. Spend points, use any room key and rearrange, then start the new run. The game waits until you do.${(() => { const G = gameTotals(); return G.runs ? ` <span class="sub">Whole game so far: ${fmtTime(G.game)} game time, ${fmtTime(G.play)} played, over ${G.runs} run${G.runs > 1 ? "s" : ""}.</span>` : ""; })()}<button class="btn" data-act="start">Start the new run</button></div>
       <div class="of-copy sub">Try it more than one way: copy this moment to another slot first. <select id="ofCopyTo" aria-label="Slot to copy to">${SLOTS.filter(k => k !== curSlot).map(k => { const r = slotInfo(k); return `<option value="${k}" title="${r ? "Replaces " + escHtml(slotLine(r)) : "Empty slot"}">Slot ${k}${r ? " (replace)" : " (empty)"}</option>`; }).join("")}</select><button class="btn" data-act="copy">Copy</button><button class="btn" data-act="title" title="Saves here, in the Office. Loading this slot again brings you back to this screen.">Save &amp; return to title</button></div>`
-    : `<div class="of-promo">${ready ? `<b>Promotion available:</b> +${promoPts()} points (${c} contracts × (1 + ${(() => { try { return fmtHouses(promoHouses()); } catch (e) { return 0; } })()} houses ÷ 25; brick houses count half)${overtimeB() > 0 ? `, +${Math.round(overtimeB() * 100)}% for ${overtimeMaps()} overtime maps` : ""}). The next run's cap and promotion: contract ${Math.min(BAL.capMax, promoAt() + BAL.capStep)}. The run starts over at contract 1: crew, research, contracts, the Break room, achievements and story all reset. You keep the office, its points, furniture and prototypes, and your Tech Testing records, and you arrange the office before the new run starts. <button class="btn danger" data-act="promote">Take the promotion</button>`
+    : `<div class="of-promo">${ready ? `<b>Promotion available:</b> +${promoPts()} points (${c} contracts × (1 + ${(() => { try { return fmtHouses(promoHouses()); } catch (e) { return 0; } })()} houses ÷ 25; brick houses count half)${overtimeB() > 0 ? `, +${Math.round(overtimeB() * 100)}% for ${overtimeDone()} finished overtime map${overtimeDone() === 1 ? "" : "s"}` : ""}). The next run's cap and promotion: contract ${Math.min(BAL.capMax, promoAt() + BAL.capStep)}. The run starts over at contract 1: crew, research, contracts, the Break room, achievements and story all reset. You keep the office, its points, furniture and prototypes, and your Tech Testing records, and you arrange the office before the new run starts. <button class="btn danger" data-act="promote">Take the promotion</button>`
       : S.trial ? "Promotions wait until the trial is over." : `Promotion opens once contract ${promoAt()} is complete (${c} so far)${BAL.contractCap ? `, and that's also this run's cap: it's the run's last contract, so it completes at its sign map instead of signing` : ""}. Points = contracts completed × (1 + houses ÷ 25, with brick houses counting half), plus overtime: maps past the cap add up to +${Math.round(BAL.overtimeMax * 100)}%. Each promotion moves the next one ${BAL.capStep} contracts further.`} Furniture is bought and moved between runs; this is a look only.</div>`;
   box.innerHTML = `<div class="of-top"><div><b>${RANKS[Math.min(RANKS.length - 1, O.promos)]}</b><span>promotion ${O.promos}</span></div>
       <div><b>${O.pts}</b><span>promotion points</span></div><div><b>${kl}</b><span>room key${kl === 1 ? "" : "s"} to use${nextKey ? ` · next at promotion ${nextKey}` : ""}</span></div><div><b>${O.best}</b><span>best contract</span></div><div><b>${BAL.contractCap ? promoAt() : "—"}</b><span>contract cap this run</span></div></div>
@@ -12637,7 +12638,7 @@ function officeUiTick() {
 // Every line has: at (clock time), e (what happened), r (the run id: a new game gets a new one, promotions keep it),
 // c (contract), m (map), g (game seconds); during Tech Testing also tr (the trial). Each file starts with a "day" line
 // (written whenever a session first writes to that file) giving the version, slot, run id, promotion and where things stood.
-const LOG_V = "v1.2.1.11";   /* Dec 9 (James): A.B.C.D. A = chapter or expansion (chapter 1 = 1); B = a full design set of additions within the chapter (the hallway pieces, then the final dig setup, will each bump it); C = the stage being built and tested toward finishing that B (old V11.5 = C 5); D = each balance or autoplay tweak along the way, back to 0 when C goes up. Cosmetic and tool-only builds keep the number. (Earlier logs say v11.x.) */
+const LOG_V = "v1.2.1.12";   /* Dec 9 (James): A.B.C.D. A = chapter or expansion (chapter 1 = 1); B = a full design set of additions within the chapter (the hallway pieces, then the final dig setup, will each bump it); C = the stage being built and tested toward finishing that B (old V11.5 = C 5); D = each balance or autoplay tweak along the way, back to 0 when C goes up. Cosmetic and tool-only builds keep the number. (Earlier logs say v11.x.) */
 let logBuf = [], logHeadKey = "", apNow = false, userAct = false;   // userAct: inside a click or key press (Nov 18: picks autoplay makes outside its own turn were being logged as yours)
 for (const ev of ["click", "keydown", "change"]) window.addEventListener(ev, () => { userAct = true; setTimeout(() => { userAct = false; }, 0); }, true);
 const logStat = { lines: 0, bytes: 0, last: "", fails: 0, where: "" };   // what this session has written (shown on the Stats tab)   // apNow: autoplay is the one buying
