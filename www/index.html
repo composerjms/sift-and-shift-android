@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sift &amp; Shift v1.2.1.10</title>
+<title>Sift &amp; Shift v1.2.1.11</title>
 <script>/* three.js r128, MIT license, bundled so the desktop app works offline */
 /**
  * @license
@@ -1091,7 +1091,7 @@ table.kvt td.n { text-align: left; }
 
 <div class="title-screen" id="titleScreen" role="dialog" aria-modal="true" aria-labelledby="tHead">
   <div class="title-card">
-    <h1 id="tHead">Sift &amp; Shift <span style="color:var(--gold)">v1.2.1.10</span></h1>
+    <h1 id="tHead">Sift &amp; Shift <span style="color:var(--gold)">v1.2.1.11</span></h1>
     <p class="note" id="tSub">Flatten the solar system, one layer at a time.</p>
     <div id="tBody"></div>
   </div>
@@ -1099,7 +1099,7 @@ table.kvt td.n { text-align: left; }
 <div class="wrap">
   <header class="top">
     <div class="brand">
-      <h1>Sift &amp; Shift <span style="color:var(--gold)">v1.2.1.10</span></h1>
+      <h1>Sift &amp; Shift <span style="color:var(--gold)">v1.2.1.11</span></h1>
       <span class="contract-chip" id="cChip" hidden><i id="cChipBar"></i><span id="cChipText"></span></span><span class="contract-chip promo-chip" id="pChip" hidden><i id="pChipBar"></i><span id="pChipText"></span></span>
       <span class="sub" id="subLine">The Moon · map n is n² layers deep</span>
     </div>
@@ -3372,7 +3372,7 @@ const brickMult = () => (BAL.brickValue + BAL.brickValuePer * (S.up.kiln || 0)) 
 const masonAt = (b) => b >= 0 && b < (S.masons || 0);
 function pressBricks(b, amt) {   // spill sold at a base with a mason: part of it becomes bricks. Returns the extra money it's worth.
   if (!masonAt(b) || amt <= 0) return 0;
-  const bricks = amt * pressShare() * (overtimeMaps() > 0 ? BAL.otBrickMult : 1);   // V11.3: overtime is 75 maps, not 112; its bricks count ×2.6 so the houses (and points) stay the same
+  const bricks = amt * pressShare() * (overtimeMaps() > 0 ? BAL.otBrickMult * BAL.otFullMaps / otFull() : 1);   // Dec 19: scaled to this run's overtime length   // V11.3: overtime is 75 maps, not 112; its bricks count ×2.6 so the houses (and points) stay the same
   S.bricks = (S.bricks || 0) + bricks; S.bricksMap = (S.bricksMap || 0) + bricks;
   brickHouseCheck();
   return bricks * (brickMult() - 1) * salePrice();
@@ -7460,7 +7460,7 @@ function promoProgress() {
   if (!S || !S.contract || S.trial || !BAL.contractCap) return null;
   const cap = contractCap(), H = S.contract.history || [], n = S.contract.n;
   let late = 0; H.forEach((h, i) => { late += Math.max(0, (h.map || 0) - contractMapAt(i)); }); late = H.length ? late / H.length : 0;
-  const pm = AP("promote"), ot = pm === "asap" ? 0 : pm === "ot20" ? 20 : pm === "ot50" ? 50 : BAL.otFullMaps;
+  const pm = AP("promote"), ot = pm === "asap" ? 0 : pm === "ot20" ? 20 : pm === "ot50" ? 50 : otFull();
   let total = 0, done = 0;
   for (let i = 0; i < cap; i++) {
     const last = i === cap - 1, plan = last ? contractMapAt(i) + ot : Math.round(contractMapAt(i) + late);
@@ -11756,7 +11756,10 @@ const promoAt = () => Math.min(BAL.capMax, cap0() + BAL.capStep * ((S && S.offic
 const contractCap = () => BAL.contractCap ? promoAt() : Infinity;
 const atCap = () => !(S && S.trial) && contractsSigned() >= contractCap() - 1;   // Nov 28: the cap contract is the run's last: you stay on it (it never signs); reaching its sign map completes it
 const overtimeMaps = () => atCap() ? Math.max(0, S.map - contractMapNow()) : 0;   // maps past the one that would have opened the next contract
-const overtimeB = () => Math.min(BAL.overtimeMax, 0.1 * Math.log(1 + overtimeMaps() * BAL.otFullMaps0 / BAL.otFullMaps / 10));   // V11.3 (Dec 3, James): the same curve squeezed so the +25% ceiling comes at 75 maps, not 112
+// Dec 19 (James): full overtime is as many maps as the run has contracts (25 at p0, 100 at the cap), not a flat 75: short early runs
+// aren't a slog and late ones still dig a while. Overtime bricks scale with it, so a full overtime still builds the houses 75 maps did.
+const otFull = () => Math.max(5, contractCap() < Infinity ? contractCap() : BAL.otFullMaps);
+const overtimeB = () => Math.min(BAL.overtimeMax, 0.1 * Math.log(1 + overtimeMaps() * BAL.otFullMaps0 / otFull() / 10));   // V11.3 (Dec 3, James): the same curve squeezed so the +25% ceiling comes at 75 maps, not 112
 const promoBase = () => { const c = contractsDone(); let h = 0; try { h = promoHouses(); } catch (e) {} return c * (1 + h / 25); };
 const promoPts = () => Math.round(promoBase() * (1 + overtimeB()));
 const capDone = () => atCap() && (contractsSigned() >= contractCap() || S.map >= contractMapNow());   // the cap contract is complete (old saves already signed past it count too)
@@ -12634,7 +12637,7 @@ function officeUiTick() {
 // Every line has: at (clock time), e (what happened), r (the run id: a new game gets a new one, promotions keep it),
 // c (contract), m (map), g (game seconds); during Tech Testing also tr (the trial). Each file starts with a "day" line
 // (written whenever a session first writes to that file) giving the version, slot, run id, promotion and where things stood.
-const LOG_V = "v1.2.1.10";   /* Dec 9 (James): A.B.C.D. A = chapter or expansion (chapter 1 = 1); B = a full design set of additions within the chapter (the hallway pieces, then the final dig setup, will each bump it); C = the stage being built and tested toward finishing that B (old V11.5 = C 5); D = each balance or autoplay tweak along the way, back to 0 when C goes up. Cosmetic and tool-only builds keep the number. (Earlier logs say v11.x.) */
+const LOG_V = "v1.2.1.11";   /* Dec 9 (James): A.B.C.D. A = chapter or expansion (chapter 1 = 1); B = a full design set of additions within the chapter (the hallway pieces, then the final dig setup, will each bump it); C = the stage being built and tested toward finishing that B (old V11.5 = C 5); D = each balance or autoplay tweak along the way, back to 0 when C goes up. Cosmetic and tool-only builds keep the number. (Earlier logs say v11.x.) */
 let logBuf = [], logHeadKey = "", apNow = false, userAct = false;   // userAct: inside a click or key press (Nov 18: picks autoplay makes outside its own turn were being logged as yours)
 for (const ev of ["click", "keydown", "change"]) window.addEventListener(ev, () => { userAct = true; setTimeout(() => { userAct = false; }, 0); }, true);
 const logStat = { lines: 0, bytes: 0, last: "", fails: 0, where: "" };   // what this session has written (shown on the Stats tab)   // apNow: autoplay is the one buying
