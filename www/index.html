@@ -5321,12 +5321,12 @@ function statTables(hud) {   // hud: the full-screen view, which shows the contr
   const tRow = (k, game, real, note) => `<tr><th scope="row">${k}</th><td class="n">${game}</td><td class="n">${real}</td><td class="sub">${note || ""}</td></tr>`;
   const timeTable = `<table class="st kvt ttime"><thead><tr><th></th><th class="n">Game</th><th class="n">Real</th><th></th></tr></thead><tbody>
     ${(() => { const G = gameTotals(); return G.runs ? tRow("Whole game", fmtTime(G.game), fmtTime(G.play), `${G.runs + 1} runs, ${G.runs} promotion${G.runs > 1 ? "s" : ""}`) : ""; })()}
-    ${tRow("Whole run", fmtTime(S.gameTime), fmtTime(S.playTime || 0), `${hist.length + 1} contract${hist.length ? "s" : ""}${S.playSince ? ` · real from c${S.playSince}` : ""}`)}
+    ${tRow("This promotion", fmtTime(S.gameTime), fmtTime(S.playTime || 0), `${hist.length + 1} contract${hist.length ? "s" : ""}${S.playSince ? ` · real from c${S.playSince}` : ""}`)}
     ${tRow("This contract", fmtTime(Math.max(0, S.gameTime - cStart)), fmtTime(Math.max(0, (S.playTime || 0) - (cPlay || 0))), `${capFirst(siteName(S.contract.n))}`)}
     ${tRow("This map", fmtTime(S.gameTime - S.mapStart), fmtTime(mapReal))}
     ${tRow("Next map in", S.phase === "recall" ? "recall" : eta == null ? "estimating…" : "~" + fmtTime(eta), eta == null ? "" : "~" + fmtTime(realOf(eta)), `${total > 0 ? (100 * (1 - left / total)).toFixed(0) : "0"}% cleared`)}
     </tbody></table>
-    <p class="note" title="Game time compares contracts and maps at any speed. Real time is what you sit through. Real for whole run, contract and map is the clock time actually played; Next map in is converted at the current speed.">Game time compares runs; real time is what you wait (now ×${gameRate().toFixed(2)}).</p>`;
+    <p class="note" title="Game time compares contracts and maps at any speed. Real time is what you sit through. Real for this promotion, contract and map is the clock time actually played; Next map in is converted at the current speed.">Game time compares runs; real time is what you wait (now ×${gameRate().toFixed(2)}).</p>`;
   // contract progress: further (furthest map), faster (time to reach map 10), and more (dirt cleared per hour of game time)
   const prog = {};
   for (const k in S.prog || {}) prog[k] = S.prog[k];
