@@ -12205,11 +12205,11 @@ function sbRecord(row) {
 }
 let SB_CAT = null;
 function sbCatalog() {   // the Office as the review core reads it (the same shape as review/catalog.json)
-  if (SB_CAT) return SB_CAT;
+  if (SB_CAT) { SB_CAT.promoteAt = cap0(); return SB_CAT; }   // Dec 19: the Job boards are valued against this game's real caps (a first cap of 5 too)
   SB_CAT = { rooms: ROOMS.map(r => ({ id: r.id, name: r.name, floor: r.floor, jb: !!r.jb, soon: !!r.soon, stat: r.stat,
       pieces: r.pieces.map(p => ({ key: p.key, id: p.id, name: p.name, tiers: p.tiers, base: p.base, need: p.need || 0, layer: p.layer, fx: p.tiers.map((_, i) => { try { return p.fx(i + 1); } catch (e) { return ""; } }) })) })),
     keys: OFFICE_KEYS, keysV111: [1, 2, 3, 5, 8, 13], grow: BAL.officeGrow, priceGrow: BAL.priceGrow, contractStep: BAL.contractStep, stepEvery: BAL.contractStepEvery,
-    promoteAt: BAL.promoteAt, capStep: BAL.capStep, capMax: BAL.capMax, deskGate: !!BAL.deskGate, neighbours: NEIGHBOURS, respecFee: BAL.respecFee };
+    promoteAt: cap0(), capStep: BAL.capStep, capMax: BAL.capMax, deskGate: !!BAL.deskGate, neighbours: NEIGHBOURS, respecFee: BAL.respecFee };
   return SB_CAT;
 }
 function sbReview(got, c, prev) {   // at the promotion, before the points are added: plan the next run from this one
