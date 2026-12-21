@@ -635,6 +635,8 @@ body:not(.phone) .as-scroll { position: relative; max-height: 290px; overflow-y:
 .pts { color: var(--gold); }
 .star { color: var(--gold); }
 .foot-btns { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.menu-h { margin: 16px 0 4px; font-size: 1rem; }   /* Dec 21: Menu groups */
+.adm-tabs { margin: 4px 0 10px; }
 .tool.ready .prest { border-color: var(--gold); color: var(--gold); }
 #autoBtn[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); }
 .xpbar { height: 5px; background: var(--line); border-radius: 3px; overflow: hidden; }
@@ -1146,6 +1148,10 @@ table.kvt td.n { text-align: left; }
       <button class="btn" id="saveBtn">Save code</button>
       <button class="btn" id="loadBtn">Load a code</button>
       <button class="btn" id="mFolder" hidden>Open saves folder</button>
+      <button class="btn" id="achBtn">Achievements</button>
+      <button class="btn" id="storyBtn">Story</button>
+      <button class="btn" id="mOffice">Office</button>
+      <button class="btn" id="mCredits">Credits &amp; licenses</button>
     </div>
     <div class="foot-btns ph-only ph-menu" id="phMenu">
       <button class="btn" type="button" data-phgo="rep">Reports</button>
@@ -1157,27 +1163,10 @@ table.kvt td.n { text-align: left; }
       <button class="btn" type="button" data-phclick="crewVisBtn">Hide crew</button>
       <button class="btn" type="button" data-phclick="admBtn">Admin</button>
     </div>
-    <div class="foot-btns">
-      <button class="btn" id="achBtn">Achievements</button>
-      <button class="btn" id="storyBtn">Story</button>
-      <button class="btn" id="mOffice">Office</button>
-      <button class="btn" id="mCredits">Credits &amp; licenses</button>
-    </div>
+    <h3 class="menu-h">Display &amp; audio</h3>
     <div class="zoomrow"><label for="zoomSel">Game zoom</label> <select id="zoomSel"></select> <span class="note" id="zoomNow"></span></div>
-    <div class="zoomrow"><label for="supInput">Supervisor name</label> <input id="supInput" maxlength="24" placeholder="Supervisor"> <span class="note">for this save; it goes on the log files from now on.</span></div>
-    <div class="zoomrow"><label><input type="checkbox" id="tutOnCb"> Show tutorials</label> <button class="btn" type="button" id="tutReset">Show them all again</button> <span class="note">a short note and Steve's explanation the first time something new turns up, once per save. Turning them off still marks them seen; "show them all again" clears this save's list.</span></div>
     <div class="zoomrow"><label>Depth colours <select id="depthPalSel"><option value="rainbow">Rainbow</option><option value="safe">Colour-safe: dark to bright</option></select></label> <span class="note">Colour-safe runs from dark purple at full depth through red and orange to pale yellow near clean, so depth reads by brightness alone. Easier with colour blindness or a colour filter.</span></div>
     <div class="zoomrow"><label><input type="checkbox" id="rampMarksChk"> Cell arrows on the depth scale</label> <span class="note">Little arrows beside the depth scale for every part-dug cell. Off saves redrawing; the board already shows each cell.</span></div>
-    <div class="zoomrow"><label><input type="checkbox" id="silentAchCb"> Silent repeat achievements</label> <span class="note">no pop-up for an achievement this save has earned in an earlier promotion. It still counts, and new ones still show.</span></div>
-    <div class="zoomrow"><label><input type="checkbox" id="startPausedCb"> Start paused</label> <span class="note">a save you load (or a new game) opens paused, so you can set things up first. Space bar pauses and resumes any time.</span></div>
-    <div id="admHold" hidden><div class="zoomrow"><label><input type="checkbox" id="rdLeftCb"> Status column on the left</label> <span class="note">test layout: Money, Map, Layers and the rest as a column beside the board instead of a bar across the top.</span></div><div class="zoomrow"><label><input type="checkbox" id="quietRepCb"> Quiet reports</label> <span class="note">admin: new daily reports and off-the-record notes don't pop up over the panel; they still collect in the Reports tab with its count.</span></div><div class="zoomrow"><button class="btn" type="button" id="autoLearnReset">Re-measure this computer</button> <span class="note" id="autoLearnNote"></span></div><div class="zoomrow"><button class="btn" id="benchBtn" type="button">Speed benchmark</button> <span class="note">Testing: tries 10×, 25×, 50×, 100× and 200×, then Auto at Light, Balanced and Full, about 12 seconds each, and measures how much game time each really delivers on this computer. The game keeps playing while it runs; your speed setting comes back afterwards.</span></div><div class="zoomrow"><label>Auto speed may use <select id="autoAimSel"><option value="60">Light: 60% of the computer</option><option value="80">Balanced: 80%</option><option value="95">Full: 95%</option></select></label> <span class="note">How much of the computer Auto lets the game take. Higher runs faster; the screen updates less smoothly and power use goes up.</span></div><div class="zoomrow"><label>Frame rate <select id="fpsSel"><option value="60">60 a second</option><option value="30">30 a second</option></select></label> <span class="note">30 halves the drawing work (lower power use); the game itself runs the same, and game time is unaffected.</span></div><div class="zoomrow"><label><input type="checkbox" id="drawOffCb"> Don't draw the board</label> <span class="note">admin speed test: the game keeps running and the numbers keep updating, but the board (2D or 3D) isn't drawn. Not saved: it's back on next time the game opens.</span></div></div>
-    <div class="zoomrow"><label for="mileSel">Milestone saves</label> <select id="mileSel"><option value="0">Off</option><option value="5">Every 5 contracts</option><option value="10">Every 10 contracts</option><option value="20">Every 20 contracts</option></select>
-      <span class="note">saves a code each time you sign one: in the Windows player straight into the saves folder; in a browser as a download (it may ask once to allow several)</span></div>
-    <div class="zoomrow musicrow"><label for="musicVol">Music</label>
-      <button class="btn" id="mMusicOn" aria-pressed="true">On</button>
-      <input type="range" id="musicVol" min="0" max="100" step="5" aria-label="Music volume">
-      <button class="btn" id="mMusicNext">Next track</button>
-      <span class="note" id="musicNow"></span></div>
     <details class="musicpick" id="themeBox"><summary>Colour theme <span class="note" id="themeNow"></span></summary>
       <p class="note">Pick a starting theme, then change any colour; you see it as you go. <b>Save for this slot</b> gives this save its own theme. <b>Save as default</b> sets the theme every slot without its own uses (and the title screen). Close the menu without saving and it goes back.</p>
       <div class="zoomrow"><label for="themePreset">Start from</label> <select id="themePreset"></select></div>
@@ -1186,11 +1175,24 @@ table.kvt td.n { text-align: left; }
       <div class="foot-btns"><button class="btn" id="themeSaveSlot">Save for this slot</button><button class="btn" id="themeSaveDef">Save as default</button><button class="btn" id="themeClearSlot">This slot uses the default</button></div>
       <div class="zoomrow"><label for="themeCode">Theme code</label> <input id="themeCode" style="width:min(420px,60vw)" placeholder="paste a theme code to try it"> <button class="btn" id="themeCopy">Copy</button> <button class="btn" id="themeApply">Try it</button></div>
     </details>
+    <div class="zoomrow musicrow"><label for="musicVol">Music</label>
+      <button class="btn" id="mMusicOn" aria-pressed="true">On</button>
+      <input type="range" id="musicVol" min="0" max="100" step="5" aria-label="Music volume">
+      <button class="btn" id="mMusicNext">Next track</button>
+      <span class="note" id="musicNow"></span></div>
     <details class="musicpick"><summary>Music rotation <span class="note" id="musicRotN"></span></summary>
       <p class="note">Tick the tracks you want in the rotation while you play. At least one stays on. The contract-complete card and the orientation tape keep their own tunes.</p>
       <div class="musicgrid" id="musicPick"></div>
       <div class="foot-btns"><button class="btn" id="musicAll">All tracks</button><button class="btn" id="musicDef">Default four</button></div>
     </details>
+    <h3 class="menu-h">Progress</h3>
+    <div class="zoomrow"><label for="mileSel">Milestone saves</label> <select id="mileSel"><option value="0">Off</option><option value="5">Every 5 contracts</option><option value="10">Every 10 contracts</option><option value="20">Every 20 contracts</option></select>
+      <span class="note">saves a code each time you sign one: in the Windows player straight into the saves folder; in a browser as a download (it may ask once to allow several)</span></div>
+    <div class="zoomrow"><label for="supInput">Supervisor name</label> <input id="supInput" maxlength="24" placeholder="Supervisor"> <span class="note">for this save; it goes on the log files from now on.</span></div>
+    <div class="zoomrow"><label><input type="checkbox" id="tutOnCb"> Show tutorials</label> <button class="btn" type="button" id="tutReset">Show them all again</button> <span class="note">a short note and Steve's explanation the first time something new turns up, once per save. Turning them off still marks them seen; "show them all again" clears this save's list.</span></div>
+    <div class="zoomrow"><label><input type="checkbox" id="silentAchCb"> Silent repeat achievements</label> <span class="note">no pop-up for an achievement this save has earned in an earlier promotion. It still counts, and new ones still show.</span></div>
+    <div class="zoomrow"><label><input type="checkbox" id="startPausedCb"> Start paused</label> <span class="note">a save you load (or a new game) opens paused, so you can set things up first. Space bar pauses and resumes any time.</span></div>
+    <div id="admHold" hidden><div class="zoomrow"><label><input type="checkbox" id="rdLeftCb"> Status column on the left</label> <span class="note">test layout: Money, Map, Layers and the rest as a column beside the board instead of a bar across the top.</span></div><div class="zoomrow"><label><input type="checkbox" id="quietRepCb"> Quiet reports</label> <span class="note">admin: new daily reports and off-the-record notes don't pop up over the panel; they still collect in the Reports tab with its count.</span></div><div class="zoomrow"><button class="btn" type="button" id="autoLearnReset">Re-measure this computer</button> <span class="note" id="autoLearnNote"></span></div><div class="zoomrow"><button class="btn" id="benchBtn" type="button">Speed benchmark</button> <span class="note">Testing: tries 10×, 25×, 50×, 100× and 200×, then Auto at Light, Balanced and Full, about 12 seconds each, and measures how much game time each really delivers on this computer. The game keeps playing while it runs; your speed setting comes back afterwards.</span></div><div class="zoomrow"><label>Auto speed may use <select id="autoAimSel"><option value="60">Light: 60% of the computer</option><option value="80">Balanced: 80%</option><option value="95">Full: 95%</option></select></label> <span class="note">How much of the computer Auto lets the game take. Higher runs faster; the screen updates less smoothly and power use goes up.</span></div><div class="zoomrow"><label>Frame rate <select id="fpsSel"><option value="60">60 a second</option><option value="30">30 a second</option></select></label> <span class="note">30 halves the drawing work (lower power use); the game itself runs the same, and game time is unaffected.</span></div><div class="zoomrow"><label><input type="checkbox" id="drawOffCb"> Don't draw the board</label> <span class="note">admin speed test: the game keeps running and the numbers keep updating, but the board (2D or 3D) isn't drawn. Not saved: it's back on next time the game opens.</span></div></div>
   </section>
 
   <section class="savebox" id="admBox" hidden aria-labelledby="admTitle">
@@ -5469,9 +5471,6 @@ function updateStats() {
         <details class="st-sec" data-sec="hist"><summary>Contract history</summary><div data-part="hist"></div></details>
         <details class="st-sec" data-sec="spill"><summary>Spill per map</summary><div data-part="spill"></div></details>
         <details class="st-sec" data-sec="admsw" open><summary>Testing switches</summary><div class="zoomrow"><label class="chk"><input type="checkbox" id="thinChk"${(() => { try { return localStorage.getItem("siftshift-earlythin") !== "0" ? " checked" : ""; } catch (e) { return " checked"; } })()}> Shallower early maps</label> <span class="note">p0 has 21% fewer layers per map, 3% less of a cut each promotion after, none from p7; the dirt is priced up to match. Takes effect on the next map.</span></div><div class="zoomrow"><label class="chk"><input type="checkbox" id="paceChk"${paceOn() ? " checked" : ""}> Play at a person's pace</label> <span class="note">Autoplay's clicks that the automation schedule hasn't taken over yet go through one hand: 3–4 s of real time after a click of the same kind, 5–6 s after switching kinds. The Office and the Final Dig aren't paced. Logged as pace 1.</span></div><div class="zoomrow"><label class="chk"><input type="checkbox" id="attnChk"${attnCfg() ? " checked" : ""}> Check in and out:</label> there for <input type="number" id="attnOn" min="1" step="1" value="${attnCfg() ? attnCfg().on : 20}" style="width:4em"> min, away for <input type="number" id="attnOff" min="0" step="1" value="${attnCfg() ? attnCfg().off : 10}" style="width:4em"> min <span class="note">Real minutes at 1×. Goes with the pace switch: while away, nothing that isn't automated yet gets clicked. Logged as attn.</span></div><div class="zoomrow"><label>First contract cap: <input type="number" id="cap0In" min="5" max="25" step="5" value="${cap0()}" style="width:4em"></label> <span class="note">p0's cap (normally 25); each promotion still adds 5, up to 100. Takes effect at the next run. Logged as cap0 on the promotion line.</span></div><div class="zoomrow"><label>Autoplay speed <select id="admSpeedSel"><option value="auto">Auto: as fast as this computer allows</option><option value="stage">Auto, capped by promotion (test): at most 1× p0–2, 5× p3–5, 10× p6–8, 15× p9–11, 20× p12+</option><option value="promo">Auto, capped at the promotion number (test): at most 1× p0–1, then p2 2×, p6 6×, p12 12×…</option><option value="1">1×: normal pace (autoplay decides, nothing sped up)</option>${[5, 10, 15, 20, 25, 50, 100, 200].map(v => `<option value="${v}">Fixed ${v}×</option>`).join("")}</select></label> <span class="note">admin only: a fixed speed for tests; players get Auto</span></div>${ADMIN_AP.map(k => `<div class="zoomrow"><label>${AUTO_OPTS[k].label} <select data-admap="${k}">${AUTO_OPTS[k].opts.map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select></label></div>`).join("")}<div id="admMoveHere"></div></details>
-        <details class="st-sec" data-sec="steady" open><summary>Steady table columns</summary><label class="chk"><input type="checkbox" id="steadyChk"> Keep table columns from shifting as numbers change</label><p class="note">On by default. Turn it off to test whether it costs speed on this computer.</p></details>
-        <details class="st-sec" data-sec="sbox" open><summary>Suggestion Box</summary><label class="chk"><input type="checkbox" id="sbChk"> Record each promotion and review it at its end (shown in the Office between promotions)</label><p class="note">Keeps one short row per map in the save while it's on. The Office setting “Buy what the Suggestion Box suggests” records whether this is on or not.</p></details>
-        <details class="st-sec" data-sec="pbar" open><summary>Promotion progress bar</summary><label class="chk"><input type="checkbox" id="promoBarChk"> Show how far through this promotion you are, in the header</label><p class="note">Counts maps: the maps each signed contract actually took, the rest at their opening map (plus this run's average extra maps before signing), the cap contract, and the overtime your autoplay setting will dig.</p></details>
         <details class="st-sec" data-sec="logs"><summary>Test logs</summary></details>
       </div>
       <div data-subpane="key" hidden></div>`;
@@ -5492,8 +5491,15 @@ function updateStats() {
     });
     body.addEventListener("toggle", () => updateStats(), true);
     { const ab = document.getElementById("admBody"), ap = body.querySelector('[data-subpane="adm"]');   // Dec 21 (James): Admin is its own button; its views and switches move there
-      if (ab && ap) { ap.removeAttribute("data-subpane"); ap.hidden = false; ab.appendChild(ap);
-        const ar = document.querySelector(".ach-reset"); if (ar) { const d = document.createElement("details"); d.className = "st-sec"; d.innerHTML = "<summary>Achievements (testing)</summary>"; d.appendChild(ar); ap.appendChild(d); }
+      if (ab && ap) { ap.removeAttribute("data-subpane"); ap.hidden = false;
+        ab.innerHTML = `<div class="seg st-sub adm-tabs" role="tablist" aria-label="Admin views"><button type="button" role="tab" data-adm="views">Views</button><button type="button" role="tab" data-adm="sw">Testing switches</button></div><div data-admpane="views"></div><div data-admpane="sw"></div>`;
+        ab.querySelector('[data-admpane="views"]').appendChild(ap);
+        const sw = ab.querySelector('[data-admpane="sw"]'), sd = ap.querySelector('[data-sec="admsw"]');   // Dec 21 (James): the testing switches get their own sub-tab
+        if (sd) { for (const n of [...sd.childNodes]) if (n.nodeName !== "SUMMARY") sw.appendChild(n); sd.remove(); }
+        const ar = document.querySelector(".ach-reset"); if (ar) { const h = document.createElement("h3"); h.className = "menu-h"; h.textContent = "Achievements"; sw.appendChild(h); sw.appendChild(ar); }
+        const setTab = (k) => { admTab = k; try { localStorage.setItem("siftshift-admtab", k); } catch (e) {} ab.querySelectorAll("[data-adm]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.adm === k))); ab.querySelectorAll("[data-admpane]").forEach(p => { p.hidden = p.dataset.admpane !== k; }); };
+        ab.addEventListener("click", (e) => { const t = e.target.closest("[data-adm]"); if (t) { setTab(t.dataset.adm); updateAdmin(); } });
+        setTab(admTab);
         ab.addEventListener("click", (e) => { const g = e.target.closest("[data-pg]"); if (g && !g.disabled) { statPage[g.dataset.pg] = Math.max(0, (statPage[g.dataset.pg] || 0) + +g.dataset.d); updateAdmin(); } });
         ab.addEventListener("toggle", () => updateAdmin(), true); } }
   }
@@ -5545,6 +5551,7 @@ function updateStats() {
   if (open("spill")) put("spill", spillRunHTML());
   if (open("logs") && !document.getElementById("logStat")) buildLogBox();
 }
+let admTab = "views"; try { admTab = localStorage.getItem("siftshift-admtab") === "sw" ? "sw" : "views"; } catch (e) {}
 function updateAdmin() { const was = statSub; statSub = "__adm"; try { updateStats(); } finally { statSub = was; } }
 
 
@@ -7486,7 +7493,7 @@ function contractPace() {
   return { base, limit, allow, pre, decided, fire: base > 0 && S.map > (S.contract.baseMap || 0) && pre > limit };
 }
 /* Dec 3 (admin): how far through this promotion, in maps */
-let promoBarOn = false; try { promoBarOn = localStorage.getItem("siftshift-promobar") === "1"; } catch (e) {}
+let promoBarOn = true;   // Dec 21 (James): always on
 function promoProgress() {
   if (!S || !S.contract || S.trial || !BAL.contractCap) return null;
   const cap = contractCap(), H = S.contract.history || [], n = S.contract.n;
@@ -12235,7 +12242,7 @@ function officeToolsInit() {   // v9: save code and this run's log from the Offi
 })(typeof window !== "undefined" ? window : globalThis);
 /*REVIEW_CORE_END*/
 const SB_K = ["bases", "slots_per_base", "slots_used", "money_end", "recall_s", "max_spill_pct", "spilled", "gleaned", "max_star", "S_inst", "SS_inst", "R_inst", "SR_inst", "M_inst", "X_inst", "XI_inst", "CH_inst", "S_dig", "SS_dig", "R_dig", "S_travel", "R_level", "SR_level", "SS_idle", "G_idle"];
-const sbAdmin = () => { try { return localStorage.getItem("siftshift-sugbox") === "1"; } catch (e) { return false; } };
+const sbAdmin = () => true;   // Dec 21 (James): the Suggestion Box always records
 const sbOn = () => sbAdmin() || AP("office") === "suggest";
 function sbRecord(row) {
   if (!S || S.trial || !row || !sbOn()) return;
@@ -12280,7 +12287,7 @@ const sbRoomMeasured = (id, sg) => { const r = ROOM_BY[id]; if (!r) return false
 function sbAuto(O) {   // admin: buy what the Suggestion Box suggests, then start the next run, unless a stop rule says wait
   const sg = O.sug, go = O.sugGo === O.promos;
   const stop = (why) => { if (O.sugStop === O.promos && O.sugWhy === why) return; O.sugStop = O.promos; O.sugWhy = why; logEv("suggest", { stop: why }); toast(`Suggestion Box: waiting in the Office. ${why}`); save(); try { if (!document.getElementById("officeBox").hidden) renderOffice(); } catch (e) {} };
-  if (!sg || sg.err || sg.promo !== O.promos) return stop(sg && sg.err ? `The review failed (${sg.err}).` : "There's no review of the promotion that just ended (it records only while the Suggestion Box is on).");
+  if (!sg || sg.err || sg.promo !== O.promos) return stop(sg && sg.err ? `The review failed (${sg.err}).` : "There's no review of the promotion that just ended (it may have started before the Suggestion Box was recording).");
   const flags = [];   // Dec 5 (James): only a rebuild stops it now; the rest are flags in the log for the review afterwards
   if (sg.check && sg.check.ratio > 1 + BAL.sbWorse) flags.push(`slower than predicted: +${Math.round((sg.check.ratio - 1) * 100)}% over contracts 1–${sg.check.cut}`);
   for (const id of sg.keys) if (!sbRoomMeasured(id, sg)) flags.push(`key pick ${id} has no estimate`);
@@ -12333,7 +12340,7 @@ function prioHTML(O) {
 function sbHTML(O) {
   if (!(sbAdmin() || AP("office") === "suggest")) return "";
   const sg = O.sug && O.sug.promo === O.promos ? O.sug : null, nm = (k) => PIECE_BY[k] ? PIECE_BY[k].name : ROOM_BY[k] ? ROOM_BY[k].name : k;
-  if (!sg || sg.err) return `<details class="of-more of-sb"${sbOpenUI ? " open" : ""}><summary>Suggestion Box (admin)</summary><p class="note">${sg && sg.err ? "The review failed: " + escHtml(sg.err) : "No review for this promotion. The Suggestion Box records a promotion only while it's on (Admin → Suggestion Box, or Office between promotions set to the Suggestion Box), and reviews it at the promotion."}</p></details>`;
+  if (!sg || sg.err) return `<details class="of-more of-sb"${sbOpenUI ? " open" : ""}><summary>Suggestion Box (admin)</summary><p class="note">${sg && sg.err ? "The review failed: " + escHtml(sg.err) : "No review for this promotion. The Suggestion Box records each promotion and reviews it at the end; this one started before it was recording."}</p></details>`;
   const stopped = O.sugStop === O.promos && O.sugGo !== O.promos;
   const buys = sg.buys.map(b => `<tr><td>${escHtml(nm(b.key))}${b.tier > 1 ? " tier " + b.tier : ""}</td><td class="n">${b.cost}</td><td class="n">${b.h.toFixed(2)} h</td></tr>`).join("");
   const ck = sg.check ? `<p class="note">Last time's prediction: contracts 1–${sg.check.cut} should have taken ${sg.check.expected.toFixed(1)} h (${sg.check.before.toFixed(1)} h before, −${(sg.check.pred || 0).toFixed(1)} h); they took ${sg.check.actual.toFixed(1)} h (${sg.check.ratio > 1 ? "+" : ""}${Math.round((sg.check.ratio - 1) * 100)}%).</p>` : "";
@@ -12349,7 +12356,7 @@ function sbHTML(O) {
 // table by its headings; a table that fills its box keeps filling it (shares of the width), others keep their pixel widths.
 // They widen again only if a number no longer fits.
 const TBL_W = new Map();
-try { window.steadyOff = localStorage.getItem("siftshift-steady") === "0"; } catch (e) {}
+window.steadyOff = false;   // Dec 21 (James): steady table columns always on
 function steadyOne(t) {
   if (!t.isConnected || !t.offsetParent || t.dataset.fx) return;
   const row = t.tHead && t.tHead.rows[0] ? t.tHead.rows[0] : t.rows[0]; if (!row || row.cells.length < 2) return;
