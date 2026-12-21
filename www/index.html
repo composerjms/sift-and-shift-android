@@ -1955,7 +1955,10 @@ function resAutoFocus() {   // autoplay "lowest first": the built towers take th
     .map(r => ({ id: r.id, left: resNeed(resLvl(r.id)) - (Rs.xp[r.id] || 0) })).sort((a, b) => a.left - b.left);
   const pull = (k) => { const e = epsU(); let n = 0; for (const i of labCells(k)) if (S.cells[i] > e) n++; return n; };   // cells with dirt left: what it can pull right now
   const order = built.map(k => ({ k, p: pull(k) })).sort((a, b) => b.p - a.p || a.k - b.k);
+  const changes = order.filter((t, j) => Rs.towers[t.k].focus !== tracks[j].id).length;   // Dec 21: each tower switched is a click a player would make
+  if (!changes || !HAND("research")) return;
   order.forEach((t, j) => { Rs.towers[t.k].focus = tracks[j].id; });
+  CLICK("research", changes); if (!automatedNow("research")) HAB(["research", isPersonal() ? "weights" : "lowest"], changes);
 }
 const costMult = () => (2 - achB("cost")) / R("supply");   // Supply Chain research, and Star Power (−1% per achievement)
 const labBuilt = (k = 0) => !!(S.research && S.research.towers[k] && S.research.towers[k].built);
