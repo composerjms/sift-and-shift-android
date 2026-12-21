@@ -103,7 +103,7 @@ table.kvs tr.kvh th { color: var(--muted); font-weight: 400; text-transform: non
 table.kvs tr.kvd td, .stat-card table.kvs tr.kvd td.n { padding-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; max-width: 0; }
 table.kvs tr.kvd td.n { text-align: left; }   /* Dec 6: a value never wraps; if it doesn't fit, the steady-table check sees it and widens the column */
 #speedSeg, #phSpeed { display: none !important; }
-#autoBtn { min-width: 16ch; font-variant-numeric: tabular-nums; }   /* Dec 5 (James): one Autoplay button sets the speed: on = Auto, off = 1×. Admin can fix a speed (Stats → Admin) */   /* Dec 5: room for the page's scrollbar is always kept, so the layout doesn't jump when it comes and goes */
+#autoBtn { min-width: 16ch; font-variant-numeric: tabular-nums; }   /* Dec 5 (James): one Autoplay button sets the speed: on = Auto, off = 1×. Admin can fix a speed (Admin) */   /* Dec 5: room for the page's scrollbar is always kept, so the layout doesn't jump when it comes and goes */
 /* 10 tiles: one row when there's room, otherwise 5 x 2; phones get 2 per row */
 .readout {
   display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 1px;
@@ -1113,6 +1113,7 @@ table.kvt td.n { text-align: left; }
       <button class="btn" id="officeBtn" hidden title="The Office: promotions, room keys and furniture (perks)">Office</button>
       <button class="btn" id="ttBtn" hidden title="Tech Testing: trial runs with odd crew rules, for permanent boosts (pauses the main game)">Tech Testing</button>
       <button class="btn" id="mgBtn" hidden title="Meaner Gleaner: spend banked time off (pauses the main game)">Break room <b id="mgBank"></b></button>
+      <button class="btn" id="admBtn" aria-expanded="false" aria-controls="admBox" title="Testing switches and views">Admin</button>
       <button class="btn" id="menuBtn" aria-expanded="false" aria-controls="menuBox">Menu</button>
     </div>
   </header>
@@ -1154,6 +1155,7 @@ table.kvt td.n { text-align: left; }
       <button class="btn" type="button" data-phclick="musicBtn">Music</button>
       <button class="btn" type="button" data-phclick="pctBtn">Show %</button>
       <button class="btn" type="button" data-phclick="crewVisBtn">Hide crew</button>
+      <button class="btn" type="button" data-phclick="admBtn">Admin</button>
     </div>
     <div class="foot-btns">
       <button class="btn" id="achBtn">Achievements</button>
@@ -1163,13 +1165,12 @@ table.kvt td.n { text-align: left; }
     </div>
     <div class="zoomrow"><label for="zoomSel">Game zoom</label> <select id="zoomSel"></select> <span class="note" id="zoomNow"></span></div>
     <div class="zoomrow"><label for="supInput">Supervisor name</label> <input id="supInput" maxlength="24" placeholder="Supervisor"> <span class="note">for this save; it goes on the log files from now on.</span></div>
-    <div class="zoomrow"><label><input type="checkbox" id="rdLeftCb"> Status column on the left</label> <span class="note">test layout: Money, Map, Layers and the rest as a column beside the board instead of a bar across the top.</span></div>
     <div class="zoomrow"><label><input type="checkbox" id="tutOnCb"> Show tutorials</label> <button class="btn" type="button" id="tutReset">Show them all again</button> <span class="note">a short note and Steve's explanation the first time something new turns up, once per save. Turning them off still marks them seen; "show them all again" clears this save's list.</span></div>
     <div class="zoomrow"><label>Depth colours <select id="depthPalSel"><option value="rainbow">Rainbow</option><option value="safe">Colour-safe: dark to bright</option></select></label> <span class="note">Colour-safe runs from dark purple at full depth through red and orange to pale yellow near clean, so depth reads by brightness alone. Easier with colour blindness or a colour filter.</span></div>
     <div class="zoomrow"><label><input type="checkbox" id="rampMarksChk"> Cell arrows on the depth scale</label> <span class="note">Little arrows beside the depth scale for every part-dug cell. Off saves redrawing; the board already shows each cell.</span></div>
     <div class="zoomrow"><label><input type="checkbox" id="silentAchCb"> Silent repeat achievements</label> <span class="note">no pop-up for an achievement this save has earned in an earlier promotion. It still counts, and new ones still show.</span></div>
     <div class="zoomrow"><label><input type="checkbox" id="startPausedCb"> Start paused</label> <span class="note">a save you load (or a new game) opens paused, so you can set things up first. Space bar pauses and resumes any time.</span></div>
-    <div id="admHold" hidden><div class="zoomrow"><label><input type="checkbox" id="quietRepCb"> Quiet reports</label> <span class="note">admin: new daily reports and off-the-record notes don't pop up over the panel; they still collect in the Reports tab with its count.</span></div><div class="zoomrow"><button class="btn" type="button" id="autoLearnReset">Re-measure this computer</button> <span class="note" id="autoLearnNote"></span></div><div class="zoomrow"><button class="btn" id="benchBtn" type="button">Speed benchmark</button> <span class="note">Testing: tries 10×, 25×, 50×, 100× and 200×, then Auto at Light, Balanced and Full, about 12 seconds each, and measures how much game time each really delivers on this computer. The game keeps playing while it runs; your speed setting comes back afterwards.</span></div><div class="zoomrow"><label>Auto speed may use <select id="autoAimSel"><option value="60">Light: 60% of the computer</option><option value="80">Balanced: 80%</option><option value="95">Full: 95%</option></select></label> <span class="note">How much of the computer Auto lets the game take. Higher runs faster; the screen updates less smoothly and power use goes up.</span></div><div class="zoomrow"><label>Frame rate <select id="fpsSel"><option value="60">60 a second</option><option value="30">30 a second</option></select></label> <span class="note">30 halves the drawing work (lower power use); the game itself runs the same, and game time is unaffected.</span></div><div class="zoomrow"><label><input type="checkbox" id="drawOffCb"> Don't draw the board</label> <span class="note">admin speed test: the game keeps running and the numbers keep updating, but the board (2D or 3D) isn't drawn. Not saved: it's back on next time the game opens.</span></div></div>
+    <div id="admHold" hidden><div class="zoomrow"><label><input type="checkbox" id="rdLeftCb"> Status column on the left</label> <span class="note">test layout: Money, Map, Layers and the rest as a column beside the board instead of a bar across the top.</span></div><div class="zoomrow"><label><input type="checkbox" id="quietRepCb"> Quiet reports</label> <span class="note">admin: new daily reports and off-the-record notes don't pop up over the panel; they still collect in the Reports tab with its count.</span></div><div class="zoomrow"><button class="btn" type="button" id="autoLearnReset">Re-measure this computer</button> <span class="note" id="autoLearnNote"></span></div><div class="zoomrow"><button class="btn" id="benchBtn" type="button">Speed benchmark</button> <span class="note">Testing: tries 10×, 25×, 50×, 100× and 200×, then Auto at Light, Balanced and Full, about 12 seconds each, and measures how much game time each really delivers on this computer. The game keeps playing while it runs; your speed setting comes back afterwards.</span></div><div class="zoomrow"><label>Auto speed may use <select id="autoAimSel"><option value="60">Light: 60% of the computer</option><option value="80">Balanced: 80%</option><option value="95">Full: 95%</option></select></label> <span class="note">How much of the computer Auto lets the game take. Higher runs faster; the screen updates less smoothly and power use goes up.</span></div><div class="zoomrow"><label>Frame rate <select id="fpsSel"><option value="60">60 a second</option><option value="30">30 a second</option></select></label> <span class="note">30 halves the drawing work (lower power use); the game itself runs the same, and game time is unaffected.</span></div><div class="zoomrow"><label><input type="checkbox" id="drawOffCb"> Don't draw the board</label> <span class="note">admin speed test: the game keeps running and the numbers keep updating, but the board (2D or 3D) isn't drawn. Not saved: it's back on next time the game opens.</span></div></div>
     <div class="zoomrow"><label for="mileSel">Milestone saves</label> <select id="mileSel"><option value="0">Off</option><option value="5">Every 5 contracts</option><option value="10">Every 10 contracts</option><option value="20">Every 20 contracts</option></select>
       <span class="note">saves a code each time you sign one: in the Windows player straight into the saves folder; in a browser as a download (it may ask once to allow several)</span></div>
     <div class="zoomrow musicrow"><label for="musicVol">Music</label>
@@ -1192,6 +1193,11 @@ table.kvt td.n { text-align: left; }
     </details>
   </section>
 
+  <section class="savebox" id="admBox" hidden aria-labelledby="admTitle">
+    <div class="savehead"><h2 id="admTitle">Admin</h2><button class="btn" id="admClose">Close</button></div>
+    <p class="note">Testing switches and views, kept apart from the game's own settings.</p>
+    <div id="admBody"></div>
+  </section>
   <section class="savebox" id="officeBox" hidden aria-labelledby="officeTitle">
     <div class="savehead"><h2 id="officeTitle">The Office</h2><span class="office-tools" id="officeTools" hidden><button class="btn" type="button" id="officeCode">Save code</button><button class="btn" type="button" id="officeLog">This promotion's log</button></span><button class="btn" id="officeClose">Close</button></div>
     <div id="officeCodeBox" hidden class="office-code"><p class="note">The whole game as a code (the Office included). Copy it, or save it as a file.</p><textarea id="officeCodeText" rows="4" readonly spellcheck="false" aria-label="Save code"></textarea>
@@ -1812,7 +1818,7 @@ const AUTO_OPTS = {
   promote:   { label: "Promotions (testing)", info: "Whether autoplay takes a promotion for you once this promotion's contract cap is reached (25 the first time, then 5 more each promotion). The game waits in the Office until you start the next one. Off by default. Overtime: finished maps past the cap add promotion points, up to +25% once you've finished as many overtime maps as this promotion's cap (5 at a cap of 5, 25 at 25, 100 at 100), so the later choices keep digging first.", opts: [["manual", "Never: I'll promote myself in the Office"], ["asap", "As soon as one is available"], ["ot20", "After 20 finished overtime maps (or full overtime, if that comes first)"], ["ot50", "After 50 finished overtime maps (or full overtime, if that comes first)"], ["otmax", "At full overtime (+25%)"]] },
   office:    { label: "Office between promotions (testing)", info: "What autoplay does in the Office after a promotion. Buy cheapest: uses any room keys first (lowest floor first), then buys one piece in every open room that has none, then keeps buying the cheapest piece anywhere until the points run out, and starts the next promotion. If a room's first piece can't be afforded yet, it saves the points for it and starts the promotion.", opts: [["manual", "Leave it to me: the Office waits for me"], ["list", "Buy from my priority list (set it in the Office); a room key waits for me"], ["cheap", "Buy cheapest: open rooms, one piece in each, then cheapest; then start the next promotion"], ["jbcheap", "Job boards first, then cheapest: a key opens a Job board whenever one can open, otherwise as Buy cheapest"], ["suggest", "Buy what the Suggestion Box suggests (admin, testing): carries on, and only waits before a rebuild"]] },
 };
-const ADMIN_AP = ["promote", "office"];   // Dec 5: the testing-only autoplay settings live in Stats → Admin
+const ADMIN_AP = ["promote", "office"];   // Dec 5: the testing-only autoplay settings live in Admin
 const autoDefaults = () => ({ mg: "manual", mgAt: "n1", pdays: "breaks", canFirst: false, brain: "planner", style: "balanced", glean: "busy", layout: "type", hiring: "priced", rakes: "best", research: "lowest", summary: "stop", contracts: "auto", promote: "manual", office: "manual" });
 const AP = (k) => !deskLocked(k) && S.auto && S.auto[k] !== undefined ? S.auto[k] : autoDefaults()[k];   // v8: a setting the Front desk hasn't opened plays at its default
 function newState() {
@@ -2103,8 +2109,8 @@ function milestoneSave(doneAt, end) {
     return;
   }
   const nm = `slot${curSlot}-${supSlug()}-p${logPromo()}-after-c${done}.txt`;
-  if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) {   // v9 Android app: kept quietly with the test logs; share any of them from Stats → Admin → Test logs
-    try { const code = makeCode(); idbAppend(nm, code); appFileAppend("saves/" + nm, code, true); toast(`Milestone save: contract ${done} done. It's in Documents/SiftAndShift/saves (and Stats → Admin → Test logs).`); } catch (e) {}
+  if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) {   // v9 Android app: kept quietly with the test logs; share any of them from Admin → Test logs
+    try { const code = makeCode(); idbAppend(nm, code); appFileAppend("saves/" + nm, code, true); toast(`Milestone save: contract ${done} done. It's in Documents/SiftAndShift/saves (and Admin → Test logs).`); } catch (e) {}
     return;
   }
   try { downloadText("sift-shift-" + nm, makeCode()).then(ok => { if (ok) toast(`Milestone save: contract ${done} done, code downloaded.`); }); } catch (e) {}
@@ -5423,6 +5429,7 @@ function multTable(share) {
 }
 const statPage = {};   // which page each long table is on
 let statSub = "cur"; try { statSub = localStorage.getItem("siftshift-statsub") || "cur"; } catch (e) {}
+if (statSub === "adm") statSub = "cur";   // Dec 21 (James): Admin is its own button now
 function pager(key, rows, per = 10) {   // rows newest first; ten to a page
   const n = Math.max(1, Math.ceil(rows.length / per)), p = Math.min(statPage[key] || 0, n - 1); statPage[key] = p;
   return { rows: rows.slice(p * per, p * per + per), ctl: n > 1 ? `<div class="st-pager"><button class="btn" data-pg="${key}" data-d="-1"${p ? "" : " disabled"}>‹ Newer</button><span>Page ${p + 1} of ${n}</span><button class="btn" data-pg="${key}" data-d="1"${p < n - 1 ? "" : " disabled"}>Older ›</button></div>` : "" };
@@ -5431,7 +5438,7 @@ function pager(key, rows, per = 10) {   // rows newest first; ten to a page
 function lastOfficeHTML() {
   const O = officeS(), sg = O.sug;
   if (!O.promos) return `<p class="note">Nothing yet: the Office opens at your first promotion.</p>`;
-  if (!sg || sg.promo !== O.promos || sg.err) return `<p class="note">No review for promotion ${O.promos}. ${sbAdmin() ? "" : "Turn on the Suggestion Box (Stats → Admin) to see what the Office bought and why."}</p>`;
+  if (!sg || sg.promo !== O.promos || sg.err) return `<p class="note">No review for promotion ${O.promos}. ${sbAdmin() ? "" : "Turn on the Suggestion Box (Admin) to see what the Office bought and why."}</p>`;
   const nm = (k) => PIECE_BY[k] ? PIECE_BY[k].name : ROOM_BY[k] ? ROOM_BY[k].name : k;
   const rows = sg.buys.map(b => { const got = (O.furn[b.key] || 0) >= b.tier;
     return `<tr${got ? "" : ' class="olp-not"'}><th scope="row">${escHtml(nm(b.key))}${got ? "" : ' <span class="sub">(not bought)</span>'}</th><td class="olp-tier">${b.tn ? escHtml(b.tn) + " " : ""}<span class="sub">${b.tier}</span></td><td class="n">${b.cost}</td><td class="n">${b.h ? b.h.toFixed(2) + " h" : "—"}</td><td class="olp-why">${b.tidy || /^Tidy-up/.test(b.why || "") ? "Tidy-up: spare points" : b.why ? escHtml(b.why) : "—"}</td></tr>`; }).join("");
@@ -5444,7 +5451,7 @@ function updateStats() {
   // the page is rebuilt a few times a second: each part is only replaced when it changed, and anything scrolled
   // sideways (the long tables) keeps its place
   if (!body.dataset.parts) {
-    body.innerHTML = `<div class="seg st-sub" role="tablist" aria-label="Stats views"><button type="button" role="tab" data-sub="cur"><span class="ph-hide">Current</span><span class="ph-only">Curr</span></button><button type="button" role="tab" data-sub="dps" class="ph-hide">Dig/sec</button><button type="button" role="tab" data-sub="mult"><span class="ph-hide">Multipliers</span><span class="ph-only">Multi</span></button><button type="button" role="tab" data-sub="aspd"><span class="ph-hide">Auto speed</span><span class="ph-only">Speed</span></button><button type="button" role="tab" data-sub="adm">Admin</button><button type="button" role="tab" data-sub="key">Legend</button></div>
+    body.innerHTML = `<div class="seg st-sub" role="tablist" aria-label="Stats views"><button type="button" role="tab" data-sub="cur"><span class="ph-hide">Current</span><span class="ph-only">Curr</span></button><button type="button" role="tab" data-sub="dps" class="ph-hide">Dig/sec</button><button type="button" role="tab" data-sub="mult"><span class="ph-hide">Multipliers</span><span class="ph-only">Multi</span></button><button type="button" role="tab" data-sub="aspd"><span class="ph-hide">Auto speed</span><span class="ph-only">Speed</span></button><button type="button" role="tab" data-sub="key">Legend</button></div>
       <div data-subpane="cur"><div class="stat-grid">
         <details class="st-sec stat-card" data-sec="cmap" open><summary>Current map breakdown</summary><div class="tblwrap" data-part="map"></div></details>
         <details class="st-sec stat-card" data-sec="ccrew" open><summary>Crew</summary><div class="tblwrap" data-part="crew"></div></details>
@@ -5484,11 +5491,19 @@ function updateStats() {
       const g = e.target.closest("[data-pg]"); if (g && !g.disabled) { statPage[g.dataset.pg] = Math.max(0, (statPage[g.dataset.pg] || 0) + +g.dataset.d); updateStats(); }
     });
     body.addEventListener("toggle", () => updateStats(), true);
+    { const ab = document.getElementById("admBody"), ap = body.querySelector('[data-subpane="adm"]');   // Dec 21 (James): Admin is its own button; its views and switches move there
+      if (ab && ap) { ap.removeAttribute("data-subpane"); ap.hidden = false; ab.appendChild(ap);
+        const ar = document.querySelector(".ach-reset"); if (ar) { const d = document.createElement("details"); d.className = "st-sec"; d.innerHTML = "<summary>Achievements (testing)</summary>"; d.appendChild(ar); ap.appendChild(d); }
+        ab.addEventListener("click", (e) => { const g = e.target.closest("[data-pg]"); if (g && !g.disabled) { statPage[g.dataset.pg] = Math.max(0, (statPage[g.dataset.pg] || 0) + +g.dataset.d); updateAdmin(); } });
+        ab.addEventListener("toggle", () => updateAdmin(), true); } }
   }
-  body.querySelectorAll("[data-sub]").forEach(b => b.setAttribute("aria-selected", b.dataset.sub === statSub));
-  body.querySelectorAll("[data-subpane]").forEach(p => { p.hidden = p.dataset.subpane !== statSub; });
+  const admRoot = document.getElementById("admBody"), q = (sel) => body.querySelector(sel) || (admRoot && admRoot.querySelector(sel));
+  if (statSub !== "__adm") {
+    body.querySelectorAll("[data-sub]").forEach(b => b.setAttribute("aria-selected", b.dataset.sub === statSub));
+    body.querySelectorAll("[data-subpane]").forEach(p => { p.hidden = p.dataset.subpane !== statSub; });
+  }
   const put = (part, html) => {
-    const el = body.querySelector(`[data-part="${part}"]`); if (!el || el.dataset.html === html) return;
+    const el = q(`[data-part="${part}"]`); if (!el || el.dataset.html === html) return;
     const keep = [...el.querySelectorAll(".tblwrap")].map(w => [w.scrollLeft, w.scrollTop]), self = el.classList.contains("tblwrap") ? [el.scrollLeft, el.scrollTop] : null;
     el.innerHTML = html; el.dataset.html = html;
     el.querySelectorAll(".tblwrap").forEach((w, k) => { if (keep[k]) { w.scrollLeft = keep[k][0]; w.scrollTop = keep[k][1]; } });
@@ -5506,7 +5521,8 @@ function updateStats() {
       if (w && autoSpdFollow !== m) { let c = null; for (const el of w.querySelectorAll("[data-m]")) if (+el.dataset.m <= m) c = el;
         if (c) { w.scrollTop = Math.max(0, c.offsetTop - (w.clientHeight - c.offsetHeight) / 2); autoSpdFollow = m; } } }
     return; }
-  const open = (k) => { const d = body.querySelector(`[data-sec="${k}"]`); return d && d.open; };   // only the open sections are worked out
+  if (statSub !== "__adm") return;   // Dec 21: the rest is the Admin box (updateAdmin)
+  const open = (k) => { const d = q(`[data-sec="${k}"]`); return d && d.open; };   // only the open sections are worked out
   if (open("mshare")) put("mshare", multTable(true));
   if (open("proj")) {
     const t = projTable(), m = t.match(/^([\s\S]*?<tbody>)([\s\S]*)(<\/tbody>[\s\S]*)$/);
@@ -5529,6 +5545,7 @@ function updateStats() {
   if (open("spill")) put("spill", spillRunHTML());
   if (open("logs") && !document.getElementById("logStat")) buildLogBox();
 }
+function updateAdmin() { const was = statSub; statSub = "__adm"; try { updateStats(); } finally { statSub = was; } }
 
 
 // max spill: "12% (size 3)", and the whole run's record, a row per contract with a column per map
@@ -8703,6 +8720,11 @@ function wire() {
   const setMenu = (open) => { if (open && !document.getElementById("autoBox").hidden) document.getElementById("autoClose").click(); mbox.hidden = !open; mb.setAttribute("aria-expanded", String(open)); altScreen(mbox, open); if (!open && themeEdit) themeApply();   /* unsaved theme edits go back */
     if (open) document.getElementById("menuNote").textContent = `Slot ${curSlot} · contract ${S.contract.n + 1}, map ${S.map} · played ${fmtTime(S.playTime || 0)}. The game saves itself every few seconds.`; };
   mb.addEventListener("click", () => setMenu(mbox.hidden));
+  { const ab = document.getElementById("admBtn"), abox = document.getElementById("admBox");   // Dec 21 (James): Admin, its own button
+    const setAdm = (open) => { if (open) { if (!document.getElementById("autoBox").hidden) document.getElementById("autoClose").click(); setMenu(false); }
+      abox.hidden = !open; ab.setAttribute("aria-expanded", String(open)); altScreen(abox, open); if (open) { updateAdmin(); updateLogBox(); } };
+    ab.addEventListener("click", () => setAdm(abox.hidden));
+    document.getElementById("admClose").addEventListener("click", () => setAdm(false)); }
   const achBox = document.getElementById("achBox");
   document.getElementById("achBtn").addEventListener("click", () => { setMenu(false); renderAch(); achBox.hidden = false; });
   const storyBox = document.getElementById("storyBox");
@@ -9973,6 +9995,7 @@ function frame(now) {
       document.getElementById("mgBank").textContent = `${S.mg.bank}/${MG.cap()}${S.mg.pdays ? ` +${S.mg.pdays}` : ""} · ${nx < 0 ? "full" : mins >= 60 ? "next " + Math.floor(mins / 60) + "h" + String(mins % 60).padStart(2, "0") : "next " + mins + "m"}`;
       mb.title = `Meaner Gleaner: spend banked time off (pauses the main game). ${S.mg.bank} of ${MG.cap()} runs banked${S.mg.pdays ? `, plus ${S.mg.pdays} personal day${S.mg.pdays === 1 ? "" : "s"}` : ""}. ${nx < 0 ? "The bank is full: any more time off is forfeited until you use some." : `Next run in ${mins} minute${mins === 1 ? "" : "s"} of game time.`}`; } }
     if (!document.getElementById("paneStats").hidden) { updateStats(); updateLogBox(); }
+    if (!document.getElementById("admBox").hidden) { updateAdmin(); updateLogBox(); }
     document.getElementById("tab-res").hidden = !(labAvail(0) || anyLab());
     renderResearch(); renderShop(); updateLabHighlight();
     if (!document.getElementById("autoBox").hidden && (uiTick = (uiTick || 0) + 1) % 4 === 0) refreshPersonalPreview();
@@ -10306,7 +10329,7 @@ function wireSaveCodes() {
     mileRows = await mileList(curSlot);
     mileWrap.hidden = false;
     mileListEl.innerHTML = mileRows.length ? mileRows.map((m, i) => `<div class="mile-row"><span>${m.sup || "?"} · p${m.promo} · ${m.end ? `end of the promotion (contract ${m.after}, into the Office)` : `after contract ${m.after}`} · <span class="sub">${(m.at || "").slice(0, 16).replace("T", " ")} UTC</span></span> <button class="btn" type="button" data-mile="${i}">Load</button></div>`).join("")
-      : `None kept yet. Milestone saves are made when the milestone setting is on (Stats → Admin); this slot keeps its newest 5 plus the end of the last promotion.`;
+      : `None kept yet. Milestone saves are made when the milestone setting is on (Menu → Milestone saves); this slot keeps its newest 5 plus the end of the last promotion.`;
   }
   mileListEl.addEventListener("click", (e) => {
     const b = e.target.closest("[data-mile]"); if (!b) return; const m = mileRows[+b.dataset.mile]; if (!m) return;
