@@ -7415,6 +7415,12 @@ function render() {
     { const shp = !rakeFolded(t) && t.claim && t.cshape && w === t.cw && h === t.ch ? t.cshape : "";   // a + (or T, Z) footprint: mask the box down to its cells
       el.classList.toggle("shaped", !!shp);
       if (el.dataset.shp !== shp) { el.dataset.shp = shp;
+        { const tk = el.lastChild;   // Dec 22 (James): on a + (or T, Z) footprint the tank bar sits under its widest row of cells, not across the empty corners of the box
+          if (!shp) { tk.style.left = tk.style.right = tk.style.bottom = ""; }
+          else { const rows = {}; for (const c of shp.split(" ")) { const [cx, cy] = c.split(",").map(Number); (rows[cy] = rows[cy] || []).push(cx); }
+            let best = null; for (const y in rows) { const xs = rows[y].sort((p, q) => p - q); let a0 = xs[0], run = [xs[0], xs[0]];
+              for (let i = 1; i <= xs.length; i++) { if (i < xs.length && xs[i] === xs[i - 1] + 1) continue; const r = [a0, xs[i - 1]]; if (!best || r[1] - r[0] > best.x1 - best.x0 || (r[1] - r[0] === best.x1 - best.x0 && +y > best.y)) best = { y: +y, x0: r[0], x1: r[1] }; if (i < xs.length) a0 = xs[i]; } }
+            tk.style.left = `calc(${(best.x0 / w * 100).toFixed(3)}% + 2px)`; tk.style.right = `calc(${((w - 1 - best.x1) / w * 100).toFixed(3)}% + 2px)`; tk.style.bottom = `calc(${((h - 1 - best.y) / h * 100).toFixed(3)}% + 2px)`; } }
         if (!shp) el.style.backgroundImage = "";
         else {   // outline just its cells: every cell edge that doesn't touch another of its cells
           const set = new Set(shp.split(" ")), segs = [], col = isCH(t) ? "#6bbf59" : isXI(t) ? "#e8892c" : isX(t) ? "#f2b84b" : "#9fd3ff";
