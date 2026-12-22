@@ -252,6 +252,9 @@ body.watching.still .watch-exit { opacity: 0; pointer-events: none; }
 .qbtn { font: inherit; font-size: 0.8em; line-height: 1; min-width: 1.6em; padding: 2px 5px; border: 1px solid var(--line, #556); border-radius: 4px; background: transparent; color: var(--accent, #9fd3ff); cursor: pointer; }
 .qbtn:hover { background: rgba(255,255,255,0.08); }
 .why-card { max-width: min(520px, 92vw); } .why-card h3 { margin: 0 0 8px; } .why-card p { margin: 0 0 12px; line-height: 1.45; }
+.sugdef { font-size: 0.8em; color: var(--gold, #e8c15a); opacity: 0.85; margin-left: 6px; white-space: nowrap; }
+.adm-tag { color: var(--gold, #e8c15a); font-weight: 600; }
+#tHead [data-tk] { cursor: default; }
 .csum-wrap { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; background: rgba(6, 8, 10, 0.72); padding: 16px; }
 .csum { width: min(760px, 100%); max-height: calc(100vh / var(--z, 1) - 32px); overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--gold); border-radius: 10px; padding: 18px 20px; display: grid; gap: 14px; }
 .csum h2 { margin: 0; font-family: var(--f-display); letter-spacing: 0.05em; text-transform: uppercase; font-size: 1.2rem; }
@@ -1096,8 +1099,9 @@ table.kvt td.n { text-align: left; }
 
 <div class="title-screen" id="titleScreen" role="dialog" aria-modal="true" aria-labelledby="tHead">
   <div class="title-card">
-    <h1 id="tHead">Sift &amp; Shift <span style="color:var(--gold)">v1.2.1.12</span></h1>
+    <h1 id="tHead"><span data-tk="a">S</span>ift <span data-tk="b">&amp;</span> <span data-tk="c">S</span>hift <span style="color:var(--gold)">v1.2.1.12</span></h1>
     <p class="note" id="tSub">Flatten the solar system, one layer at a time.</p>
+    <p class="note adm-tag" id="tAdm" hidden>Admin mode</p>
     <div id="tBody"></div>
   </div>
 </div>
@@ -1713,8 +1717,8 @@ async function benchRun() {
   box.addEventListener("click", (e) => { const b = e.target.closest("[data-b]"); if (!b) return;
     if (b.dataset.b === "stop") { if (benchBusy) stop = true; else box.remove(); }
     if (b.dataset.b === "use") { const r = best();
-      if (r.mode[0] === "auto") { autoAim = r.mode[1]; try { localStorage.setItem("siftshift-autoaim", String(autoAim)); } catch (e) {} const as = document.getElementById("autoAimSel"); if (as) as.value = String(autoAim); try { localStorage.setItem("siftshift-admspeed", "auto"); } catch (e) {} }
-      else { try { localStorage.setItem("siftshift-admspeed", String(r.mode[1])); } catch (e) {} }
+      if (r.mode[0] === "auto") { autoAim = r.mode[1]; try { localStorage.setItem("siftshift-autoaim", String(autoAim)); } catch (e) {} const as = document.getElementById("autoAimSel"); if (as) as.value = String(autoAim); try { admSet("speed", "auto"); } catch (e) {} }
+      else { try { admSet("speed", String(r.mode[1])); } catch (e) {} }
       { const sel = document.getElementById("admSpeedSel"); if (sel) sel.value = String(admSpeed() || "auto"); } applyApSpeed(true); syncAutoBtn();
       box.remove(); toast(`Speed set to ${r.label}.`); } });
   for (let i = 0; i < modes.length && !stop; i++) {
@@ -1825,7 +1829,18 @@ const AUTO_OPTS = {
 };
 const ADMIN_AP = ["promote", "office"];   // Dec 5: the testing-only autoplay settings live in Admin
 const autoDefaults = () => ({ mg: "manual", mgAt: "n1", pdays: "breaks", canFirst: false, brain: "planner", style: "balanced", glean: "busy", layout: "type", hiring: "priced", rakes: "best", research: "lowest", summary: "stop", contracts: "auto", promote: "manual", office: "manual" });
-const AP = (k) => !deskLocked(k) && S.auto && S.auto[k] !== undefined ? S.auto[k] : autoDefaults()[k];   // v8: a setting the Front desk hasn't opened plays at its default
+const AP = (k) => ADMIN_AP.includes(k) ? (!adminMode() ? autoDefaults()[k] : (() => { try { const a = S && S.office && S.office.adm; if (a && a[k] != null) return a[k]; } catch (e) {} return ADM_AP_SUG[k]; })())   /* Dec 22: testing settings only count in admin mode */
+  : !deskLocked(k) && S.auto && S.auto[k] !== undefined ? S.auto[k] : autoDefaults()[k];
+// Dec 22 (James): admin mode. Turned on (and off) from the title screen with a deliberate click sequence on the letters; remembered on the device.
+// With it off, the testing switches are ignored and the game plays at player settings. With it on, they're kept with each save (in the Office),
+// and a save that has none yet uses James's suggested defaults.
+const adminMode = () => { try { return localStorage.getItem("siftshift-adminmode") === "1"; } catch (e) { return false; } };
+const ADM = { thin: { sug: "1", player: "1", txt: "on" }, pace: { sug: "1", player: "0", txt: "on" }, attn: { sug: "20/10", player: "", txt: "on, 20 / 10" }, cap0: { sug: "5", player: "25", txt: "5" },
+  mgspd: { sug: "0", player: "0", txt: "follow the promotion" }, speed: { sug: "promo", player: "auto", txt: "capped at the promotion number" }, rdleft: { sug: "1", player: "1", txt: "on" }, quiet: { sug: "0", player: "0", txt: "off" } };
+const ADM_AP_SUG = { promote: "otmax", office: "suggest" }, ADM_AP_TXT = { promote: "at full overtime", office: "buy what the Suggestion Box suggests" };
+function admGet(k) { if (!adminMode()) return ADM[k].player; try { const a = S && S.office && S.office.adm; if (a && a[k] != null) return String(a[k]); } catch (e) {} return ADM[k].sug; }
+function admSet(k, v) { try { const O = officeS(); (O.adm || (O.adm = {}))[k] = String(v); } catch (e) {} }
+const admSug = (k) => ` <span class="sugdef">Suggested: ${ADM[k] ? ADM[k].txt : ADM_AP_TXT[k]}</span>`;   // v8: a setting the Front desk hasn't opened plays at its default
 function newState() {
   return {
     v: 1, money: 0, minis: [], log: [], fused: 0, target: { early: { s: 8, r: 8, x: 4 }, s: 2, r: 2, m: 4, ss: 8, sr: 4, x: 1, xi: 2, plan: TGT_PLAN_DEFAULT() }, nextR: 1, spill: new Array(100).fill(0), lucky: new Array(100).fill(0), W: 10, H: 10, boardW: 10, boardH: 10, nextG: 1, phase: "dig", clearAt: 0, map: 1, bases: 1, shed: 0, syn: { s: 0, r: 0 }, maxMap: 1, dirt: 0, totalDust: 0, gameTime: 0, mapStart: 0, mapTimes: [],
@@ -1907,18 +1922,18 @@ function CLICK(cat, n = 1) { try { if (!S) return; const auto = automatedNow(cat
 // one hand, like a player with one mouse: 3–4 s of real time (at 1×) after a click of the same kind as the one before, 5–6 s after a
 // switch to another kind. Kinds that are waiting take turns (whoever has waited longest goes next); automated kinds act at once.
 // The Office between promotions and the Final Dig aren't paced. Layout moves and closing a summary aren't held back, but they still keep the hand busy.
-const paceOn = () => { try { return localStorage.getItem("siftshift-pace") === "1"; } catch (e) { return false; } };
-document.addEventListener("change", (e) => { if (e.target && e.target.id === "paceChk") { try { localStorage.setItem("siftshift-pace", e.target.checked ? "1" : "0"); } catch (x) {} } });
+const paceOn = () => admGet("pace") === "1";
+document.addEventListener("change", (e) => { if (e.target && e.target.id === "paceChk") { admSet("pace", e.target.checked ? "1" : "0"); } });
 let handAt = 0, handKind = "", handTick = 0; const handWant = {};
 // Dec 15 (James): "Check in and out" goes with the pace switch: the player is there for `on` real minutes (at 1×), then away for `off`.
 // While away, nothing that isn't automated yet gets clicked; automated kinds keep going. Stored as "20/10", or "" when off.
-const attnCfg = () => { try { const m = /^(\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)$/.exec(localStorage.getItem("siftshift-attn") || ""); return m && +m[1] > 0 ? { on: +m[1], off: +m[2] } : null; } catch (e) { return null; } };
+const attnCfg = () => { try { const m = /^(\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)$/.exec(admGet("attn") || ""); return m && +m[1] > 0 ? { on: +m[1], off: +m[2] } : null; } catch (e) { return null; } };
 let attnT = 0, attnLast = null;   // real seconds (at 1×) the run has been going, for the check-in cycle
 const attnAway = () => { const a = attnCfg(); if (!a || !a.off) return false; return attnT % ((a.on + a.off) * 60) >= a.on * 60; };
 function attnStep() { const g = S.gameTime; if (attnLast != null && g > attnLast && g - attnLast < 3600) attnT += (g - attnLast) / Math.max(1, achSpeed()); attnLast = g; }
 document.addEventListener("change", (e) => { const id = e.target && e.target.id; if (id !== "attnChk" && id !== "attnOn" && id !== "attnOff") return;
   const q = (x) => document.getElementById(x) || {}, on = +q("attnOn").value || 20, off = +q("attnOff").value || 0;
-  try { localStorage.setItem("siftshift-attn", q("attnChk").checked ? `${on}/${off}` : ""); } catch (x) {} });
+  admSet("attn", q("attnChk").checked ? `${on}/${off}` : ""); });
 const handPacing = () => !!(autoplay && !userAct && S && !S.fd && paceOn());
 function HAND(kind) {   // may autoplay make this click now?
   if (!handPacing() || automatedNow(kind)) return true;
@@ -2873,8 +2888,8 @@ const depthAt = (n) => Math.max(1, Math.round(depthOf(n) * depthScale() * shallo
 const depth = () => depthAt(S.map);
 // Dec 14 (James): early promotions dig shallower maps: 21% fewer layers at p0, 3% less of a cut each promotion, none from p7 (dirt priced up to match, like door 3)
 const EARLY_THIN = [0.21, 0.18, 0.15, 0.12, 0.09, 0.06, 0.03];
-const earlyThin = () => { try { if (localStorage.getItem("siftshift-earlythin") === "0") return 0; const p = (S && S.office && S.office.promos) || 0; return EARLY_THIN[p] || 0; } catch (e) { return 0; } };
-document.addEventListener("change", (e) => { if (e.target && e.target.id === "thinChk") { try { localStorage.setItem("siftshift-earlythin", e.target.checked ? "1" : "0"); } catch (x) {} } });
+const earlyThin = () => { try { if (admGet("thin") === "0") return 0; const p = (S && S.office && S.office.promos) || 0; return EARLY_THIN[p] || 0; } catch (e) { return 0; } };
+document.addEventListener("change", (e) => { if (e.target && e.target.id === "thinChk") { admSet("thin", e.target.checked ? "1" : "0"); } });
 function shallow() { let f = 1 - earlyThin(); try { const t = doorTier("shallow"); f *= 1 - DOORS.shallow.per * t; } catch (e) {} return f; }   // door 3: fewer layers per map (dirt worth 1/that more)   // v7: deeper every contract
 const epsU = () => depth() * 1e-9;
 const maxW = (t) => 2 + t.u.w;
@@ -5493,7 +5508,7 @@ function updateStats() {
         <details class="st-sec" data-sec="spill"><summary>Spill per map: this promotion only, one row per contract</summary><div data-part="spill"></div></details>
         <details class="st-sec" data-sec="proj"><summary>Projection accuracy: this promotion only, by how much of the map was cleared (2% to 97%)</summary><div data-part="proj"></div></details>
         <details class="st-sec" data-sec="mshare"><summary>Multipliers: right now, share of each total</summary><div data-part="mshare"></div></details>
-        <details class="st-sec" data-sec="admsw" open><summary>Testing switches</summary><div class="zoomrow"><label class="chk"><input type="checkbox" id="thinChk"${(() => { try { return localStorage.getItem("siftshift-earlythin") !== "0" ? " checked" : ""; } catch (e) { return " checked"; } })()}> Shallower early maps</label> <span class="note">p0 has 21% fewer layers per map, 3% less of a cut each promotion after, none from p7; the dirt is priced up to match. Takes effect on the next map.</span></div><div class="zoomrow"><label class="chk"><input type="checkbox" id="paceChk"${paceOn() ? " checked" : ""}> Play at a person's pace</label> <span class="note">Autoplay's clicks that the automation schedule hasn't taken over yet go through one hand: 3–4 s of real time after a click of the same kind, 5–6 s after switching kinds. The Office and the Final Dig aren't paced. Logged as pace 1.</span></div><div class="zoomrow"><label class="chk"><input type="checkbox" id="attnChk"${attnCfg() ? " checked" : ""}> Check in and out:</label> there for <input type="number" id="attnOn" min="1" step="1" value="${attnCfg() ? attnCfg().on : 20}" style="width:4em"> min, away for <input type="number" id="attnOff" min="0" step="1" value="${attnCfg() ? attnCfg().off : 10}" style="width:4em"> min <span class="note">Real minutes at 1×. Goes with the pace switch: while away, nothing that isn't automated yet gets clicked. Logged as attn.</span></div><div class="zoomrow"><label>First contract cap: <input type="number" id="cap0In" min="5" max="25" step="5" value="${cap0()}" style="width:4em"></label> <span class="note">p0's cap (normally 25); each promotion still adds 5, up to 100. Takes effect at the next run. Logged as cap0 on the promotion line.</span></div><div class="zoomrow"><label for="mgSpdSel">Break room speed</label> <select id="mgSpdSel">${[[0, "Follow the promotion (players)"], [1, "1×"], [5, "5×"], [25, "25×"], [100, "100×"], [200, "200× (bigger work budget)"]].map(([v, t]) => `<option value="${v}"${mgSpdAdmin() === v ? " selected" : ""}>${t}</option>`).join("")}</select> <span class="note">Players have no speed buttons in the break room: it runs at the promotion number (1× in p0 and p1). Logged as spd on each break.</span></div><div class="zoomrow"><label>Autoplay speed <select id="admSpeedSel"><option value="auto">Auto: as fast as this computer allows</option><option value="stage">Auto, capped by promotion (test): at most 1× p0–2, 5× p3–5, 10× p6–8, 15× p9–11, 20× p12+</option><option value="promo">Auto, capped at the promotion number (test): at most 1× p0–1, then p2 2×, p6 6×, p12 12×…</option><option value="1">1×: normal pace (autoplay decides, nothing sped up)</option>${[5, 10, 15, 20, 25, 50, 100, 200].map(v => `<option value="${v}">Fixed ${v}×</option>`).join("")}</select></label> <span class="note">admin only: a fixed speed for tests; players get Auto</span></div>${ADMIN_AP.map(k => `<div class="zoomrow"><label>${AUTO_OPTS[k].label} <select data-admap="${k}">${AUTO_OPTS[k].opts.map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select></label></div>`).join("")}<div id="admMoveHere"></div></details>
+        <details class="st-sec" data-sec="admsw" open><summary>Testing switches</summary><div class="zoomrow"><label class="chk"><input type="checkbox" id="thinChk"${admGet("thin") !== "0" ? " checked" : ""}> Shallower early maps</label> <span class="note">p0 has 21% fewer layers per map, 3% less of a cut each promotion after, none from p7; the dirt is priced up to match. Takes effect on the next map.</span></div><div class="zoomrow"><label class="chk"><input type="checkbox" id="paceChk"${paceOn() ? " checked" : ""}> Play at a person's pace</label> <span class="note">Autoplay's clicks that the automation schedule hasn't taken over yet go through one hand: 3–4 s of real time after a click of the same kind, 5–6 s after switching kinds. The Office and the Final Dig aren't paced. Logged as pace 1.</span></div><div class="zoomrow"><label class="chk"><input type="checkbox" id="attnChk"${attnCfg() ? " checked" : ""}> Check in and out:</label> there for <input type="number" id="attnOn" min="1" step="1" value="${attnCfg() ? attnCfg().on : 20}" style="width:4em"> min, away for <input type="number" id="attnOff" min="0" step="1" value="${attnCfg() ? attnCfg().off : 10}" style="width:4em"> min <span class="note">Real minutes at 1×. Goes with the pace switch: while away, nothing that isn't automated yet gets clicked. Logged as attn.</span></div><div class="zoomrow"><label>First contract cap: <input type="number" id="cap0In" min="5" max="25" step="5" value="${cap0()}" style="width:4em"></label> <span class="note">p0's cap (normally 25); each promotion still adds 5, up to 100. Takes effect at the next run. Logged as cap0 on the promotion line.</span></div><div class="zoomrow"><label for="mgSpdSel">Break room speed</label> <select id="mgSpdSel">${[[0, "Follow the promotion (players)"], [1, "1×"], [5, "5×"], [25, "25×"], [100, "100×"], [200, "200× (bigger work budget)"]].map(([v, t]) => `<option value="${v}"${mgSpdAdmin() === v ? " selected" : ""}>${t}</option>`).join("")}</select> <span class="note">Players have no speed buttons in the break room: it runs at the promotion number (1× in p0 and p1). Logged as spd on each break.</span></div><div class="zoomrow"><label>Autoplay speed <select id="admSpeedSel"><option value="auto">Auto: as fast as this computer allows</option><option value="stage">Auto, capped by promotion (test): at most 1× p0–2, 5× p3–5, 10× p6–8, 15× p9–11, 20× p12+</option><option value="promo">Auto, capped at the promotion number (test): at most 1× p0–1, then p2 2×, p6 6×, p12 12×…</option><option value="1">1×: normal pace (autoplay decides, nothing sped up)</option>${[5, 10, 15, 20, 25, 50, 100, 200].map(v => `<option value="${v}">Fixed ${v}×</option>`).join("")}</select></label> <span class="note">admin only: a fixed speed for tests; players get Auto</span></div>${ADMIN_AP.map(k => `<div class="zoomrow"><label>${AUTO_OPTS[k].label} <select data-admap="${k}">${AUTO_OPTS[k].opts.map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select></label></div>`).join("")}<div id="admMoveHere"></div></details>
         <details class="st-sec" data-sec="logs"><summary>Test logs</summary></details>
       </div>
       <div data-subpane="key" hidden></div>`;
@@ -5502,8 +5517,8 @@ function updateStats() {
     { const d = document.getElementById("dpsTblBox"), h = body.querySelector("#dpsTabHome"); if (d && h) h.appendChild(d); }   // Dec 10 (James): Dig / sec by type is its own Stats tab now
     { const tc = body.querySelector("#steadyChk"); if (tc) { tc.checked = !window.steadyOff; tc.onchange = () => { window.steadyOff = !tc.checked; try { localStorage.setItem("siftshift-steady", tc.checked ? "1" : "0"); } catch (e) {} if (window.steadyOff) for (const t of document.querySelectorAll("table[data-fx]")) unsteady(t); }; } }
     { const fc = body.querySelector("#fdChk"); if (fc) { fc.checked = fdOn(); fc.onchange = () => { try { localStorage.setItem("siftshift-fd", fc.checked ? "1" : "0"); } catch (e) {} }; } }
-    { const sel = body.querySelector("#admSpeedSel"); if (sel) { sel.value = (() => { try { return localStorage.getItem("siftshift-admspeed") || "auto"; } catch (e) { return "auto"; } })(); sel.onchange = () => { try { localStorage.setItem("siftshift-admspeed", sel.value); } catch (e) {} applyApSpeed(true); syncAutoBtn(); }; } }
-    body.querySelectorAll("[data-admap]").forEach(sel => { const k = sel.dataset.admap; sel.value = AP(k); sel.onchange = () => { S.auto = S.auto || {}; S.auto[k] = sel.value; save(); }; });
+    { const sel = body.querySelector("#admSpeedSel"); if (sel) { sel.value = (() => { try { return admGet("speed") || "auto"; } catch (e) { return "auto"; } })(); sel.onchange = () => { try { admSet("speed", sel.value); } catch (e) {} applyApSpeed(true); syncAutoBtn(); }; } }
+    body.querySelectorAll("[data-admap]").forEach(sel => { const k = sel.dataset.admap; sel.value = AP(k); if (!sel.dataset.sug) { sel.dataset.sug = 1; sel.insertAdjacentHTML("afterend", admSug(k)); } sel.onchange = () => { admSet(k, sel.value); save(); }; });
     { const hold = document.getElementById("admHold"), to = body.querySelector("#admMoveHere"); if (hold && to) while (hold.firstChild) to.appendChild(hold.firstChild); }   // Dec 5: the admin switches from the Menu live here
     { const sc = body.querySelector("#sbChk"); if (sc) { sc.checked = sbAdmin(); sc.onchange = () => { try { localStorage.setItem("siftshift-sugbox", sc.checked ? "1" : "0"); } catch (e) {} }; } }
     { const pc = body.querySelector("#promoBarChk"); if (pc) { pc.checked = promoBarOn; pc.onchange = () => { promoBarOn = pc.checked; try { localStorage.setItem("siftshift-promobar", promoBarOn ? "1" : "0"); } catch (e) {} updatePromoChip(); }; } }
@@ -7924,7 +7939,7 @@ function fmtTime(s) {
   return `${Math.floor(m / 60)}h ${m % 60}m`;
 }
 let toastTimer;
-let quietReports = false; try { quietReports = localStorage.getItem("siftshift-quietrep") === "1"; } catch (e) {}
+let quietReports = false;   // Dec 22: set from the save in admin mode (admApply)
 // daily reports: the newest unread one shows under the board until dismissed; all of them live in the Reports tab
 function showReports() {
   const card = document.getElementById("repCard"); if (!card || !S.fieldLog) return;
@@ -8639,10 +8654,10 @@ function wire() {
     si.addEventListener("focus", () => { si.value = (S && S.sup) || ""; });
     si.addEventListener("change", () => { if (!S) return; logFlush(); S.sup = si.value.trim().slice(0, 24); try { if (S.sup) localStorage.setItem("siftshift-sup", S.sup); } catch (e) {} save(); buildLogBox(); toast(`Supervisor: ${supName()}. New log lines go to ${logFile()}.`); }); }
   { const cb = document.getElementById("quietRepCb"); cb.checked = quietReports;
-    cb.addEventListener("change", () => { quietReports = cb.checked; try { localStorage.setItem("siftshift-quietrep", quietReports ? "1" : "0"); } catch (e) {} try { showReports(); } catch (e) {} }); }
-  { const cb = document.getElementById("rdLeftCb"); let on = false; try { on = localStorage.getItem("siftshift-rdleft") !== "0"; /* Nov 28: the status column on the left is the default now */ } catch (e) {}
+    cb.addEventListener("change", () => { quietReports = cb.checked; admSet("quiet", quietReports ? "1" : "0"); try { showReports(); } catch (e) {} }); }
+  { const cb = document.getElementById("rdLeftCb"); const on = admGet("rdleft") !== "0";   /* Nov 28: the status column on the left is the default now; Dec 22: kept with the save in admin mode */
     cb.checked = on; setReadoutLeft(on);
-    cb.addEventListener("change", () => { try { localStorage.setItem("siftshift-rdleft", cb.checked ? "1" : "0"); } catch (e) {} setReadoutLeft(cb.checked); }); }
+    cb.addEventListener("change", () => { admSet("rdleft", cb.checked ? "1" : "0"); setReadoutLeft(cb.checked); }); }
   { const b = document.getElementById("autoLearnReset"), n = document.getElementById("autoLearnNote");
     const show = () => { n.textContent = autoK ? `Auto speed has measured this computer: ${(autoK * 1000).toFixed(3)} ms per game second per load unit.` : "Auto speed hasn't measured this computer yet."; };
     show(); b.addEventListener("click", () => { autoK = 0; autoOther = 0.004; autoSave(); show(); toast("Auto speed will measure this computer again from scratch."); }); }
@@ -8756,7 +8771,7 @@ function wire() {
   mb.addEventListener("click", () => setMenu(mbox.hidden));
   { const ab = document.getElementById("admBtn"), abox = document.getElementById("admBox");   // Dec 21 (James): Admin, its own button
     const setAdm = (open) => { if (open) { if (!document.getElementById("autoBox").hidden) document.getElementById("autoClose").click(); setMenu(false); }
-      abox.hidden = !open; ab.setAttribute("aria-expanded", String(open)); altScreen(abox, open); if (open) { updateAdmin(); updateLogBox(); } };
+      abox.hidden = !open; ab.setAttribute("aria-expanded", String(open)); altScreen(abox, open); if (open) { updateAdmin(); updateLogBox(); admApply(); } };
     ab.addEventListener("click", () => setAdm(abox.hidden));
     document.getElementById("admClose").addEventListener("click", () => setAdm(false)); }
   const achBox = document.getElementById("achBox");
@@ -10060,10 +10075,10 @@ let apSpeedMode = null;   // Dec 5: what the Autoplay button last set the speed 
 const MUSIC_AHEAD = 1.0;   // Dec 8: seconds of music scheduled ahead of the audio clock (switches wait 1.3 s, so this stays under that)
 const STAGE_SPEED = [[0, 1], [3, 5], [6, 10], [9, 15], [12, 20]];   // Dec 8 (James): staged test speeds by promotion: 1x p0-2, 5x p3-5, 10x p6-8, 15x p9-11, 20x p12+
 const stageSpeed = () => { const pr = (S && S.office && S.office.promos) || 0; let v = 1; for (const [p, x] of STAGE_SPEED) if (pr >= p) v = x; return v; };
-const stageOn = () => { try { const v = localStorage.getItem("siftshift-admspeed"); return v === "stage" || v === "promo"; } catch (e) { return false; } };
-const promoCapOn = () => { try { return localStorage.getItem("siftshift-admspeed") === "promo"; } catch (e) { return false; } };   // Dec 9 (James): cap = the promotion number (p6 → 6×), at least 1×
+const stageOn = () => { try { const v = admGet("speed"); return v === "stage" || v === "promo"; } catch (e) { return false; } };
+const promoCapOn = () => { try { return admGet("speed") === "promo"; } catch (e) { return false; } };   // Dec 9 (James): cap = the promotion number (p6 → 6×), at least 1×
 const autoMax = () => stageOn() ? Math.min(BAL.autoSpeedMax, promoCapOn() ? Math.max(1, (S && S.office && S.office.promos) || 0) : stageSpeed()) : BAL.autoSpeedMax;   // staged test: Auto still learns this computer, but never above the stage ceiling
-const admSpeed = () => { try { const v = localStorage.getItem("siftshift-admspeed"); return v === "stage" || v === "promo" ? null : v && v !== "auto" ? +v : null; } catch (e) { return null; } };
+const admSpeed = () => { try { const v = admGet("speed"); return v === "stage" || v === "promo" ? null : v && v !== "auto" ? +v : null; } catch (e) { return null; } };
 function applyApSpeed(force) {   // Autoplay on: Auto (or the admin's fixed speed); off: 1×
   const want = autoplay ? (admSpeed() || "auto") : 1; if (!force && want === apSpeedMode) return; apSpeedMode = want;
   if (want === "auto") { autoSpeed = true; try { autoSpeedStart(S ? S.map : 1); } catch (e) {} autoMapAll = false; }
@@ -11578,8 +11593,30 @@ function sync3DSize() {   // after the 3D view is shown again: match the canvas 
   V3.rw = w; V3.rh = h; V3.renderer.setSize(w, h, false); V3.camera.aspect = w / h; V3.camera.updateProjectionMatrix(); if (!V3.cam.userZoom) V3.cam.dist = 0;
   try { V3.renderer.render(V3.scene, V3.camera); } catch (e) {}
 }
+function admApply() {   // Dec 22 (James): show or hide Admin, and set the testing switches from this save (or the player settings)
+  const on = adminMode(), set = (id, f) => { const el = document.getElementById(id); if (el) try { f(el); } catch (e) {} };
+  set("admBtn", el => { el.hidden = !on; }); document.querySelectorAll('[data-phclick="admBtn"]').forEach(b => { b.hidden = !on; });
+  if (!on) { const bx = document.getElementById("admBox"); if (bx && !bx.hidden) document.getElementById("admClose").click(); }
+  set("tAdm", el => { el.hidden = !on; });
+  quietReports = admGet("quiet") === "1"; try { setReadoutLeft(admGet("rdleft") !== "0"); } catch (e) {}
+  set("thinChk", el => { el.checked = admGet("thin") !== "0"; }); set("paceChk", el => { el.checked = paceOn(); });
+  set("attnChk", el => { el.checked = !!attnCfg(); }); set("attnOn", el => { el.value = attnCfg() ? attnCfg().on : 20; }); set("attnOff", el => { el.value = attnCfg() ? attnCfg().off : 10; });
+  set("cap0In", el => { el.value = cap0(); }); set("mgSpdSel", el => { el.value = String(mgSpdAdmin()); }); set("admSpeedSel", el => { el.value = admGet("speed"); });
+  set("rdLeftCb", el => { el.checked = admGet("rdleft") !== "0"; }); set("quietRepCb", el => { el.checked = quietReports; });
+  try { document.querySelectorAll("[data-admap]").forEach(sel => { sel.value = AP(sel.dataset.admap); }); } catch (e) {}
+  for (const [id, k] of [["thinChk", "thin"], ["paceChk", "pace"], ["attnChk", "attn"], ["cap0In", "cap0"], ["mgSpdSel", "mgspd"], ["admSpeedSel", "speed"], ["rdLeftCb", "rdleft"], ["quietRepCb", "quiet"]]) {
+    const el = document.getElementById(id); if (!el) continue; const row = el.closest(".zoomrow") || el.parentNode; if (row.querySelector(`.sugdef[data-k="${k}"]`)) continue;
+    (el.closest("label") || el).insertAdjacentHTML("afterend", admSug(k).replace('class="sugdef"', `class="sugdef" data-k="${k}"`)); }
+}
+// the title's letters: S(Sift) ×2, & ×2, S(Shift) ×2, & ×2, S(Sift) ×2, each click within 2 s of the last; a wrong click starts over. The same again turns it off.
+{ const SEQ = "aabbccbbaa"; let got = 0, last = 0;
+  document.getElementById("tHead").addEventListener("click", (e) => { const t = e.target.closest("[data-tk]"), now = Date.now();
+    if (!t) { got = 0; return; } if (now - last > 2000) got = 0; last = now;
+    if (t.dataset.tk === SEQ[got]) got++; else got = t.dataset.tk === SEQ[0] ? 1 : 0;
+    if (got === SEQ.length) { got = 0; const on = !adminMode(); try { localStorage.setItem("siftshift-adminmode", on ? "1" : "0"); } catch (x) {} admApply(); toast(on ? "Admin mode on: the Admin button and testing switches are back." : "Admin mode off: the game plays at player settings."); } }); }
+try { admApply(); } catch (e) {}
 function enterGame() {
-  hadGame = true;
+  hadGame = true; admApply();
   document.getElementById("titleScreen").hidden = true;
   setView3D(S.view !== "2d");   // the last view this game was in (3D for a new game)
   inGame = true; setPaused(startPausedPref()); save();
@@ -11825,11 +11862,11 @@ function piggyTick() {
 // ---- promotion ----
 // Dec 18 (James): testing switch for the first run's cap (5 instead of 25), still +5 a promotion up to 100, so promotions (and the automation boxes) come sooner
 // Dec 22 (James): break room speed. Players: the same rule as autoplay's speed, the promotion number (1× in p0 and p1). Admin can set a test speed.
-const mgSpdAdmin = () => { try { const v = +localStorage.getItem("siftshift-mgspd"); return v > 0 ? v : 0; } catch (e) { return 0; } };
+const mgSpdAdmin = () => { try { const v = +admGet("mgspd"); return v > 0 ? v : 0; } catch (e) { return 0; } };
 const mgSpeedFor = () => mgSpdAdmin() || Math.max(1, (S && S.office && S.office.promos) || 0);
-document.addEventListener("change", (e) => { if (e.target && e.target.id === "mgSpdSel") { try { localStorage.setItem("siftshift-mgspd", e.target.value); } catch (x) {} } });
-const cap0 = () => { try { const v = +localStorage.getItem("siftshift-cap0"); return v >= 5 && v <= BAL.promoteAt ? Math.round(v / 5) * 5 : BAL.promoteAt; } catch (e) { return BAL.promoteAt; } };
-document.addEventListener("change", (e) => { if (e.target && e.target.id === "cap0In") { try { localStorage.setItem("siftshift-cap0", String(+e.target.value || BAL.promoteAt)); } catch (x) {} } });
+document.addEventListener("change", (e) => { if (e.target && e.target.id === "mgSpdSel") { admSet("mgspd", e.target.value); } });
+const cap0 = () => { try { const v = +admGet("cap0"); return v >= 5 && v <= BAL.promoteAt ? Math.round(v / 5) * 5 : BAL.promoteAt; } catch (e) { return BAL.promoteAt; } };
+document.addEventListener("change", (e) => { if (e.target && e.target.id === "cap0In") { admSet("cap0", String(+e.target.value || BAL.promoteAt)); } });
 const promoAt = () => Math.min(BAL.capMax, cap0() + BAL.capStep * ((S && S.office && S.office.promos) || 0));   // this run's promotion contract (and its cap)
 const contractCap = () => BAL.contractCap ? promoAt() : Infinity;
 const atCap = () => !(S && S.trial) && contractsSigned() >= contractCap() - 1;   // Nov 28: the cap contract is the run's last: you stay on it (it never signs); reaching its sign map completes it
