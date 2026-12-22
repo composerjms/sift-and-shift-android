@@ -1837,7 +1837,7 @@ const AP = (k) => ADMIN_AP.includes(k) ? (!adminMode() ? autoDefaults()[k] : (()
 // and a save that has none yet uses James's suggested defaults.
 const adminMode = () => { try { return localStorage.getItem("siftshift-adminmode") === "1"; } catch (e) { return false; } };
 const ADM = { thin: { sug: "1", player: "1", txt: "on" }, pace: { sug: "1", player: "0", txt: "on" }, attn: { sug: "20/10", player: "", txt: "on, 20 / 10" }, cap0: { sug: "5", player: "25", txt: "5" },
-  mgspd: { sug: "0", player: "0", txt: "follow the promotion" }, speed: { sug: "promo", player: "auto", txt: "capped at the promotion number" }, rdleft: { sug: "1", player: "1", txt: "on" }, quiet: { sug: "0", player: "0", txt: "off" } };
+  mgspd: { sug: "0", player: "0", txt: "follow the promotion" }, speed: { sug: "promo", player: "promo", txt: "capped at the promotion number" }, rdleft: { sug: "1", player: "1", txt: "on" }, quiet: { sug: "0", player: "0", txt: "off" } };
 const ADM_AP_SUG = { promote: "otmax", office: "suggest" }, ADM_AP_TXT = { promote: "at full overtime", office: "buy what the Suggestion Box suggests" };
 function admGet(k) { if (!adminMode()) return ADM[k].player; try { const a = S && S.office && S.office.adm; if (a && a[k] != null) return String(a[k]); } catch (e) {} return ADM[k].sug; }
 function admSet(k, v) { try { const O = officeS(); (O.adm || (O.adm = {}))[k] = String(v); } catch (e) {} }
