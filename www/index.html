@@ -249,6 +249,9 @@ body.watching .perf-under { display: none; }
 body.watching.still .watch-exit { opacity: 0; pointer-events: none; }
 .cam-seg button { font-size: 0.75rem; padding: 5px 9px; }
 /* contract summary: how the last contract went, and what the next one brings; the game waits until you continue */
+.qbtn { font: inherit; font-size: 0.8em; line-height: 1; min-width: 1.6em; padding: 2px 5px; border: 1px solid var(--line, #556); border-radius: 4px; background: transparent; color: var(--accent, #9fd3ff); cursor: pointer; }
+.qbtn:hover { background: rgba(255,255,255,0.08); }
+.why-card { max-width: min(520px, 92vw); } .why-card h3 { margin: 0 0 8px; } .why-card p { margin: 0 0 12px; line-height: 1.45; }
 .csum-wrap { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; background: rgba(6, 8, 10, 0.72); padding: 16px; }
 .csum { width: min(760px, 100%); max-height: calc(100vh / var(--z, 1) - 32px); overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--gold); border-radius: 10px; padding: 18px 20px; display: grid; gap: 14px; }
 .csum h2 { margin: 0; font-family: var(--f-display); letter-spacing: 0.05em; text-transform: uppercase; font-size: 1.2rem; }
@@ -5443,6 +5446,19 @@ function pager(key, rows, per = 10) {   // rows newest first; ten to a page
   const n = Math.max(1, Math.ceil(rows.length / per)), p = Math.min(statPage[key] || 0, n - 1); statPage[key] = p;
   return { rows: rows.slice(p * per, p * per + per), ctl: n > 1 ? `<div class="st-pager"><button class="btn" data-pg="${key}" data-d="-1"${p ? "" : " disabled"}>‹ Newer</button><span>Page ${p + 1} of ${n}</span><button class="btn" data-pg="${key}" data-d="1"${p < n - 1 ? "" : " disabled"}>Older ›</button></div>` : "" };
 }
+// Dec 22 (James): a "?" that opens the reason in a lightbox, instead of a long Why column
+const whyBtn = (title, text) => `<button type="button" class="qbtn" data-whyt="${escHtml(title)}" data-why="${escHtml(text)}" aria-label="Why: ${escHtml(title)}" title="Why?">?</button>`;
+document.addEventListener("click", (e) => {
+  const b = e.target.closest && e.target.closest("[data-why]");
+  if (b) { e.preventDefault(); e.stopPropagation(); let box = document.getElementById("whyBox");
+    if (!box) { box = document.createElement("div"); box.id = "whyBox"; box.className = "csum-wrap"; box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true");
+      box.innerHTML = `<div class="csum why-card"><h3 id="whyTitle"></h3><p id="whyText"></p><div class="foot-btns"><button class="btn" type="button" id="whyClose">Close</button></div></div>`;
+      document.body.appendChild(box);
+      box.addEventListener("click", (ev) => { if (ev.target === box || ev.target.id === "whyClose") box.hidden = true; });
+      document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && !box.hidden) { box.hidden = true; ev.stopPropagation(); } }, true); }
+    box.querySelector("#whyTitle").textContent = b.dataset.whyt || "Why"; box.querySelector("#whyText").textContent = capFirst(b.dataset.why || "");
+    box.hidden = false; box.querySelector("#whyClose").focus(); }
+}, true);
 // Dec 10 (James): what the Office bought at the last promotion, and why (from that promotion's Suggestion Box review)
 function lastOfficeHTML() {
   const O = officeS(), sg = O.sug;
@@ -5450,8 +5466,8 @@ function lastOfficeHTML() {
   if (!sg || sg.promo !== O.promos || sg.err) return `<p class="note">No review for promotion ${O.promos}. ${sbAdmin() ? "" : "Turn on the Suggestion Box (Admin) to see what the Office bought and why."}</p>`;
   const nm = (k) => PIECE_BY[k] ? PIECE_BY[k].name : ROOM_BY[k] ? ROOM_BY[k].name : k;
   const rows = sg.buys.map(b => { const got = (O.furn[b.key] || 0) >= b.tier;
-    return `<tr${got ? "" : ' class="olp-not"'}><th scope="row">${escHtml(nm(b.key))}${got ? "" : ' <span class="sub">(not bought)</span>'}</th><td class="olp-tier">${b.tn ? escHtml(b.tn) + " " : ""}<span class="sub">${b.tier}</span></td><td class="n">${b.cost}</td><td class="n">${b.h ? b.h.toFixed(2) + " h" : "—"}</td><td class="olp-why">${b.tidy || /^Tidy-up/.test(b.why || "") ? "Tidy-up: spare points" : b.why ? escHtml(b.why) : "—"}</td></tr>`; }).join("");
-  const keys = sg.keys.length ? `<p class="note"><b>Key${sg.keys.length > 1 ? "s" : ""}:</b> ${sg.keys.map(k => escHtml(nm(k))).join(", ")}${sg.keyRooms && sg.keyRooms[0] ? ` <span class="sub">(${escHtml(sg.keyRooms[0].why)})</span>` : ""}</p>` : "";
+    return `<tr${got ? "" : ' class="olp-not"'}><th scope="row">${escHtml(nm(b.key))}${got ? "" : ' <span class="sub">(not bought)</span>'}</th><td class="olp-tier">${b.tn ? escHtml(b.tn) + " " : ""}<span class="sub">${b.tier}</span></td><td class="n">${b.cost}</td><td class="n">${b.h ? b.h.toFixed(2) + " h" : "—"}</td><td class="olp-why">${(() => { const w = b.tidy || /^Tidy-up/.test(b.why || "") ? "Tidy-up: everything worth having was already bought, so spare points went on this." : b.why || ""; return w ? whyBtn(`${nm(b.key)}${b.tn ? " · " + b.tn : ""} (tier ${b.tier})`, w) : "—"; })()}</td></tr>`; }).join("");
+  const keys = sg.keys.length ? `<p class="note"><b>Key${sg.keys.length > 1 ? "s" : ""}:</b> ${sg.keys.map(k => escHtml(nm(k))).join(", ")}${sg.keyRooms && sg.keyRooms[0] && sg.keyRooms[0].why ? " " + whyBtn(`Key: ${sg.keys.map(k => nm(k)).join(", ")}`, sg.keyRooms[0].why) : ""}</p>` : "";
   const tail = `${sg.saving ? `Saving up for ${escHtml(nm(sg.saving.key))} tier ${sg.saving.tier}. ` : ""}${sg.tidy ? "Tidy-up: everything worth having was bought, so spare points went on the rest. " : ""}${sg.left} points left over; about ${(sg.saved || 0).toFixed(1)} h a promotion saved in all.`;
   return `<p class="note">At promotion ${O.promos}:</p>${keys}${rows ? `<table class="olp no-steady"><thead><tr><th>Piece</th><th>Tier</th><th class="n">Points</th><th class="n">Saves</th><th>Why</th></tr></thead><tbody>${rows}</tbody></table>` : `<p class="note">Nothing bought.</p>`}<p class="note">${tail}</p>`;
 }
