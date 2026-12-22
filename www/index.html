@@ -251,7 +251,7 @@ body.watching.still .watch-exit { opacity: 0; pointer-events: none; }
 /* contract summary: how the last contract went, and what the next one brings; the game waits until you continue */
 .qbtn { font: inherit; font-size: 0.8em; line-height: 1; min-width: 1.6em; padding: 2px 5px; border: 1px solid var(--line, #556); border-radius: 4px; background: transparent; color: var(--accent, #9fd3ff); cursor: pointer; }
 .qbtn:hover { background: rgba(255,255,255,0.08); }
-.why-card { max-width: min(520px, 92vw); } .why-card h3 { margin: 0 0 8px; } .why-card p { margin: 0 0 12px; line-height: 1.45; }
+.why-card { max-width: min(520px, 92vw); } .abx-card { max-width: min(620px, 94vw); } .abx-steve { font-family: var(--mono, monospace); color: var(--accent, #9fd3ff); } .abx-row { display: grid; gap: 4px; margin: 10px 0; } .abx-set { margin: 8px 0; } .why-card h3 { margin: 0 0 8px; } .why-card p { margin: 0 0 12px; line-height: 1.45; }
 .sugdef { font-size: 0.8em; color: var(--gold, #e8c15a); opacity: 0.85; margin-left: 6px; white-space: nowrap; }
 .adm-tag { color: var(--gold, #e8c15a); font-weight: 600; }
 #tHead [data-tk] { cursor: default; }
@@ -1935,7 +1935,10 @@ document.addEventListener("change", (e) => { const id = e.target && e.target.id;
   const q = (x) => document.getElementById(x) || {}, on = +q("attnOn").value || 20, off = +q("attnOff").value || 0;
   admSet("attn", q("attnChk").checked ? `${on}/${off}` : ""); });
 const handPacing = () => !!(autoplay && !userAct && S && !S.fd && paceOn());
+// Dec 22 (James): for players (admin mode off) autoplay only does what Steve has handed over so far; the rest waits for the player
+const autoOK = (kind) => adminMode() || automatedNow(kind);
 function HAND(kind) {   // may autoplay make this click now?
+  if (autoplay && !userAct && !autoOK(kind)) return false;
   if (!handPacing() || automatedNow(kind)) return true;
   if (attnAway()) return false;   // the player has stepped away
   if (handAt > S.gameTime + 600) handAt = S.gameTime;   // a loaded save or a new game
@@ -4157,15 +4160,15 @@ function advanceMap() {
   // attachments: a free change at the start of each map (the crew is home), then at most one swap during the map
   for (const t of S.tools) if (t.type === "multi") {
     t.salesSinceSwap = BAL.swapSales; t.mapSwaps = 0;
-    if (autoplay && t.base >= 0) chooseAttachment(t);
+    if (autoplay && t.base >= 0 && autoOK("parts")) chooseAttachment(t);
     if (t.pendingAtt && t.atts && t.atts[t.pendingAtt]) { t.activeAtt = t.pendingAtt; t.pendingAtt = null; recordBuy(`${t.name} starts the map with the ${ATT_NAMES[t.activeAtt].toLowerCase()}`); }
   }
   S.mopOn = false; S.tailOn = false; S.preMop = null; for (const t of S.tools) { t.benched = false; t.standby = false; t.idleSince = null; t.pairAdd = 0; t.paired = null; }
   if (S.dpsCur) { computeFocus(S.dpsCur); S.focus.glean = gleanFocus; S.dpsMaps = [S.dpsCur, ...(S.dpsMaps || [])].slice(0, Math.max(9, BAL.hireMaps - 1)); }   // kept as far back as the hire scores look (a whole contract at most)
   S.dpsCur = dpsNew();
   for (const t of S.tools) if (t.loc === "docked") { t.loc = "field"; t.mode = "idle"; if (isG(t)) { t.sweepOut = true; t.gt = null; } }
-  if (autoplay && AP("layout") === "type") rebalanceBases();      // lay the bases out while the crew is still at the pads
-  else if (autoplay && AP("layout") === "even") evenBases();
+  if (autoplay && autoOK("layout") && AP("layout") === "type") rebalanceBases();      // lay the bases out while the crew is still at the pads
+  else if (autoplay && autoOK("layout") && AP("layout") === "even") evenBases();
   const nl = S.lucky.reduce((a, v) => a + v, 0);
   toast(`Map ${S.map} begins on a ${W}×${H} board: ${fmt(depth())} layers per cell${nl ? `, ${nl} lucky cell${nl > 1 ? "s" : ""}` : ""}. (Last map ${fmtTime(time)} including recall.)`);
  
@@ -5041,7 +5044,7 @@ function runAutoplay0() {
     }
   }
   for (const t of S.tools) prestige(t);
-  for (const t of S.tools) if (t.type === "multi" && t.base >= 0) chooseAttachment(t);
+  if (autoOK("parts")) for (const t of S.tools) if (t.type === "multi" && t.base >= 0) chooseAttachment(t);
   autoBuy();
 }
 
@@ -5460,6 +5463,51 @@ if (statSub === "adm") statSub = "cur";   // Dec 21 (James): Admin is its own bu
 function pager(key, rows, per = 10) {   // rows newest first; ten to a page
   const n = Math.max(1, Math.ceil(rows.length / per)), p = Math.min(statPage[key] || 0, n - 1); statPage[key] = p;
   return { rows: rows.slice(p * per, p * per + per), ctl: n > 1 ? `<div class="st-pager"><button class="btn" data-pg="${key}" data-d="-1"${p ? "" : " disabled"}>‹ Newer</button><span>Page ${p + 1} of ${n}</span><button class="btn" data-pg="${key}" data-d="1"${p < n - 1 ? "" : " disabled"}>Older ›</button></div>` : "" };
+}
+// Dec 22 (James): automation boxes. When the schedule hands a part of the job to the AI, a box says so (Steve's note), lists what it now
+// does, and offers that part's autoplay settings. Seen boxes are kept in the Office; a save from before the boxes counts the open ones as seen.
+const AUTO_BOXES = [
+  { id: "crew", kinds: ["spec", "perks", "stars"], name: "Crew training", does: "spends the crew's level points and perks, and takes their stars", keys: ["brain"],
+    note: "Your crew keeps asking what to learn next. I taught the system to answer for them, the way I would. Corporate thinks it's you. Let them." },
+  { id: "shop", kinds: ["shop", "towers"], name: "Purchasing", does: "buys upgrades, canisters and research towers as the money comes in", keys: ["style", "glean"],
+    note: "I hooked the supply catalog into the same script. It orders what the site needs as the money comes in. The purchase orders have your name on them. Corporate loves that." },
+  { id: "contract", kinds: ["contract", "trial", "summary"], name: "Contracts", does: "signs new contracts, runs Tech Testing and closes the contract summary", keys: ["contracts", "summary"],
+    note: "Signing contracts is paperwork. The AI signs when the crew's ready, and gives the test rigs a go first. Your signature looks better than mine anyway." },
+  { id: "parts", kinds: ["parts"], name: "Parts", does: "fits attachments to the crew", keys: [],
+    note: "Attachments now. It knows which roller goes on which sweeper better than the guy who makes them." },
+  { id: "research", kinds: ["research"], name: "Research", does: "points the research towers at the tracks that need it", keys: ["research"],
+    note: "The towers can steer themselves now. It keeps every track moving, so nothing sits idle while you're busy." },
+  { id: "layout", kinds: ["layout"], name: "Base layout", does: "lays out the bases at the start of each map", keys: ["layout", "rakes"],
+    note: "It'll arrange the bases at the start of each map. Same as you've been doing, minus the dragging." },
+  { id: "hire", kinds: ["hire"], name: "Hiring", does: "hires the crew the site needs next", keys: ["hiring"],
+    note: "Hiring's on autopilot. It reads the job boards and brings on whoever the site needs next." },
+  { id: "breaks", kinds: ["breaks"], name: "Breaks", does: "takes the Meaner Gleaner breaks and personal days when they're banked", keys: ["mg", "mgAt", "pdays"],
+    note: "Fifty breaks. You've earned it. The system will take them for you when the bank fills. Yes, the AI takes your breaks. Don't think about it too hard." },
+  { id: "fuse", kinds: ["fuse"], name: "Fusion", does: "fuses tools when a good pair is ready", keys: [],
+    note: "A hundred fusions and you've got the knack. So does the system now." },
+  { id: "board", kinds: ["board"], name: "Board growth", does: "adds rows and columns when the money's there", keys: [],
+    note: "You've grown the site a hundred times. It'll add rows and columns when there's money for them." },
+];
+let boxQueue = [];
+function boxCheck() {   // a box whose parts are all handed over and that this save hasn't shown yet
+  if (!S || S.fd) return; const O = officeS(), open = (b) => b.kinds.every(k => automatedNow(k));
+  if (!O.boxSeen) { O.boxSeen = {}; for (const b of AUTO_BOXES) if (open(b)) O.boxSeen[b.id] = 1; return; }   // a save from before the boxes
+  for (const b of AUTO_BOXES) if (!O.boxSeen[b.id] && open(b)) { O.boxSeen[b.id] = 1; boxQueue.push(b); logEv("autobox", { id: b.id }); }
+  if (boxQueue.length && !document.getElementById("autoBoxDlg")) boxShow(boxQueue.shift());
+}
+function boxShow(b) {
+  const w = document.createElement("div"); w.id = "autoBoxDlg"; w.className = "csum-wrap"; w.setAttribute("role", "dialog"); w.setAttribute("aria-modal", "true"); w.setAttribute("aria-labelledby", "autoBoxT");
+  const rows = b.keys.map(k => { const o = AUTO_OPTS[k]; if (!o) return ""; const lk = deskLocked(k);
+    return `<label class="abx-row">${o.label}<select data-abx="${k}"${lk ? " disabled" : ""}>${o.opts.map(([v, t]) => `<option value="${v}"${AP(k) === v ? " selected" : ""}>${t}</option>`).join("")}</select><span class="note">${lk ? `Opens with Front desk tier ${DESK_GATE[k]} (Office lobby).` : o.info}</span></label>`; }).join("");
+  w.innerHTML = `<div class="csum why-card abx-card"><h3 id="autoBoxT">Handed over: ${b.name}</h3>
+    <p class="abx-steve"><b>STEVE</b> ${escHtml(b.note)}</p>
+    <p>From now on, autoplay ${b.does}.${autoplay ? "" : " Autoplay is off right now: switch it on to let it."}</p>
+    ${rows ? `<div class="abx-set">${rows}</div><p class="note">You can change these any time under Autoplay setup.</p>` : ""}
+    <div class="foot-btns"><button class="btn" type="button" id="autoBoxOk">Got it</button></div></div>`;
+  document.body.appendChild(w);
+  w.querySelectorAll("[data-abx]").forEach(sel => { sel.onchange = () => { S.auto = S.auto || {}; S.auto[sel.dataset.abx] = sel.value; save(); }; });
+  const done = () => { w.remove(); if (boxQueue.length) boxShow(boxQueue.shift()); };
+  w.querySelector("#autoBoxOk").onclick = done; w.querySelector("#autoBoxOk").focus();
 }
 // Dec 22 (James): a "?" that opens the reason in a lightbox, instead of a long Why column
 const whyBtn = (title, text) => `<button type="button" class="qbtn" data-whyt="${escHtml(title)}" data-why="${escHtml(text)}" aria-label="Why: ${escHtml(title)}" title="Why?">?</button>`;
@@ -7609,7 +7657,7 @@ function contractStatus() {
 let summaryOpen = false;   // the contract summary is up: the game waits
 function showContractSummary(m) {
   if (offSkipCards && S.offBank > 1) return;   // Nov 18: playing through banked offline time (it's still in Stats → Contract history)
-  if (autoplay && AP("summary") === "skip") return;   // autoplay set to keep going: it's still in Stats → Contract history
+  if (autoplay && autoOK("summary") && AP("summary") === "skip") return;   // autoplay set to keep going: it's still in Stats → Contract history
   { const ev = /^every(\d+)$/.exec(AP("summary") || ""); if (autoplay && ev && S.contract.n % +ev[1] !== 0) return; }   // only every Nth contract (testing)
   const box = document.getElementById("cSum"); if (!box) return;
   const nextAt = contractMapNow(), slots = BAL.perBase + S.contract.n, board = BAL.boardStart + S.contract.n;
@@ -10047,6 +10095,7 @@ function frame(now) {
       mb.title = `Meaner Gleaner: spend banked time off (pauses the main game). ${S.mg.bank} of ${MG.cap()} runs banked${S.mg.pdays ? `, plus ${S.mg.pdays} personal day${S.mg.pdays === 1 ? "" : "s"}` : ""}. ${nx < 0 ? "The bank is full: any more time off is forfeited until you use some." : `Next run in ${mins} minute${mins === 1 ? "" : "s"} of game time.`}`; } }
     if (!document.getElementById("paneStats").hidden) { updateStats(); updateLogBox(); }
     if (!document.getElementById("admBox").hidden) { updateAdmin(); updateLogBox(); }
+    if (inGame) { try { boxCheck(); } catch (e) {} }   // Dec 22: automation boxes
     document.getElementById("tab-res").hidden = !(labAvail(0) || anyLab());
     renderResearch(); renderShop(); updateLabHighlight();
     if (!document.getElementById("autoBox").hidden && (uiTick = (uiTick || 0) + 1) % 4 === 0) refreshPersonalPreview();
@@ -11523,6 +11572,18 @@ function showTitle(mode = "main", slot = 0) {
     });
     return;
   }
+  if (mode === "auto" && !adminMode()) {   // Dec 22 (James): players: one choice; each automation box opens with its own settings as it unlocks
+    const pick = autoDefaults(); let lastSup = ""; try { lastSup = localStorage.getItem("siftshift-sup") || ""; } catch (e) {} newSup = lastSup;
+    body.innerHTML = `<h2>Slot ${slot}: a new game</h2>
+      <label class="t-sup">Supervisor name <input id="tSup" maxlength="24" placeholder="Supervisor" value="${escHtml(newSup)}"> <span class="note">Plane Estates puts it on your log files.</span></label>
+      <label class="t-sup"><input type="checkbox" id="tAutoWhen" checked> Activate autoplay when possible</label>
+      <p class="note">You start out doing everything yourself. As you go, Steve hands parts of the job over to the site's AI, one at a time, and each one asks how you'd like it run. With this ticked, each part runs itself the moment it's handed over; you can switch autoplay on or off any time.</p>
+      <div class="foot-btns"><button class="btn" id="tStartP">Start</button><button class="btn" id="tBack">Back</button></div>`;
+    body.querySelector("#tBack").onclick = () => showTitle("new");
+    body.querySelector("#tSup").oninput = (e) => { newSup = e.target.value; };
+    body.querySelector("#tStartP").onclick = () => titleStart(slot, body.querySelector("#tAutoWhen").checked, pick);
+    return;
+  }
   if (mode === "auto") {   // new game: play it yourself, or let autoplay run it (with its settings)
     const pick = autoDefaults();
     let oldSet = null; try { const o = store.read(slot); if (o && o.state && o.state.auto) { oldSet = JSON.parse(JSON.stringify(o.state)); oldSet.wasAuto = o.state.autoplayOn ?? (o.meta && o.meta.autoplay) ?? true; } } catch (e) {}
@@ -12587,7 +12648,7 @@ function offlineStart(awaySecs) {   // Nov 18: time away goes into a bank that p
 let offSkipCards = false;   // this session's answer: play the bank straight through, skipping contract cards
 function offAsk() {   // only worth asking when autoplay would sign contracts and the cards would stop it
   const ev = /^every(\d+)$/.exec(AP("summary") || "");
-  if (!autoplay || AP("contracts") === "never" || AP("summary") === "skip" || !(S.offBank > 600)) return;
+  if (!autoplay || !autoOK("contract") || AP("contracts") === "never" || AP("summary") === "skip" || !(S.offBank > 600)) return;
   let el = document.getElementById("offAsk");
   if (!el) { el = document.createElement("div"); el.id = "offAsk"; el.className = "offask"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Banked time"); document.body.appendChild(el); }
   el.innerHTML = `<b>You've got ${fmtHMS(S.offBank)} of game time banked</b><span>It plays out at ${BAL.offlineSpeed}×. Contract cards pause it while they're up${ev ? ` (yours show every ${ev[1]} contracts)` : ""}. Stop at each card, or play straight through and read them later in Stats → Contract history?</span>
