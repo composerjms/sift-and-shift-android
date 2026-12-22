@@ -5296,14 +5296,21 @@ function autoBuy() {
 }
 
 // ---------- stats pane ----------
-function contractHistoryHTML() {
-  const h = (S.contract && S.contract.history) || [];
-  if (!h.length) return `<p class="note">No contracts signed yet.</p>`;
-  const rows = h.map((e, i) => {
-    const m = e.sum, len = m ? m.len : e.at - (i ? h[i - 1].at : 0);
-    return `<tr><td>${i + 1}</td><td>${capFirst(siteName(i))}</td><td class="n">${fmtTime(len)}</td><td class="n">${e.map}</td><td class="n">${m ? fmt(m.dirt) : "—"}</td><td class="n">${m ? fmtMoney(m.money) : "—"}</td><td>${m && m.mvp ? `${escHtml(m.mvp.name)} ${Math.round(m.mvp.share * 100)}%` : "—"}</td><td class="n">${m ? `+${m.res}` : "—"}</td><td class="n">+${Math.round((e.gain - 1) * 100)}%${m ? ` → ×${fmtX(m.multTo)}` : ""}</td></tr>`;
-  }).reverse(), P = pager("hist", rows);
-  return `<div class="tblwrap"><table class="st"><thead><tr><th>#</th><th>Site</th><th class="n">Length</th><th class="n" title="The map it was signed on">Signed</th><th class="n">Dirt</th><th class="n">Money</th><th>Top digger</th><th class="n" title="Research levels gained">Research</th><th class="n" title="Dirt value bonus from signing, and the total after">Dirt value</th></tr></thead><tbody>${P.rows.join("")}</tbody></table></div>${P.ctl}`;
+function contractHistoryHTML() {   // Dec 22 (James): contract progress and history merged, one row per contract, this promotion only
+  const h = (S.contract && S.contract.history) || [], prog = S.prog || {}, curC = (S.contract ? S.contract.n : 0) + 1;
+  const rows = [];
+  for (let c = 1; c <= curC; c++) {
+    const e = h[c - 1], m = e && e.sum, P = prog[c], cur = c === curC, far = P ? (cur ? Math.max(S.map, P.far) : P.far) : cur ? S.map : null;
+    const len = e ? (m ? m.len : e.at - (c > 1 && h[c - 2] ? h[c - 2].at : 0)) : null;
+    rows.push(`<tr${cur ? ' class="tot"' : ""}><th scope="row">${c}${cur ? " (now)" : ""}</th><td>${capFirst(siteName(c - 1))}</td><td class="n">${len != null ? fmtTime(len) : "—"}</td><td class="n">${e ? e.map : "—"}</td><td class="n">${far != null ? far : "—"}</td><td class="n">${P && P.n10 >= 9 ? fmtTime(P.to10) : "—"}</td><td class="n">${P && P.t > 0 ? fmt(P.dirt / P.t * 3600) : "—"}</td><td class="n">${m ? fmt(m.dirt) : "—"}</td><td class="n">${m ? fmtMoney(m.money) : "—"}</td><td>${m && m.mvp ? `${escHtml(m.mvp.name)} ${Math.round(m.mvp.share * 100)}%` : "—"}</td><td class="n">${m ? `+${m.res}` : "—"}</td><td class="n">${e ? `+${Math.round((e.gain - 1) * 100)}%${m ? ` → ×${fmtX(m.multTo)}` : ""}` : "—"}</td></tr>`);
+  }
+  const P = pager("hist", rows.reverse());
+  return `<div class="tblwrap"><table class="st"><thead><tr><th>#</th><th>Site</th><th class="n" title="Game time from signing the one before to signing this one">Length</th><th class="n" title="The map it was signed on">Signed on map</th><th class="n" title="Furthest map reached">Furthest map</th><th class="n" title="Game time from map 1 to the start of map 10">To map 10</th><th class="n" title="Dirt cleared per hour of game time, finished maps only">Dirt / hour</th><th class="n">Dirt</th><th class="n">Money</th><th>Top digger</th><th class="n" title="Research levels gained">Research</th><th class="n" title="Dirt value bonus from signing, and the total after">Dirt value</th></tr></thead><tbody>${P.rows.join("")}</tbody></table></div>${P.ctl}<p class="note">This promotion only: one row per contract, newest first. It starts over at each promotion. Game time throughout.</p>`;
+}
+function promoHistoryHTML() {   // Dec 22 (James): one row per promotion, the whole game
+  const O = officeS(), R = O.runs || [], cur = `<tr class="tot"><th scope="row">p${O.promos} (now)</th><td class="n">${contractsDone()}</td><td class="n">${overtimeDone() || "—"}</td><td class="n">—</td><td class="n">—</td><td class="n">${fmtTime(S.gameTime || 0)}</td><td class="n">${fmtTime(S.playTime || 0)}</td><td class="n">—</td></tr>`;
+  const rows = [cur, ...R.slice().reverse().map(x => `<tr><th scope="row">p${x.promo - 1}</th><td class="n">${x.c}</td><td class="n">${x.otMaps != null ? x.otMaps : "—"}</td><td class="n">${x.houses != null ? x.houses : "—"}</td><td class="n">${x.pts}</td><td class="n">${fmtTime(x.game || 0)}</td><td class="n">${x.play ? fmtTime(x.play) : "—"}</td><td class="n">${x.avgC ? fmtTime(x.avgC) : "—"}</td></tr>`)], P = pager("phist", rows);
+  return `<div class="tblwrap"><table class="st"><thead><tr><th>Promotion</th><th class="n">Contracts</th><th class="n" title="Finished overtime maps">Overtime maps</th><th class="n">Houses</th><th class="n">Points</th><th class="n">Game time</th><th class="n" title="Clock time actually played">Played</th><th class="n" title="Average game time per contract">Per contract</th></tr></thead><tbody>${P.rows.join("")}</tbody></table></div>${P.ctl}<p class="note">The whole game: one row per promotion, newest first, with the one you're in at the top.</p>`;
 }
 // the Stats tab's four tables, shared with the full-screen view: { map, game, crew, res }, each a <table> body
 function statTables(hud) {   // hud: the full-screen view, which shows the contract line under every tab already
@@ -5464,12 +5471,12 @@ function updateStats() {
       <div data-subpane="mult" hidden><div data-part="mult"></div></div>
       <div data-subpane="aspd" hidden><div data-part="aspd"></div></div>
       <div data-subpane="adm" hidden>
-        <details class="st-sec" data-sec="mshare"><summary>Multipliers: share of each total</summary><div data-part="mshare"></div></details>
-        <details class="st-sec" data-sec="proj"><summary>Projection accuracy (2% to 97% cleared)</summary><div data-part="proj"></div></details>
-        <details class="st-sec" data-sec="prog"><summary>Contract progress</summary><div data-part="prog"></div></details>
-        <details class="st-sec" data-sec="recent"><summary>Recent maps</summary><div data-part="recent"></div></details>
-        <details class="st-sec" data-sec="hist"><summary>Contract history</summary><div data-part="hist"></div></details>
-        <details class="st-sec" data-sec="spill"><summary>Spill per map</summary><div data-part="spill"></div></details>
+        <details class="st-sec" data-sec="phist"><summary>Promotions: the whole game, one row per promotion</summary><div data-part="phist"></div></details>
+        <details class="st-sec" data-sec="hist"><summary>Contracts: this promotion only, one row per contract</summary><div data-part="hist"></div></details>
+        <details class="st-sec" data-sec="recent"><summary>Maps: this contract only, one row per map</summary><div data-part="recent"></div></details>
+        <details class="st-sec" data-sec="spill"><summary>Spill per map: this promotion only, one row per contract</summary><div data-part="spill"></div></details>
+        <details class="st-sec" data-sec="proj"><summary>Projection accuracy: this promotion only, by how much of the map was cleared (2% to 97%)</summary><div data-part="proj"></div></details>
+        <details class="st-sec" data-sec="mshare"><summary>Multipliers: right now, share of each total</summary><div data-part="mshare"></div></details>
         <details class="st-sec" data-sec="admsw" open><summary>Testing switches</summary><div class="zoomrow"><label class="chk"><input type="checkbox" id="thinChk"${(() => { try { return localStorage.getItem("siftshift-earlythin") !== "0" ? " checked" : ""; } catch (e) { return " checked"; } })()}> Shallower early maps</label> <span class="note">p0 has 21% fewer layers per map, 3% less of a cut each promotion after, none from p7; the dirt is priced up to match. Takes effect on the next map.</span></div><div class="zoomrow"><label class="chk"><input type="checkbox" id="paceChk"${paceOn() ? " checked" : ""}> Play at a person's pace</label> <span class="note">Autoplay's clicks that the automation schedule hasn't taken over yet go through one hand: 3–4 s of real time after a click of the same kind, 5–6 s after switching kinds. The Office and the Final Dig aren't paced. Logged as pace 1.</span></div><div class="zoomrow"><label class="chk"><input type="checkbox" id="attnChk"${attnCfg() ? " checked" : ""}> Check in and out:</label> there for <input type="number" id="attnOn" min="1" step="1" value="${attnCfg() ? attnCfg().on : 20}" style="width:4em"> min, away for <input type="number" id="attnOff" min="0" step="1" value="${attnCfg() ? attnCfg().off : 10}" style="width:4em"> min <span class="note">Real minutes at 1×. Goes with the pace switch: while away, nothing that isn't automated yet gets clicked. Logged as attn.</span></div><div class="zoomrow"><label>First contract cap: <input type="number" id="cap0In" min="5" max="25" step="5" value="${cap0()}" style="width:4em"></label> <span class="note">p0's cap (normally 25); each promotion still adds 5, up to 100. Takes effect at the next run. Logged as cap0 on the promotion line.</span></div><div class="zoomrow"><label>Autoplay speed <select id="admSpeedSel"><option value="auto">Auto: as fast as this computer allows</option><option value="stage">Auto, capped by promotion (test): at most 1× p0–2, 5× p3–5, 10× p6–8, 15× p9–11, 20× p12+</option><option value="promo">Auto, capped at the promotion number (test): at most 1× p0–1, then p2 2×, p6 6×, p12 12×…</option><option value="1">1×: normal pace (autoplay decides, nothing sped up)</option>${[5, 10, 15, 20, 25, 50, 100, 200].map(v => `<option value="${v}">Fixed ${v}×</option>`).join("")}</select></label> <span class="note">admin only: a fixed speed for tests; players get Auto</span></div>${ADMIN_AP.map(k => `<div class="zoomrow"><label>${AUTO_OPTS[k].label} <select data-admap="${k}">${AUTO_OPTS[k].opts.map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select></label></div>`).join("")}<div id="admMoveHere"></div></details>
         <details class="st-sec" data-sec="logs"><summary>Test logs</summary></details>
       </div>
@@ -5535,19 +5542,16 @@ function updateStats() {
     if (!m) put("proj", t || `<p class="note">No projections yet: they're recorded as maps are cleared.</p>`);
     else { const rows = m[2].split("</tr>").filter(x => x.trim()).map(x => x + "</tr>"), P = pager("proj", rows); put("proj", `<div class="tblwrap">${m[1]}${P.rows.join("")}${m[3]}</div>${P.ctl}`); }
   }
-  if (open("prog")) {
-    const T = statTables(), P = pager("prog", T.progArr);
-    put("prog", P.rows.length ? `<div class="tblwrap"><table class="st"><thead><tr><th>Contract</th><th>Site</th><th class="n" title="Furthest map reached">Furthest map</th><th class="n" title="Game time from map 1 to the start of map 10">To map 10</th><th class="n" title="Dirt cleared per hour of game time, finished maps only">Dirt / hour</th></tr></thead><tbody>${P.rows.join("")}</tbody></table></div>${P.ctl}<p class="note">Progress shows up three ways: further (furthest map), faster (time to map 10) and more (dirt per hour). Game time throughout.</p>` : `<p class="note">No contracts yet.</p>`);
-  }
   if (open("recent")) {
     const logBy = {}; for (const r of S.log) logBy[r.map] = r;
     const rows = S.mapTimes.map(m => {
       const dirt = m.dirt || depthOf(m.map) * 100, r = logBy[m.map], dig = m.clear > 0 ? m.clear : r && r.clear_s > 0 ? r.clear_s : null;
       return `<tr><td>Map ${m.map}</td><td class="n">${fmt(dirt)}</td><td class="n">${fmtTime(m.time)}</td><td class="n">${(dirt / Math.max(m.time, 1e-9)).toFixed(2)}</td><td class="n">${dig ? (dirt / dig).toFixed(2) : "—"}</td><td class="n">${m.maxSpill != null ? spillCell(m.maxSpill) : "—"}</td></tr>`;
     }), P = pager("recent", rows);
-    put("recent", `<div class="tblwrap"><table class="st"><thead><tr><th>Map</th><th class="n">Dirt</th><th class="n">Time</th><th class="n" title="Map dirt divided by the whole map time, including the walk home">Dirt/s</th><th class="n" title="Map dirt divided by the time until the last cell was dug out (before recall)">Dig-phase dirt/s</th><th class="n" title="The worst spill on any one cell during the map: how much slower it was to cross, and its 2D size">Max spill</th></tr></thead><tbody>${P.rows.join("") || `<tr><td colspan="6">No maps cleared yet.</td></tr>`}</tbody></table></div>${P.ctl}<p class="note">The last ${S.mapTimes.length} maps, newest first.</p>`);
+    put("recent", `<div class="tblwrap"><table class="st"><thead><tr><th>Map</th><th class="n">Dirt</th><th class="n">Time</th><th class="n" title="Map dirt divided by the whole map time, including the walk home">Dirt/s</th><th class="n" title="Map dirt divided by the time until the last cell was dug out (before recall)">Dig-phase dirt/s</th><th class="n" title="The worst spill on any one cell during the map: how much slower it was to cross, and its 2D size">Max spill</th></tr></thead><tbody>${P.rows.join("") || `<tr><td colspan="6">No maps cleared yet.</td></tr>`}</tbody></table></div>${P.ctl}<p class="note">This contract only: its ${S.mapTimes.length} cleared map${S.mapTimes.length === 1 ? "" : "s"}, newest first (the list starts over when a contract is signed).</p>`);
   }
   if (open("hist")) put("hist", contractHistoryHTML());
+  if (open("phist")) put("phist", promoHistoryHTML());
   if (open("spill")) put("spill", spillRunHTML());
   if (open("logs") && !document.getElementById("logStat")) buildLogBox();
 }
