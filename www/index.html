@@ -11522,7 +11522,8 @@ function closeTape() { const w = document.getElementById("tapeWrap"); if (w) w.r
 window.addEventListener("message", (e) => { if (e.data && e.data.tape === "close") closeTape(); if (e.data && e.data.tape === "ach" && typeof e.data.id === "string") achFlag(e.data.id); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && document.getElementById("tapeWrap")) { e.stopPropagation(); closeTape(); } }, true);
 // Alpha test notice: shown once each time the game opens, before the title screen. Set ALPHA_TEST to false to drop it.
-const ALPHA_TEST = true, BUILD_DATE = "2026-11-03";
+const ALPHA_TEST = true, BUILD_STAMP = "__BUILD_DATE__|__BUILD_NUM__";   // Dec 22: the app build (GitHub workflow) stamps the date and build number in
+const BUILD_DATE = /^__/.test(BUILD_STAMP) ? "2026-12-22" : BUILD_STAMP.split("|")[0], BUILD_NUM = /^__/.test(BUILD_STAMP) ? "" : BUILD_STAMP.split("|")[1];
 let alphaSeen = false;
 try { alphaSeen = localStorage.getItem("siftshift-alpha-hide") === "1"; } catch (e) {}   // "Do not show again" (desktop app or this browser)
 function showTitle(mode = "main", slot = 0) {
@@ -11537,7 +11538,7 @@ function showTitle(mode = "main", slot = 0) {
   document.getElementById("tSub").hidden = mode === "alpha";
   if (mode === "alpha") {
     body.innerHTML = `<div class="alpha">
-      <div class="alpha-tag">ALPHA TEST · build ${BUILD_DATE}</div>
+      <div class="alpha-tag">ALPHA TEST · ${BUILD_DATE}${BUILD_NUM ? ` · BUILD ${BUILD_NUM}` : " · browser copy"}</div>
       <h2>Thanks for testing!</h2>
       <p>You're playing an early version of Sift &amp; Shift. It's being worked on constantly, so expect things to change between updates:</p>
       <ul>

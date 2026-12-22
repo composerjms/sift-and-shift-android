@@ -25,6 +25,9 @@ jobs:
         with:
           node-version: '20'
 
+      - name: Stamp the build date and number
+        run: sed -i "s/__BUILD_DATE__|__BUILD_NUM__/$(date -u +%F)|${{ github.run_number }}/" www/index.html
+
       # GitHub's Ubuntu runners already have the Android SDK (ANDROID_HOME), so no extra setup step
       - name: Install and sync Capacitor
         run: |
@@ -67,6 +70,9 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: '20'
+
+      - name: Stamp the build date and number
+        run: sed -i "s/__BUILD_DATE__|__BUILD_NUM__/$(date -u +%F)|${{ github.run_number }}/" www/index.html
 
       - name: Install Electron and the packager
         working-directory: windows
