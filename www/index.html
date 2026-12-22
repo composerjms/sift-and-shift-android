@@ -249,6 +249,7 @@ body.watching .perf-under { display: none; }
 body.watching.still .watch-exit { opacity: 0; pointer-events: none; }
 .cam-seg button { font-size: 0.75rem; padding: 5px 9px; }
 /* contract summary: how the last contract went, and what the next one brings; the game waits until you continue */
+.at-tabs { flex-wrap: wrap; margin: 4px 0 12px; } .at-tabs .at-locked { opacity: 0.55; } .at-when { margin: 8px 0; }
 .qbtn { font: inherit; font-size: 0.8em; line-height: 1; min-width: 1.6em; padding: 2px 5px; border: 1px solid var(--line, #556); border-radius: 4px; background: transparent; color: var(--accent, #9fd3ff); cursor: pointer; }
 .qbtn:hover { background: rgba(255,255,255,0.08); }
 .why-card { max-width: min(520px, 92vw); } .abx-card { max-width: min(620px, 94vw); } .abx-steve { font-family: var(--mono, monospace); color: var(--accent, #9fd3ff); } .abx-row { display: grid; gap: 4px; margin: 10px 0; } .abx-set { margin: 8px 0; } .why-card h3 { margin: 0 0 8px; } .why-card p { margin: 0 0 12px; line-height: 1.45; }
@@ -4519,6 +4520,39 @@ function buildAutoBox() {
   showSlots();
   body.querySelector("#twCanFirst").addEventListener("change", (e) => { S.auto.canFirst = e.target.checked; });
   body.querySelector("#apReset").addEventListener("click", () => { S.auto = Object.assign(autoDefaults(), { personal: S.auto.personal }); buildAutoBox(); });
+  autoTabs(body);
+}
+// Dec 22 (James): Autoplay setup in tabs, one per part Steve hands over. A tab opens with its box; until then it says when. Admin mode opens them all.
+const AUTO_TABS = [["crew", "Crew training"], ["shop", "Purchasing"], ["contract", "Contracts"], ["research", "Research"], ["layout", "Base layout"], ["hire", "Hiring"], ["breaks", "Breaks"], ["fd", "Final Dig"]];
+const AUTO_TAB_OF = { brain: "crew", style: "shop", glean: "shop", contracts: "contract", summary: "contract", research: "research", layout: "layout", rakes: "layout", hiring: "hire", mg: "breaks", mgAt: "breaks", pdays: "breaks" };
+let autoTab = "crew"; try { autoTab = localStorage.getItem("siftshift-autotab") || "crew"; } catch (e) {}
+function autoTabOpen(id) { if (adminMode()) return true; if (id === "fd") { try { return fdUnlocked(); } catch (e) { return false; } } const b = AUTO_BOXES.find(x => x.id === id); return !!b && b.kinds.every(k => automatedNow(k)); }
+function autoTabWhen(id) {
+  if (id === "fd") return "Opens with the Final Dig.";
+  const b = AUTO_BOXES.find(x => x.id === id), e = b && AUTO_SCHED.find(a => a[0] === b.kinds[0]); if (!e) return "";
+  const noun = { breaks: "break", fuse: "fusion", board: "board growth" }[e[0]] || e[0];
+  return `Steve hands this over ${e[1] === "n" ? `after your ${e[2]}th ${noun}` : e[2] ? `at promotion ${e[1]}, contract ${e[2]}` : e[1] ? `at the start of promotion ${e[1]}` : "early on"}. Until then you do it yourself.`;
+}
+function autoTabs(body) {
+  const grid = body.querySelector(".autogrid"); if (!grid) return;
+  const bar = document.createElement("div"); bar.className = "seg st-sub at-tabs"; bar.setAttribute("role", "tablist"); bar.setAttribute("aria-label", "Autoplay setup");
+  const panes = {};
+  for (const [id, name] of AUTO_TABS) {
+    const open = autoTabOpen(id), b = document.createElement("button"); b.type = "button"; b.setAttribute("role", "tab"); b.dataset.at = id; b.textContent = name + (open ? "" : " 🔒"); if (!open) b.classList.add("at-locked"); bar.appendChild(b);
+    const p = document.createElement("div"); p.className = "at-pane"; p.dataset.atp = id;
+    p.innerHTML = open ? `<div class="autogrid"></div>` : `<p class="note at-when">${autoTabWhen(id)}</p><div class="at-hide" hidden><div class="autogrid"></div></div>`; panes[id] = p; }
+  for (const sel of [...grid.querySelectorAll("select[id^='ap-']")]) { const k = sel.id.slice(3), lab = grid.querySelector(`label[for="${sel.id}"]`), p = panes[AUTO_TAB_OF[k]]; if (!p) continue; const g = p.querySelector(".autogrid"); if (lab) g.appendChild(lab); g.appendChild(sel); }
+  const put = (sel, id) => { const el = body.querySelector(sel); if (el) (panes[id].querySelector(".at-hide") || panes[id]).appendChild(el); };
+  put(".tweaks", "shop"); put(".tgtplan", "hire"); put(".fdauto", "fd"); put("#personalBox", "crew");
+  for (const [id, pid, h] of [["shop", "personalShop", "Personal autoplay: shop priorities"], ["research", "personalRes", "Personal autoplay: research priorities"]]) {
+    const c = document.createElement("section"); c.id = pid; c.className = "personal"; c.innerHTML = `<h3 class="section-h">${h}</h3><p class="note">${isPersonal() ? "Used now: Autoplay style is Personal." : "Not in use: these only count when Autoplay style is set to Personal (Crew training tab)."}</p>`;
+    (panes[id].querySelector(".at-hide") || panes[id]).appendChild(c); }
+  for (const p of Object.values(panes)) { const g = p.querySelector(".autogrid"); if (g && !g.children.length) g.remove(); }
+  grid.replaceWith(bar); bar.after(...AUTO_TABS.map(([id]) => panes[id]));
+  const show = (id) => { autoTab = id; try { localStorage.setItem("siftshift-autotab", id); } catch (e) {} bar.querySelectorAll("[data-at]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.at === id))); for (const [k, p] of Object.entries(panes)) p.hidden = k !== id; try { refreshPersonalPreview(); } catch (e) {} };
+  bar.addEventListener("click", (e) => { const b = e.target.closest("[data-at]"); if (b) show(b.dataset.at); });
+  show(panes[autoTab] ? autoTab : "crew");
+  renderPersonalBox();   // splits its shop and research parts into their tabs
 }
 // ---------- Personal autoplay: the setup section ----------
 const PTYPE = { single: "Sweepers", rake: "Rakes", gleaner: "Gleaners", ssweep: "Super sweepers", srake: "Super rakes", multi: "Multi-tools", cross: "Crossroads", xchg: "Interchanges", combine: "Combine harvesters" };
@@ -4565,6 +4599,11 @@ function renderPersonalBox() {
       <span class="sub">${x ? "saved " + escHtml(String(x.savedAt || "").slice(0, 10)) : ""}</span></div>`).join("")}</div>
     <p class="note" id="pPresetMsg" role="status"></p>
     <div class="foot-btns"><button class="btn" type="button" id="pEqual">All weights 5</button><button class="btn" type="button" id="pReset">Restore Personal defaults</button></div>`;
+  { const ps = document.getElementById("personalShop"), pr = document.getElementById("personalRes");   // Dec 22: in tabs, the shop and research weights live on their own tabs
+    if (ps && pr) { for (const h of [...box.querySelectorAll("h4.section-h")]) { const t = h.textContent.trim();
+        if (t === "Shop priorities" || t === "Research priorities") { const dest = t === "Shop priorities" ? ps : pr; dest.querySelectorAll(".pmoved").forEach(x => x.remove());
+          let n = h.nextElementSibling; const take = [h]; while (n && !(n.matches("h4.section-h"))) { take.push(n); n = n.nextElementSibling; }
+          for (const x of take) { x.classList.add("pmoved"); dest.appendChild(x); } } } } }
   box.oninput = (e) => { const el = e.target; if (el.dataset.pname != null && PRESETS[+el.dataset.pname]) { PRESETS[+el.dataset.pname].name = el.value.trim() || `Set ${+el.dataset.pname + 1}`; savePresets(); return; } if (!el.matches("input.pw")) return; const v = Math.max(0, Math.min(10, Math.round(+el.value) || 0)); P[el.dataset.kind][el.dataset.id] = v; if (el.dataset.kind === "research" && autoplay && isPersonal() && anyLab()) resAutoFocus(); refreshPersonalPreview(); };
   box.onchange = (e) => { const el = e.target; if (el.matches("input.pw")) el.value = P[el.dataset.kind][el.dataset.id];
     if (el.dataset.perk) { const [ty, id] = el.dataset.perk.split(":"); const x = P.perks[ty].find(y => y.id === id); if (x) x.on = el.checked; el.closest(".pchip").classList.toggle("off", !el.checked); } };
@@ -4585,11 +4624,14 @@ function renderPersonalBox() {
     if (b.id === "pEqual") { for (const id in P.groups) P.groups[id] = 5; for (const id in P.research) P.research[id] = 5; renderPersonalBox(); return; }
     if (b.id === "pReset") { S.auto.personal = personalDefaults(); renderPersonalBox(); }
   };
+  for (const c of [document.getElementById("personalShop"), document.getElementById("personalRes")]) if (c) { c.oninput = box.oninput; c.onchange = box.onchange; c.onclick = box.onclick; }
   refreshPersonalPreview();
 }
 // the live part: what Personal would buy next and why, what's useful in each group, and where the towers would go
 function refreshPersonalPreview() {
-  const box = document.getElementById("personalBox"); if (!box || box.closest("[hidden]")) return;
+  const box = document.getElementById("personalBox"), parts = [box, document.getElementById("personalShop"), document.getElementById("personalRes")].filter(Boolean);
+  if (!box || parts.every(p => p.closest("[hidden]"))) return;   // Dec 22: its parts sit on three tabs
+  const pq = (sel) => { for (const p of parts) { const el = p.querySelector(sel); if (el) return el; } return null; };
   const P = personal(), all = buyOptions();
   const col = all.find(o => o.id === "addCol"), row = all.find(o => o.id === "addRow");
   const grow = col && (!row || (S.up.cols || 0) <= (S.up.rows || 0)) ? col : row;
@@ -4606,15 +4648,15 @@ function refreshPersonalPreview() {
     (ch.cand.length > 1 ? `<br><span class="sub">After that: ${ch.cand.slice(1, 4).map(o => `${escHtml(o.label || "upgrade")}${escHtml(who(o))} ${price$(o.c)}`).join(" · ")}</span>` : "") +
     (warn.length ? `<br><span class="pwarn">${warn.join(" ")}</span>` : "");
   for (const [id] of PGROUPS) {
-    const el = box.querySelector(`[data-gnow="${id}"]`); if (!el) continue;
+    const el = pq(`[data-gnow="${id}"]`); if (!el) continue;
     const list = ch.cand.filter(o => o.group === id);
     el.textContent = !P.groups[id] ? "off" : list.length ? `${list.length} · ${price$(Math.min(...list.map(o => o.c)) / P.groups[id] * 5)}` : "—";
   }
   const sum = Object.values(P.research).reduce((a, v) => a + v, 0) || 1, towerOn = {};
   if (S.research) S.research.towers.forEach((t, k) => { if (t.built) towerOn[t.focus] = LABS[k].short; });
   for (const r of RESEARCH) {
-    const sh = box.querySelector(`[data-rshare="${r.id}"]`); if (sh) sh.textContent = P.research[r.id] ? Math.round(100 * P.research[r.id] / sum) + "%" : "skip";
-    const nw = box.querySelector(`[data-rnow="${r.id}"]`); if (nw) nw.innerHTML = towerOn[r.id] ? `<span class="res-flag">● ${towerOn[r.id]}</span>` : "";
+    const sh = pq(`[data-rshare="${r.id}"]`); if (sh) sh.textContent = P.research[r.id] ? Math.round(100 * P.research[r.id] / sum) + "%" : "skip";
+    const nw = pq(`[data-rnow="${r.id}"]`); if (nw) nw.innerHTML = towerOn[r.id] ? `<span class="res-flag">● ${towerOn[r.id]}</span>` : "";
   }
 }
 // ---------- loadout pane: every base's crew with its live stats and settings, plus fusion ----------
