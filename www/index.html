@@ -12201,8 +12201,11 @@ function officeToolsInit() {   // v9: save code and this run's log from the Offi
       case "ops.road": return { h: digH * st.share.x * mult, why: `crossroads and interchanges (${pc(st.share.x)} of the late crew)` };
       case "ops.syn": return { h: digH * R.syn * (1 / (1 + 0.5 * t)), why: "synergy bonuses (a guess: the logs can't show it yet)" };
       case "ops.cab": return { h: digH * (Math.pow(1 + 0.002 / 1.06, st.maxStar / 2) - 1), why: `stars: about ${Math.round(st.maxStar / 2)} on the average late crew` };
-      case "lobby.chairs": return { h: 0, why: "game speed: shortens real time at a fixed speed, not game time; under Auto the computer sets the pace" };   // Dec 5: game speed never changes game hours
-      case "fac.gym": return { h: 0, why: "game speed: real time only (see the Waiting room chairs)" };
+      // Dec 22 (James): game speed and offline time save real time, not game time. With autoplay capped at the promotion number the computer
+      // isn't the limit, so a faster game clock finishes the same work sooner: counted as the game hours that real time is worth at today's speed.
+      case "lobby.chairs": { let B = 1; try { B = 1 + 0.01 * achEverW() + 0.05 * t; } catch (e) {} const f = 1 - B / (B + 0.05); return { h: h(st.total) * f, why: `game speed +5% (about ${pc(f)} less real time for the same work)` }; }
+      case "fac.gym": { let lv = 0; try { const U = MG.state().up; for (const k in U) lv += typeof U[k] === "number" ? U[k] : Object.values(U[k] || {}).reduce((a, b) => a + b, 0); } catch (e) {}
+        const m = 1 + 0.0002 * t * lv, f = lv ? 1 - m / (m + 0.0002 * lv) : 0; return { h: h(st.total) * f, why: `game speed from ${lv} Break room levels (about ${pc(f)} less real time)` }; }
       // Dec 5 (Adric): first estimates for the rooms the review couldn't value. Each is the piece's effect applied to this run's
       // time; R.rd and R.fac are the calibration knobs, to be set from the promotions that own them.
       case "rd.conv": return { h: digH * R.rd * 0.05 * step(0.1), why: "Dirt Conversion XP: research levels come sooner, and research lifts every stat (a first estimate)" };
@@ -12213,7 +12216,8 @@ function officeToolsInit() {   // v9: save code and this run's log from the Offi
       case "fac.heater": return { h: 0.05 * (t + 1) * R.fac, why: "Break room overclock cap: the Meaner Gleaner, which feeds conversion through the battery (small)" };
       case "fac.lunch": return { h: 0, why: "Tech Testing time limits: not the main game" };
       case "lobby.desk": return { h: 0, why: cat.deskGate ? "keeps settings through promotions" : "does nothing while the desk gate is off (testing)" };
-      case "lobby.photo": return { h: 0, real: st.offlineAway, why: "offline progress: real time, not game time" };
+      case "lobby.photo": { const RT = [cat.offlineRate || 0.5, 2 / 3, 5 / 6, 1], d = (RT[t + 1] || 0) - (RT[t] || 0); let sp = 1; try { sp = achSpeed(); } catch (e) {}
+        const g = (st.offlineAway || 0) * d * sp; return { h: h(g), real: st.offlineAway, why: st.offlineAway > 600 ? `${hh(st.offlineAway)} away this promotion: ${Math.round(d * 100)}% more of it banked as play` : "little time away this promotion, so little to gain" }; }
       case "log.garage": { const b = t + 2; return { h: b <= 4 ? h(st.basesLE[b - 2] || 0) * R.garage : 0, why: `every contract starts with ${b} bases (time spent on fewer than ${b} with the slots full: about ${hh(st.basesLE[b - 2])})` }; }
       case "log.gauge": return { h: h(st.total) * st.travelPct * R.travel * step(0.1), why: `tank size (sweepers travel ${pc(st.travelPct)} of the time)` };
       case "log.dock": return { h: moneyH * step(0.05) * 0.6, why: "sale price on full tanks, while short of money" };
