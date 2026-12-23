@@ -1271,9 +1271,31 @@ table.kvt td.n { text-align: left; }
       <h3 class="section-h">Built with</h3>
       <ul>
         <li><b>three.js</b> r128 (the 3D view), MIT License. The license text is below.</li>
+        <li><b>fflate</b> 0.8.4 (compresses save codes and saves), MIT License. The license text is below.</li>
         <li><b>Fonts</b>, loaded from Google Fonts under the SIL Open Font License 1.1: Archivo and Archivo Black (Omnibus-Type), Barlow (Jeremy Tribby), Chakra Petch (Cadson Demak), JetBrains Mono (JetBrains) and VT323 (Peter Hull).</li>
         <li><b>The Windows player</b> is built on Electron (MIT License), which includes Chromium and other open-source components. Their licenses are in the player's folder: <code>LICENSE</code> and <code>LICENSES.chromium.html</code>.</li>
       </ul>
+      <details><summary>fflate license</summary><pre class="lic">MIT License
+
+Copyright (c) 2026 Arjun Barrett
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the &quot;Software&quot;), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre></details>
       <details><summary>three.js license</summary><pre class="lic">The MIT License
 
 Copyright © 2010-2021 three.js authors
@@ -1429,6 +1451,7 @@ THE SOFTWARE.</pre></details>
 
 </div>
 
+<script>/* fflate 0.8.4 (gzip for save codes and saves), MIT license */(()=>{var A=Uint8Array,L=Uint16Array,Mr=Int32Array,sr=new A([0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0,0,0,0]),hr=new A([0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13,0,0]),yr=new A([16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15]),Cr=function(r,t){for(var n=new L(31),e=0;e<31;++e)n[e]=t+=1<<r[e-1];for(var i=new Mr(n[30]),e=1;e<30;++e)for(var a=n[e];a<n[e+1];++a)i[a]=a-n[e]<<5|e;return{b:n,r:i}},Ir=Cr(sr,2),Br=Ir.b,wr=Ir.r;Br[28]=258,wr[258]=28;var Or=Cr(hr,0),jr=Or.b,Dr=Or.r,mr=new L(32768);for(p=0;p<32768;++p)J=(p&43690)>>1|(p&21845)<<1,J=(J&52428)>>2|(J&13107)<<2,J=(J&61680)>>4|(J&3855)<<4,mr[p]=((J&65280)>>8|(J&255)<<8)>>1;var J,p,Y=(function(r,t,n){for(var e=r.length,i=0,a=new L(t);i<e;++i)r[i]&&++a[r[i]-1];var h=new L(t);for(i=1;i<t;++i)h[i]=h[i-1]+a[i-1]<<1;var v;if(n){v=new L(1<<t);var g=15-t;for(i=0;i<e;++i)if(r[i])for(var u=i<<4|r[i],o=t-r[i],f=h[r[i]-1]++<<o,l=f|(1<<o)-1;f<=l;++f)v[mr[f]>>g]=u}else for(v=new L(e),i=0;i<e;++i)r[i]&&(v[i]=mr[h[r[i]-1]++]>>15-r[i]);return v}),X=new A(288);for(p=0;p<144;++p)X[p]=8;var p;for(p=144;p<256;++p)X[p]=9;var p;for(p=256;p<280;++p)X[p]=7;var p;for(p=280;p<288;++p)X[p]=8;var p,ir=new A(32);for(p=0;p<32;++p)ir[p]=5;var p,Lr=Y(X,9,0),Pr=Y(X,9,1),Hr=Y(ir,5,0),Nr=Y(ir,5,1),cr=function(r){for(var t=r[0],n=1;n<r.length;++n)r[n]>t&&(t=r[n]);return t},V=function(r,t,n){var e=t/8|0;return(r[e]|r[e+1]<<8)>>(t&7)&n},pr=function(r,t){var n=t/8|0;return(r[n]|r[n+1]<<8|r[n+2]<<16)>>(t&7)},Sr=function(r){return(r+7)/8|0},ur=function(r,t,n){return(t==null||t<0)&&(t=0),(n==null||n>r.length)&&(n=r.length),new A(r.subarray(t,n))};var Rr=["unexpected EOF","invalid block type","invalid length/literal","invalid distance","stream finished","no stream handler",,"no callback","invalid UTF-8 data","invalid extra field","date not in range 1980-2099","filename too long","stream finishing","invalid zip data","comment too long"],R=function(r,t,n){var e=new Error(t||Rr[r]);if(e.code=r,Error.captureStackTrace&&Error.captureStackTrace(e,R),!n)throw e;return e},Vr=function(r,t,n,e){var i=r.length,a=e?e.length:0,h=i*8,v=!n,g=t.i,u=v||g!=2,o=t.f||0,f=t.p||0,l=t.b||0,T=t.l,x=t.d,M=t.m,S=t.n;if(!i||o&&!T)return v?new A(0):n.subarray(0,t.b||0);v&&(n=new A(i*3));var E=function(rr){var tr=n.length;if(rr>tr){var fr=new A(Math.max(tr*2,rr));fr.set(n),n=fr}};do{if(!T){o=V(r,f,1);var P=V(r,f+1,3);if(f+=3,P)if(P==1)T=Pr,x=Nr,M=9,S=5;else if(P==2){var B=V(r,f,31)+257,z=V(r,f+10,15)+4,c=B+V(r,f+5,31)+1;f+=14;for(var G=new A(c),s=new A(19),y=0;y<z;++y)s[yr[y]]=V(r,f+y*3,7);f+=z*3;for(var I=cr(s),Q=(1<<I)-1,q=Y(s,I,1),y=0;y<c;){var O=q[V(r,f,Q)];f+=O&15;var D=O>>4;if(D<16)G[y++]=D;else{var F=0,w=0;for(D==16?(w=3+V(r,f,3),f+=2,F=G[y-1]):D==17?(w=3+V(r,f,7),f+=3):D==18&&(w=11+V(r,f,127),f+=7);w--;)G[y++]=F}}var Z=G.subarray(0,B),U=G.subarray(B);M=cr(Z),S=cr(U),T=Y(Z,M,1),x=Y(U,S,1)}else R(1);else{var D=Sr(f)+4,H=r[D-4]|r[D-3]<<8,C=D+H;if(C>i){g&&R(0);break}u&&E(l+H),n.set(r.subarray(D,Math.min(C,D+n.length-l)),l),t.b=l+=H,t.p=f=C*8,t.f=o;continue}if(f>h){g&&R(0);break}}u&&E(l+131072);for(var _=(1<<M)-1,N=(1<<S)-1,d=f;;d=f){var F=T[pr(r,f)&_],$=F>>4;if(f+=F&15,f>h){g&&R(0);break}if(F||R(2),$<256)n[l++]=$;else if($==256){d=f,T=null;break}else{var j=$-254;if($>264){var y=$-257,m=sr[y];j=V(r,f,(1<<m)-1)+Br[y],f+=m}var W=x[pr(r,f)&N],k=W>>4;W||R(3),f+=W&15;var U=jr[k];if(k>3){var m=hr[k];U+=pr(r,f)&(1<<m)-1,f+=m}if(f>h){g&&R(0);break}u&&E(l+131072);var b=l+j;if(l<U){var ar=a-U,or=Math.min(U,b);for(ar+l<0&&R(3);l<or;++l)n[l]=e[ar+l]}for(;l<b;++l)n[l]=n[l-U]}}t.l=T,t.p=d,t.b=l,t.f=o,T&&(o=1,t.m=M,t.d=x,t.n=S)}while(!o&&(u||l<n.length));return l!=n.length&&v?ur(n,0,l):n.subarray(0,l)},K=function(r,t,n){n<<=t&7;var e=t/8|0;r[e]|=n,r[e+1]|=n>>8},nr=function(r,t,n){n<<=t&7;var e=t/8|0;r[e]|=n,r[e+1]|=n>>8,r[e+2]|=n>>16},gr=function(r,t){for(var n=[],e=0;e<r.length;++e)r[e]&&n.push({s:e,f:r[e]});var i=n.length,a=n.slice();if(i<=1){var h=i&&n[0].s,v=new A(h+1);return v[h]=1,{t:v,l:1}}n.sort(function(B,z){return B.f-z.f}),n.push({s:-1,f:25001});var g=n[0],u=n[1],o=0,f=1,l=2;for(n[0]={s:-1,f:g.f+u.f,l:g,r:u};f!=i-1;)g=n[n[o].f<n[l].f?o++:l++],u=n[o!=f&&n[o].f<n[l].f?o++:l++],n[f++]={s:-1,f:g.f+u.f,l:g,r:u};for(var T=a[0].s,e=1;e<i;++e)a[e].s>T&&(T=a[e].s);var x=new L(T+1),M=xr(n[f-1],x,0);if(M>t){var e=0,S=0,E=M-t,P=1<<E;for(a.sort(function(z,c){return x[c.s]-x[z.s]||z.f-c.f});e<i;++e){var D=a[e].s;if(x[D]>t)S+=P-(1<<M-x[D]),x[D]=t;else break}for(S>>=E;S>0;){var H=a[e].s;x[H]<t?S-=1<<t-x[H]++-1:++e}for(;e>=0&&S;--e){var C=a[e].s;x[C]==t&&(--x[C],++S)}M=t}return{t:new A(x),l:M}},xr=function(r,t,n){return r.s==-1?Math.max(xr(r.l,t,n+1),xr(r.r,t,n+1)):t[r.s]=n},Fr=function(r){for(var t=r.length;t&&!r[--t];);for(var n=new L(++t),e=0,i=r[0],a=1,h=function(g){n[e++]=g},v=1;v<=t;++v)if(r[v]==i&&v!=t)++a;else{if(!i&&a>2){for(;a>138;a-=138)h(32754);a>2&&(h(a>10?a-11<<5|28690:a-3<<5|12305),a=0)}else if(a>3){for(h(i),--a;a>6;a-=6)h(8304);a>2&&(h(a-3<<5|8208),a=0)}for(;a--;)h(i);a=1,i=r[v]}return{c:n.subarray(0,e),n:t}},er=function(r,t){for(var n=0,e=0;e<t.length;++e)n+=r[e]*t[e];return n},Zr=function(r,t,n){var e=n.length,i=Sr(t+2);r[i]=e,r[i+1]=e>>8,r[i+2]=r[i]^255,r[i+3]=r[i+1]^255;for(var a=0;a<e;++a)r[i+a+4]=n[a];return(i+4+e)*8},Ur=function(r,t,n,e,i,a,h,v,g,u,o){K(t,o++,n),++i[256];for(var f=gr(i,15),l=f.t,T=f.l,x=gr(a,15),M=x.t,S=x.l,E=Fr(l),P=E.c,D=E.n,H=Fr(M),C=H.c,B=H.n,z=new L(19),c=0;c<P.length;++c)++z[P[c]&31];for(var c=0;c<C.length;++c)++z[C[c]&31];for(var G=gr(z,7),s=G.t,y=G.l,I=19;I>4&&!s[yr[I-1]];--I);var Q=u+5<<3,q=er(i,X)+er(a,ir)+h,O=er(i,l)+er(a,M)+h+14+3*I+er(z,s)+2*z[16]+3*z[17]+7*z[18];if(g>=0&&Q<=q&&Q<=O)return Zr(t,o,r.subarray(g,g+u));var F,w,Z,U;if(K(t,o,1+(O<q)),o+=2,O<q){F=Y(l,T,0),w=l,Z=Y(M,S,0),U=M;var _=Y(s,y,0);K(t,o,D-257),K(t,o+5,B-1),K(t,o+10,I-4),o+=14;for(var c=0;c<I;++c)K(t,o+3*c,s[yr[c]]);o+=3*I;for(var N=[P,C],d=0;d<2;++d)for(var $=N[d],c=0;c<$.length;++c){var j=$[c]&31;K(t,o,_[j]),o+=s[j],j>15&&(K(t,o,$[c]>>5&127),o+=$[c]>>12)}}else F=Lr,w=X,Z=Hr,U=ir;for(var c=0;c<v;++c){var m=e[c];if(m>255){var j=m>>18&31;nr(t,o,F[j+257]),o+=w[j+257],j>7&&(K(t,o,m>>23&31),o+=sr[j]);var W=m&31;nr(t,o,Z[W]),o+=U[W],W>3&&(nr(t,o,m>>5&8191),o+=hr[W])}else nr(t,o,F[m]),o+=w[m]}return nr(t,o,F[256]),o+w[256]},Wr=new Mr([65540,131080,131088,131104,262176,1048704,1048832,2114560,2117632]),Yr=new A(0),dr=function(r,t,n,e,i,a){var h=a.z==null?r.length:a.z,v=new A(e+h+5*(1+Math.ceil(h/7e3))+i),g=v.subarray(e,v.length-i),u=a.l,o=(a.r||0)&7,f=a.w||0;if(t){o&&(g[0]=a.r>>3);for(var l=Wr[t-1],T=l>>13,x=l&8191,M=(1<<n)-1,S=a.p||new L(32768),E=a.h||new L(M+1),P=Math.ceil(n/3),D=2*P,H=function(vr){return(r[vr]^r[vr+1]<<P^r[vr+2]<<D)&M},C=new Mr(25e3),B=new L(288),z=new L(32),c=0,G=0,s=a.i||0,y=0,I=f;s+2<h;++s){var Q=H(s),q=s&32767,O=E[Q];if(S[q]=O,E[Q]=q,f<=s){var F=h-s;if((c>7e3||y>24576)&&(F>423||!u)){o=Ur(r,g,0,C,B,z,G,y,I,s-I,o),y=c=G=0,I=s;for(var w=0;w<286;++w)B[w]=0;for(var w=0;w<30;++w)z[w]=0}var Z=2,U=0,_=x,N=q-O&32767;if(F>2&&Q==H(s-N))for(var d=Math.min(T,F)-1,$=Math.min(32767,s),j=Math.min(258,F);N<=$&&--_&&q!=O;){if(r[s+Z]==r[s+Z-N]){for(var m=0;m<j&&r[s+m]==r[s+m-N];++m);if(m>Z){if(Z=m,U=N,m>d)break;for(var W=Math.min(N,m-2),k=0,w=0;w<W;++w){var b=s-N+w&32767,ar=S[b],or=b-ar&32767;or>k&&(k=or,O=b)}}}q=O,O=S[q],N+=q-O&32767}if(U){C[y++]=268435456|wr[Z]<<18|Dr[U];var rr=wr[Z]&31,tr=Dr[U]&31;G+=sr[rr]+hr[tr],++B[257+rr],++z[tr],f=s+Z,++c}else C[y++]=r[s],++B[r[s]]}}for(s=Math.max(s,f);s<h;++s)C[y++]=r[s],++B[r[s]];o=Ur(r,g,u,C,B,z,G,y,I,s-I,o),u||(a.r=o&7|g[o/8|0]<<3,o-=7,a.h=E,a.p=S,a.i=s)}else{for(var fr=Math.max(h,f+u),s=f;s<fr;s+=65535){var lr=s+65535;lr>=h&&(g[o/8|0]=u,lr=h),o=Zr(g,o+1,r.subarray(s,lr))}a.i=h}return ur(v,0,e+Sr(o)+i)},Jr=(function(){for(var r=new Int32Array(256),t=0;t<256;++t){for(var n=t,e=9;--e;)n=(n&1&&-306674912)^n>>>1;r[t]=n}return r})(),Kr=function(){var r=-1;return{p:function(t){for(var n=r,e=0;e<t.length;++e)n=Jr[n&255^t[e]]^n>>>8;r=n},d:function(){return~r}}};var Qr=function(r,t,n,e,i){if(!i&&(i={l:1},t.dictionary)){var a=t.dictionary.subarray(-32768),h=new A(a.length+r.length);h.set(a),h.set(r,a.length),r=h,i.w=a.length}return dr(r,t.level==null?6:t.level,t.mem==null?i.l?Math.ceil(Math.max(8,Math.min(13,Math.log(r.length)))*1.5):20:12+t.mem,n,e,i)};var zr=function(r,t,n){for(;n;++t)r[t]=n,n>>>=8};var Xr=function(r,t){var n=t.filename;if(r[0]=31,r[1]=139,r[2]=8,r[8]=t.level<2?4:t.level==9?2:0,r[9]=3,t.mtime!=0&&zr(r,4,Math.floor(new Date(t.mtime||Date.now())/1e3)),n){r[3]=8;for(var e=0;e<=n.length;++e)r[e+10]=n.charCodeAt(e)}},kr=function(r){(r[0]!=31||r[1]!=139||r[2]!=8)&&R(6,"invalid gzip data");var t=r[3],n=10;t&4&&(n+=(r[10]|r[11]<<8)+2);for(var e=(t>>3&1)+(t>>4&1);e>0;e-=!r[n++]);return n+(t&2)},br=function(r){var t=r.length;return(r[t-4]|r[t-3]<<8|r[t-2]<<16|r[t-1]<<24)>>>0},_r=function(r){return 10+(r.filename?r.filename.length+1:0)};function Er(r,t){t||(t={});var n=Kr(),e=r.length;n.p(r);var i=Qr(r,t,_r(t),8),a=i.length;return Xr(i,t),zr(i,a-8,n.d()),zr(i,a-4,e),i}function Gr(r,t){var n=kr(r),e=r.length-n-8,i=br(r);return(e<0||i>e*1032)&&R(6,"invalid gzip data"),Vr(r.subarray(n,-8),{i:2},t&&t.out||new A(i),t&&t.dictionary)}var Tr=typeof TextEncoder<"u"&&new TextEncoder,Ar=typeof TextDecoder<"u"&&new TextDecoder,rt=0;try{Ar.decode(Yr,{stream:!0}),rt=1}catch{}var tt=function(r){for(var t="",n=0;;){var e=r[n++],i=(e>127)+(e>223)+(e>239);if(n+i>r.length)return{s:t,r:ur(r,n-1)};i?i==3?(e=((e&15)<<18|(r[n++]&63)<<12|(r[n++]&63)<<6|r[n++]&63)-65536,t+=String.fromCharCode(55296|e>>10,56320|e&1023)):i&1?t+=String.fromCharCode((e&31)<<6|r[n++]&63):t+=String.fromCharCode((e&15)<<12|(r[n++]&63)<<6|r[n++]&63):t+=String.fromCharCode(e)}};function qr(r,t){if(t){for(var n=new A(r.length),e=0;e<r.length;++e)n[e]=r.charCodeAt(e);return n}if(Tr)return Tr.encode(r);for(var i=r.length,a=new A(r.length+(r.length>>1)),h=0,v=function(o){a[h++]=o},e=0;e<i;++e){if(h+5>a.length){var g=new A(h+8+(i-e<<1));g.set(a),a=g}var u=r.charCodeAt(e);u<128||t?v(u):u<2048?(v(192|u>>6),v(128|u&63)):u>55295&&u<57344?(u=65536+((u&1023)<<10)|r.charCodeAt(++e)&1023,v(240|u>>18),v(128|u>>12&63),v(128|u>>6&63),v(128|u&63)):(v(224|u>>12),v(128|u>>6&63),v(128|u&63))}return ur(a,0,h)}function $r(r,t){if(t){for(var n="",e=0;e<r.length;e+=16384)n+=String.fromCharCode.apply(null,r.subarray(e,e+16384));return n}else{if(Ar)return Ar.decode(r);var i=tt(r),a=i.s,n=i.r;return n.length&&R(8),a}}window.FFLATE={gzipSync:Er,gunzipSync:Gr,strToU8:qr,strFromU8:$r};})();</script>
 <script>
 // ====================== BALANCE (tweak here) ======================
 const BAL = {
@@ -4078,6 +4101,7 @@ function logMap(time) {
     M_sweep: pct(mapAcc.multi, "sweep"), M_rake: pct(mapAcc.multi, "rake"), M_travel: pct(mapAcc.multi, "travel"), M_idle: pct(mapAcc.multi, "idle"),
     buys: Object.entries(buys).map(([k, v]) => v > 1 ? `${k} x${v}` : k).join("; "),
     spend: Object.fromEntries(Object.entries(mapSpend).map(([k, v]) => [k, { n: v.n, cost: Math.round(v.cost) }])),   // v9: grouped buys (see buyGroup)
+    view: viewNow(),   // Dec 23: off, 2d or 3d, +full in full screen
     dirt: depth() * cellCount(),   // v9: the dirt this map held, and each crew type's share of what was dug (%)
     dug: (() => { const m = S.dpsCur, o = {}; if (!m) return o; let tot = 0; for (const b of [m.dig, m.tail]) for (const k in b.d) tot += b.d[k];
       if (tot > 0) for (const k of PCREW) { const v = ((m.dig.d[k] || 0) + (m.tail.d[k] || 0)) / tot * 100; if (v >= 0.05) o[k] = +v.toFixed(1); } return o; })(),
@@ -8568,11 +8592,59 @@ function serialize() {
 // Three slots. In the desktop app (window.siftApp, from its preload script) each slot is a real file in the app-data
 // folder; in a browser they live in browser storage. Each slot holds { meta, state }.
 const desk = typeof window !== "undefined" && window.siftApp ? window.siftApp : null;
+// Dec 23 (James): save layout 2. The state is filed in sections instead of ~100 keys side by side:
+//   meta (versions, clocks, ids), site (this map's board), crew, money, progress (contract, research, achievements, the Break room,
+//   Tech Testing), story (chatter and the running gags), history (map and contract records the panels and the Suggestion Box read),
+//   settings (this save's autoplay and view choices), career (the Office: everything that lasts the whole game), other (anything new).
+// Nothing is dropped: unpackState() puts every key back where the game expects it. Saves from before still load as they are.
+const SAVE_LAYOUT = 2;
+const SAVE_SECT = {
+  meta: ["v", "runId", "gameTime", "playTime", "playSince", "offBank", "branchOf", "signSeed", "slotOpen", "logMoved", "projV"],
+  site: ["W", "H", "boardW", "boardH", "cells", "spill", "lucky", "phase", "clearAt", "map", "maxMap", "mapStart", "dirt", "minis", "mapReported",
+    "tailOn", "mopOn", "preMop", "dpsCur", "turboN", "resPairAt", "readyAt", "fd"],
+  crew: ["tools", "nextS", "nextM", "nextR", "nextG", "nextSS", "nextSR", "nextX", "nextXI", "nextCH", "bases", "shed", "fused", "syn", "target", "focus", "nick", "names", "masons", "labReserve"],
+  money: ["money", "up", "bricks", "bricksMap", "bricksSpent", "brickHouses", "piggy", "cansBought", "totalDust", "totalSold", "totalSpilled", "totalGleaned"],
+  progress: ["contract", "unl", "research", "ach", "mg", "tt", "capAt", "firsts", "seen"],
+  story: ["storyMax", "storyDone", "ramble", "chatter", "chatRecent", "gagCaught", "snub", "snubCount"],
+  history: ["log", "mapTimes", "fieldLog", "personalLog", "sbRows", "spillLog", "projAcc", "projShape", "prog", "dpsMaps", "dpsN", "clicks", "clicksAuto"],
+  settings: ["auto", "mgPicked", "view", "sup", "autoplayOn"],
+};
+const SECT_OF = {}; for (const sec in SAVE_SECT) for (const k of SAVE_SECT[sec]) SECT_OF[k] = sec;
+function packState(st) {
+  if (!st || typeof st !== "object" || st.layout) return st;
+  const out = { layout: SAVE_LAYOUT };
+  for (const k in st) {
+    if (k === "office") { out.career = st.office; continue; }
+    const sec = SECT_OF[k] || "other"; (out[sec] = out[sec] || {})[k] = st[k];
+  }
+  return out;
+}
+function unpackState(p) {
+  if (!p || typeof p !== "object" || p.layout !== SAVE_LAYOUT) return p;   // a save from before Dec 23: already flat
+  const st = {};
+  for (const sec in p) { if (sec === "layout") continue; if (sec === "career") st.office = p.career; else Object.assign(st, p[sec]); }
+  return st;
+}
+// gzip + base64 for save codes and browser saves (fflate, in its own script above)
+const zPack = (str) => b64Bytes(FFLATE.gzipSync(FFLATE.strToU8(str), { level: 6 }));
+const zUnpack = (b64) => FFLATE.strFromU8(FFLATE.gunzipSync(bytesB64(b64)));
+const SLOT_Z = "Z2:";   // a browser save slot that's compressed (about a quarter of the room, so nine late-game slots fit in browser storage)
+const recPack = (rec) => rec && Object.assign({}, rec, { state: packState(rec.state), trial: rec.trial ? packState(rec.trial) : undefined });
+const recUnpack = (rec) => { if (rec) { rec.state = unpackState(rec.state); if (rec.trial) rec.trial = unpackState(rec.trial); } return rec; };
 const store = {
-  read(n) { try { if (desk) return desk.read(n); const s = localStorage.getItem("siftshift-slot-" + n); return s ? JSON.parse(s) : null; } catch (e) { return null; } },
-  write(n, rec) { try { if (desk) desk.write(n, rec); else localStorage.setItem("siftshift-slot-" + n, JSON.stringify(rec)); } catch (e) {} },
+  read(n) { try { if (desk) return recUnpack(desk.read(n)); const s = localStorage.getItem("siftshift-slot-" + n); if (!s) return null;
+    return recUnpack(JSON.parse(s.startsWith(SLOT_Z) ? zUnpack(s.slice(SLOT_Z.length)) : s)); } catch (e) { return null; } },
+  write(n, rec) { try { rec = recPack(rec); if (desk) { if (!desk.write(n, rec)) saveFail(n); }
+    else localStorage.setItem("siftshift-slot-" + n, SLOT_Z + zPack(JSON.stringify(rec))); } catch (e) { saveFail(n, e); } },
   remove(n) { try { if (desk) desk.remove(n); else localStorage.removeItem("siftshift-slot-" + n); } catch (e) {} },
 };
+// Dec 23: a save that didn't go through is no longer silent: a toast (at most once a minute) and a line in the log
+let saveFailAt = 0;
+function saveFail(n, e) {
+  try { logEv("savefail", { slot: n, why: String((e && (e.name || e.message)) || "write refused").slice(0, 80) }); } catch (x) {}
+  const now = Date.now(); if (now - saveFailAt < 60000) return; saveFailAt = now;
+  try { toast(`Couldn't save slot ${n}. Your progress since the last save isn't stored: copy a save code from the Menu to be safe.`); } catch (x) {}
+}
 const SLOT_N = 9, SLOTS = Array.from({ length: SLOT_N }, (_, i) => i + 1);   // Nov 18: nine save slots (was three)
 let curSlot = 0, inGame = false;
 // Dec 10 (James): open the Menu or Autoplay setup as a screen of its own over the board and the side panel (not on phones)
@@ -10203,7 +10275,7 @@ function startPausedPref() { try { return localStorage.getItem("siftshift-startp
 function setPaused(v) { paused = v; const pb = document.getElementById("pauseBtn"); if (pb) pb.textContent = paused ? "Resume" : "Pause"; const mr = document.getElementById("mgRoom"); if (mr && mr.syncSpeed && !mr.hidden) mr.syncSpeed(); }
 
 // ---------- save codes ----------
-const CODE_PREFIX = "RSWEEP1:";
+const CODE_PREFIX = "RSWEEP1:", CODE_PREFIX2 = "RSWEEP2:";
 // a text file to save (save codes). In the claude.ai viewer it goes through the viewer's download prompt;
 // in the desktop app or a plain browser, a normal download. Resolves true when it was handed over
 async function downloadText(name, text) {
@@ -10221,17 +10293,18 @@ async function downloadText(name, text) {
     setTimeout(() => URL.revokeObjectURL(url), 4000); return true;
   } catch (e) { return false; }
 }
-function makeCode() {
-  const json = JSON.stringify({ state: TTSNAP || serialize(), savedAt: new Date().toISOString() });
-  return CODE_PREFIX + btoa(unescape(encodeURIComponent(json)));
+function makeCode() {   // Dec 23: RSWEEP2 codes are the sectioned state, gzip-compressed (a quarter to a third of an RSWEEP1 code)
+  const json = JSON.stringify({ state: packState(TTSNAP || serialize()), savedAt: new Date().toISOString() });
+  return CODE_PREFIX2 + zPack(json);
 }
 function readCode(code) {
   code = (code || "").trim();
   if (code.startsWith("{")) { try { const w = JSON.parse(code); if (w && typeof w.code === "string") code = w.code; } catch (e) {} }   // a milestone file from the Windows player
   code = code.replace(/\s+/g, "");
-  if (!code.startsWith(CODE_PREFIX)) throw new Error("That isn't a Sift & Shift save code. Codes start with " + CODE_PREFIX);
+  if (!code.startsWith(CODE_PREFIX) && !code.startsWith(CODE_PREFIX2)) throw new Error("That isn't a Sift & Shift save code. Codes start with " + CODE_PREFIX2);
   let obj;
-  try { obj = JSON.parse(decodeURIComponent(escape(atob(code.slice(CODE_PREFIX.length))))); }
+  try { obj = code.startsWith(CODE_PREFIX2) ? JSON.parse(zUnpack(code.slice(CODE_PREFIX2.length))) : JSON.parse(decodeURIComponent(escape(atob(code.slice(CODE_PREFIX.length)))));
+    if (obj) obj.state = unpackState(obj.state); }
   catch (e) { throw new Error("The code looks cut off or changed. Copy the whole code and try again."); }
   if (!obj || !obj.state || !Array.isArray(obj.state.tools) || !Array.isArray(obj.state.cells)) throw new Error("The code is missing game data.");
   return obj;
@@ -12879,6 +12952,41 @@ const supSlug = () => supName().replace(/[^A-Za-z0-9]+/g, "_").replace(/^_+|_+$/
 const logPromo = () => (S && S.office && S.office.promos) || 0;
 // Nov 19: one file per slot, supervisor, promotion and day (slot1-James-p6-2026-11-19.log)
 const logFile = (slot = curSlot, day = logDay()) => `slot${slot}-${supSlug()}-p${logPromo()}-${day}.log`;
+// Dec 23 (James): log v2. The map line is grouped instead of ~110 flat fields: t (times), sp (speed), b (board), k (contract),
+// crew (with one block per crew type you have: S, R, M, SS, SR, X, XI, CH, G), up (upgrades), spill, why (idle reasons), money,
+// buys, spend, dug, view. Zero and empty values are left out (they read back as 0). Nothing is dropped: tools/logv2.py turns
+// a v2 line back into the v1 fields. The in-game rows (S.log) keep the v1 shape.
+const LOG_LV = 2;
+const LOG2_FLAT = { dust_mult: "k.dust", slots_per_base: "crew.per", max_star: "crew.star", fused: "crew.fused", thin: "b.thin", board: "b.size",
+  lucky: "b.lucky", dirt: "b.dirt", doors: "b.doors", game_s: "t.game", clear_s: "t.clear", recall_s: "t.recall", real_s: "t.real",
+  spd: "sp.set", spd0: "sp.base", rate: "sp.rate", autoplay: "sp.ap", money_end: "money", train: "up.train", mentor: "up.mentor",
+  xp_mult: "up.xp", sale: "up.sale", canCap: "up.canCap", cans: "up.cans", sSpeed: "up.sSpeed", mSpeed: "up.mSpeed", travel: "up.travel",
+  synS: "up.synS", synR: "up.synR", spilled: "spill.out", gleaned: "spill.in", max_spill_pct: "spill.max", idleWhy: "why",
+  bases: "crew.bases", shed: "crew.shed", slots_used: "crew.slots", crew: "crew.n", avg_lv: "crew.lv", multi_sizes: "crew.M.sizes",
+  buys: "buys", spend: "spend", dug: "dug", view: "view" };
+const LOG2_CREW = /^(S|R|M|SS|SR|X|XI|CH|G)_(\w+)$/, LOG2_HEAD = ["at", "e", "r", "c", "m", "g", "tr", "old"];
+const log2Empty = (v) => v === 0 || v === "" || v == null || (typeof v === "object" && !Array.isArray(v) && !Object.keys(v).length) || (Array.isArray(v) && !v.length);
+function log2Prune(o) {
+  if (!o || typeof o !== "object" || Array.isArray(o)) return o;
+  const r = {}; for (const k in o) { const v = k === "spend" ? o[k] : log2Prune(o[k]); if (!log2Empty(v)) r[k] = v; } return r;
+}
+function logMap2(ev) {
+  const out = {}, rest = {};
+  for (const k of LOG2_HEAD) if (k in ev) out[k] = ev[k];
+  for (const k in ev) {
+    if (LOG2_HEAD.includes(k)) continue;
+    const v = ev[k];
+    if ((k === "contract" && v === ev.c) || (k === "map" && v === ev.m)) continue;   // the same as the line's c and m
+    let p = LOG2_FLAT[k]; const cm = !p && LOG2_CREW.exec(k);
+    if (cm) p = `crew.${cm[1]}.${cm[2] === "inst" ? "n" : cm[2]}`;
+    if (!p) { rest[k] = v; continue; }
+    const parts = p.split("."); let d = rest;
+    for (const q of parts.slice(0, -1)) d = (d[q] = d[q] && typeof d[q] === "object" ? d[q] : {});
+    d[parts[parts.length - 1]] = v;
+  }
+  return Object.assign(out, log2Prune(rest));
+}
+const viewNow = () => (typeof drawOff !== "undefined" && drawOff) ? "nodraw" : (typeof map0on !== "undefined" && map0on) ? "off" : ((typeof V3 !== "undefined" && V3 && V3.on) ? "3d" : "2d") + ((typeof watching !== "undefined" && watching) ? "+full" : "");
 function logEv(e, o) {
   if (!curSlot || !S) return;
   if (!S.runId) S.runId = newRid();
@@ -12887,9 +12995,10 @@ function logEv(e, o) {
   if (S.trial) base.tr = S.trial.id;
   if (key !== logHeadKey) {   // the first line this session writes to this file (or for this run): where things stand
     logHeadKey = key;
-    logBuf.push([name, JSON.stringify(Object.assign({}, base, { e: "day", v: LOG_V, slot: curSlot, sup: supName(), promo: (S.office && S.office.promos) || 0, from: S.branchOf || undefined, best: Math.max((S.office && S.office.best) || 0, S.trial ? 0 : (S.contract ? S.contract.n : 0)), autoplay: !!autoplay, canFirst: !!(S.auto && S.auto.canFirst), play: Math.round(S.playTime || 0) }))]);
+    logBuf.push([name, JSON.stringify(Object.assign({}, base, { e: "day", v: LOG_V, lv: LOG_LV, slot: curSlot, sup: supName(), promo: (S.office && S.office.promos) || 0, from: S.branchOf || undefined, best: Math.max((S.office && S.office.best) || 0, S.trial ? 0 : (S.contract ? S.contract.n : 0)), autoplay: !!autoplay, canFirst: !!(S.auto && S.auto.canFirst), play: Math.round(S.playTime || 0) }))]);
   }
-  logBuf.push([name, JSON.stringify(Object.assign(base, o || {}))]);
+  const ev = Object.assign(base, o || {});
+  logBuf.push([name, JSON.stringify(e === "map" ? logMap2(ev) : ev)]);
   if (logBuf.length > 400) logFlush();
 }
 // v9 Android app: logs and milestone saves are also written as real files in Documents/SiftAndShift (logs/ and saves/),
@@ -12924,11 +13033,43 @@ function idbOpen() {
   if (!idbP) idbP = new Promise((res) => { try { const r = indexedDB.open("siftshift-logs", 2); r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains("days")) d.createObjectStore("days"); if (!d.objectStoreNames.contains("miles")) d.createObjectStore("miles"); }; r.onsuccess = () => res(r.result); r.onerror = () => res(null); } catch (e) { res(null); } });
   return idbP;
 }
+// Dec 23 (James): each flush is its own record ("name#<time>"), instead of reading the whole day and writing it back.
+// Finished days are joined and gzip-compressed into one record ("name#0..."), so nothing is lost and old days take little room.
+const IDB_Z = "#0000000000000000";
+let idbSeq = 0;
+const idbKey = (name) => `${name}#${String(Date.now()).padStart(13, "0")}${String((idbSeq = (idbSeq + 1) % 1000)).padStart(3, "0")}`;
+const idbBase = (k) => String(k).replace(/#.*$/, "");
 function idbAppend(name, text) {
   idbChain = idbChain.then(async () => { const db = await idbOpen(); if (!db) return;
-    await new Promise((res) => { try { const tx = db.transaction("days", "readwrite"), st = tx.objectStore("days"), g = st.get(name);
-      g.onsuccess = () => st.put((g.result || "") + text, name); tx.oncomplete = () => res(); tx.onerror = () => res(); tx.onabort = () => res(); } catch (e) { res(); } }); });
+    await new Promise((res) => { try { const tx = db.transaction("days", "readwrite"); tx.objectStore("days").put(text, idbKey(name));
+      tx.oncomplete = () => res(); tx.onerror = () => res(); tx.onabort = () => res(); } catch (e) { res(); } }); });
   return idbChain;
+}
+async function gzText(text) {   // text -> gzip bytes (null where the browser can't compress)
+  try { if (typeof CompressionStream === "undefined") return null;
+    return new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer()); } catch (e) { return null; }
+}
+async function gunzipText(bytes) {
+  try { return await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).text(); } catch (e) { return ""; }
+}
+async function idbRaw(name) {   // every record of one day, in order: [key, value]
+  const db = await idbOpen(); if (!db) return [];
+  return new Promise((res) => { try { const st = db.transaction("days").objectStore("days"), out = [];
+    const one = st.get(name); one.onsuccess = () => { if (one.result != null) out.push([name, one.result]);   // a day from before Dec 23, kept as one string
+      const c = st.openCursor(IDBKeyRange.bound(name + "#", name + "#\uffff")); c.onsuccess = () => { const cur = c.result; if (cur) { out.push([cur.key, cur.value]); cur.continue(); } else res(out); }; c.onerror = () => res(out); };
+    one.onerror = () => res(out); } catch (e) { res([]); } });
+}
+async function idbText(recs) { let t = ""; for (const [, v] of recs) t += typeof v === "string" ? v : await gunzipText(v); return t; }
+async function idbCompact() {   // once a load: join and compress every day before today
+  try { await idbChain; const today = logDay(), names = (await idbList()).filter(n => { const m = /(\d{4}-\d{2}-\d{2})\.log$/.exec(n); return m && m[1] < today; });
+    for (const n of names) {
+      const recs = await idbRaw(n); if (!recs.length || (recs.length === 1 && recs[0][0] === n + IDB_Z)) continue;
+      const z = await gzText(await idbText(recs)); if (!z) return;
+      const db = await idbOpen(); if (!db) return;
+      await new Promise((res) => { try { const tx = db.transaction("days", "readwrite"), st = tx.objectStore("days");
+        for (const [k] of recs) st.delete(k); st.put(z, n + IDB_Z); tx.oncomplete = () => res(); tx.onerror = () => res(); tx.onabort = () => res(); } catch (e) { res(); } });
+    }
+  } catch (e) {}
 }
 // Dec 13 (James): milestone saves are also kept in the game itself, on every platform, so Load can list them.
 // Per slot: the 5 newest contract milestones, plus the newest promotion-end save (the one that takes you into the Office).
@@ -12943,8 +13084,31 @@ function mileKeep(name, info, code) {
   return idbChain;
 }
 async function mileList(slot) { await idbChain; const db = await idbOpen(); if (!db) return []; return new Promise((res) => { try { const r = db.transaction("miles").objectStore("miles").getAll(); r.onsuccess = () => res((r.result || []).filter(m => slot == null || m.slot === slot).sort((a, b) => (b.seq || 0) - (a.seq || 0))); r.onerror = () => res([]); } catch (e) { res([]); } }); }
-async function idbList() { await idbChain; const db = await idbOpen(); if (!db) return []; return new Promise((res) => { try { const r = db.transaction("days").objectStore("days").getAllKeys(); r.onsuccess = () => res(r.result || []); r.onerror = () => res([]); } catch (e) { res([]); } }); }
-async function idbGet(name) { await idbChain; const db = await idbOpen(); if (!db) return ""; return new Promise((res) => { try { const r = db.transaction("days").objectStore("days").get(name); r.onsuccess = () => res(r.result || ""); r.onerror = () => res(""); } catch (e) { res(""); } }); }
+async function idbList() { await idbChain; const db = await idbOpen(); if (!db) return []; return new Promise((res) => { try { const r = db.transaction("days").objectStore("days").getAllKeys(); r.onsuccess = () => res([...new Set((r.result || []).map(idbBase))]); r.onerror = () => res([]); } catch (e) { res([]); } }); }
+async function idbGet(name) { await idbChain; return idbText(await idbRaw(name)); }
+// Dec 23 (James): the Android app's log files for finished days are gzip-compressed too (name.log -> name.log.gz).
+const b64Bytes = (u8) => { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+const bytesB64 = (b) => { const s = atob(b), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; };
+async function appLogCompact() {
+  const P = capP(); if (!P || !P.Filesystem) return;
+  try { await appFileChain;
+    const dir = "SiftAndShift/logs", today = logDay();
+    const ls = await P.Filesystem.readdir({ path: dir, directory: "DOCUMENTS" });
+    const names = (ls.files || []).map(f => typeof f === "string" ? f : f.name);
+    for (const n of names) {
+      const m = /(\d{4}-\d{2}-\d{2})\.log$/.exec(n); if (!m || m[1] >= today) continue;
+      const txt = (await P.Filesystem.readFile({ path: `${dir}/${n}`, directory: "DOCUMENTS", encoding: "utf8" })).data;
+      let z = await gzText(txt); if (!z) return;
+      if (names.includes(n + ".gz")) {   // a day written again after it was compressed: gzip files can simply follow one another
+        try { const old = bytesB64((await P.Filesystem.readFile({ path: `${dir}/${n}.gz`, directory: "DOCUMENTS" })).data); const j = new Uint8Array(old.length + z.length); j.set(old); j.set(z, old.length); z = j; } catch (e) {}
+      }
+      await P.Filesystem.writeFile({ path: `${dir}/${n}.gz`, data: b64Bytes(z), directory: "DOCUMENTS" });
+      await P.Filesystem.deleteFile({ path: `${dir}/${n}`, directory: "DOCUMENTS" });
+    }
+  } catch (e) {}
+}
+setTimeout(() => { idbCompact().then(appLogCompact); }, 20000);   // once a session, after the game has settled
+setInterval(() => { idbCompact().then(appLogCompact); }, 3600000);   // and every hour, for a game left running past midnight
 // ---- what the save keeps instead of the whole map log: a few recent maps, and each contract's progress ----
 const LOG_KEEP = 5;
 function progAdd(row) {   // the Stats tab's progress table: furthest map, time to map 10, dirt per hour, per contract

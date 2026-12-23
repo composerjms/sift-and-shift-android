@@ -8,6 +8,7 @@
 const { app, BrowserWindow, ipcMain, Menu, powerSaveBlocker, shell } = require("electron");
 const path = require("path");
 const fs = require("fs");
+const zlib = require("zlib");
 
 const savesDir = () => path.join(app.getPath("userData"), "saves");
 const slotFile = (n) => path.join(savesDir(), `slot${Number(n)}.json`);
@@ -63,6 +64,17 @@ ipcMain.on("text-save", (e, name, text) => {
     e.returnValue = true;
   } catch (err) { e.returnValue = false; }
 });
+// Dec 23 (James): log files for finished days are gzip-compressed (slot1-...-2026-12-22.log -> .log.gz), about a ninth of the size.
+// A day written to again after it was compressed gets a second gzip part on the end, which every gzip reader takes as one file.
+function gzipOldLogs() {
+  const today = (() => { const d = new Date(), t = (x) => String(x).padStart(2, "0"); return `${d.getFullYear()}-${t(d.getMonth() + 1)}-${t(d.getDate())}`; })();
+  const walk = (dir) => { let ents = []; try { ents = fs.readdirSync(dir, { withFileTypes: true }); } catch (err) { return; }
+    for (const ent of ents) { const f = path.join(dir, ent.name);
+      if (ent.isDirectory()) { walk(f); continue; }
+      const m = /(\d{4}-\d{2}-\d{2})\.log$/.exec(ent.name); if (!m || m[1] >= today) continue;
+      try { const z = zlib.gzipSync(fs.readFileSync(f)); fs.appendFileSync(f + ".gz", z); fs.rmSync(f); } catch (err) {} } };
+  walk(savesDir());
+}
 ipcMain.on("quit", () => app.quit());
 
 function createWindow() {
@@ -85,6 +97,8 @@ function createWindow() {
 
 app.whenReady().then(() => {
   try { sortOldFiles(); } catch (err) {}
+  try { gzipOldLogs(); } catch (err) {}
+  setInterval(() => { try { gzipOldLogs(); } catch (err) {} }, 3600000);
   Menu.setApplicationMenu(null);
   powerSaveBlocker.start("prevent-app-suspension");   // don't let Windows suspend the game during long runs
   createWindow();
