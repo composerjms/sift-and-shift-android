@@ -7343,7 +7343,7 @@ function update3D() {
       if (moving && !digging) U.spinning = true;
       U.spin = r; obj.rotation.y = r; ex.rotation.y = r;
       // the ring of lights: chase while moving, pulse while digging, a steady glow otherwise
-      const L = ex.userData.lights, tt = now / 1000;
+      const L = ex.userData.lights, tt = animClock() / 1000;
       for (let k = 0; k < L.length; k++) {
         let v;
         if (digging) v = 0.55 + 0.45 * Math.sin(tt * 7);
@@ -7360,7 +7360,7 @@ function update3D() {
         for (const m of P.visors || []) { m.map = faceTex(mood, isSR(t) ? "#ffd36b" : "#9fe3ff", t.type !== "single" && t.type !== "ssweep"); m.needsUpdate = true; }
         for (const m of P.minis || []) { m.map = faceTex(mood === "stern" ? "wide" : mood, "#9fe3ff"); m.needsUpdate = true; }   // the helpers: alarmed when the boss is cross
       }
-      if (P && P.beacon) P.beacon.material.color.setHex(isDigging(t) && Math.sin(now / 160) > 0 ? 0xffd08a : 0xff8a2a);   // the foreman's beacon flashes while it works
+      if (P && P.beacon) P.beacon.material.color.setHex(isDigging(t) && Math.sin(animClock() / 160) > 0 ? 0xffd08a : 0xff8a2a);   // the foreman's beacon flashes while it works
     }
     if (isG(t) && ex && ex.userData.meanFace) {   // the Meaner Gleaner's face: only on his shift
       const mm = meanerMood(t), fp = ex.userData.meanFace; fp.visible = mm >= 0;
@@ -7387,7 +7387,7 @@ function update3D() {
       const bw = isR(t) || t.type === "multi" ? 0.8 : 0.85;
       beam.scale.set(Math.max(0.35, (isR(t) ? obj.scale.x : isSw(t) ? 0.3 : w * 0.5) * bw), len, Math.max(0.35, (isR(t) ? obj.scale.z : isSw(t) ? 0.3 : h * 0.5) * bw));
       beam.position.set(obj.position.x, ground, obj.position.z);
-      beam.material.opacity = 0.14 + 0.08 * Math.sin(performance.now() / 120 + (parseInt(t.uid, 36) || 0) * 1.7);
+      beam.material.opacity = 0.14 + 0.08 * Math.sin(animClock() / 120 + (parseInt(t.uid, 36) || 0) * 1.7);
       beam.material.color.setHex(isG(t) ? 0x9be8bf : 0xbfe6ff);
     }
     // the top face is a canister gauge: dark when empty, filling with the tool's color from south to north as its tank fills
@@ -7468,7 +7468,7 @@ function update3D() {
     if (o && o.visible) {
       if (!V3.selRing) { V3.selRing = new THREE.Mesh(new THREE.TorusGeometry(1, 0.035, 8, 48), new THREE.MeshBasicMaterial({ color: 0x9fd3ff, transparent: true, opacity: 0.9, depthTest: false })); V3.selRing.rotation.x = Math.PI / 2; V3.selRing.renderOrder = 5; V3.scene.add(V3.selRing); }
       const b = new THREE.Box3().setFromObject(o); if (o.userData.extra) b.expandByObject(o.userData.extra);
-      const c = b.getCenter(new THREE.Vector3()), sz = b.getSize(new THREE.Vector3()), rr = Math.max(0.35, Math.max(sz.x, sz.z) * 0.62) * (1 + 0.05 * Math.sin(performance.now() / 180));
+      const c = b.getCenter(new THREE.Vector3()), sz = b.getSize(new THREE.Vector3()), rr = Math.max(0.35, Math.max(sz.x, sz.z) * 0.62) * (1 + 0.05 * Math.sin(animClock() / 180));
       V3.selRing.position.set(c.x, b.min.y + 0.02, c.z); V3.selRing.scale.set(rr, rr, rr); V3.selRing.visible = true;
     } else if (V3.selRing) V3.selRing.visible = false; }
   updateCrewMotes(dt);
@@ -10138,6 +10138,10 @@ document.addEventListener("input", (e) => {
   if (id === "apFdStart") fdAP().start = e.target.checked;
 });
 /*FD_END*/
+// Dec 23 (James): the clock the 3D pulses run on (crew lights, beams, the foreman's beacon, the info ring). It stops while the game is
+// paused (or an Office or contract card is up), so a redraw then shows the same picture instead of a flicker.
+let animShift = 0, animStopAt = null;
+const animClock = () => (animStopAt != null ? animStopAt : performance.now()) - animShift;
 function frame(now) {
   { const fb = document.getElementById("fdBox"), on = !!(fb && !fb.hidden && S && S.fd); if (document.body.classList.contains("fd-screen") !== on) document.body.classList.toggle("fd-screen", on); }   // Dec 12 (James): the Final Dig hides the status column
   if (bgAway) { last = now; requestAnimationFrame(frame); return; }   // Nov 26: in the background on a phone: nothing runs; the time away is credited on return
@@ -10146,6 +10150,7 @@ function frame(now) {
   // Nov 28: nothing moving (paused, the Office between promotions, a contract card up): draw once, then wait for input or a change
   const idleNow = inGame && (fdActive() ? paused : (paused || officeBreak || summaryOpen)) && !(mgOpen && !paused);   // Dec 11: the Final Dig keeps running unless it's paused
   if (idleNow && idleDrawn && !idleKick) { last = now; lastFrameWall = Date.now(); setTimeout(() => requestAnimationFrame(frame), 250); return; }
+  if (idleNow && animStopAt == null) animStopAt = performance.now(); else if (!idleNow && animStopAt != null) { animShift += performance.now() - animStopAt; animStopAt = null; }   // Dec 23: the pulses hold still while paused
   idleDrawn = idleNow; idleKick = false; lastDrawT = now;
   const workT0 = performance.now();
   lastFrameWall = Date.now();
@@ -10222,7 +10227,10 @@ function frame(now) {
 }
 let fpsCap = 0, lastDrawT = 0, idleDrawn = false, idleKick = false, workEMA = 0;
 fpsCap = 30; try { fpsCap = localStorage.getItem("siftshift-fps") === "60" ? 0 : 30; } catch (e) {}   // Adric: 30 a second unless 60 was chosen
-for (const ev of ["pointerdown", "pointermove", "keydown", "wheel", "input", "change", "touchstart"]) document.addEventListener(ev, () => { idleKick = true; }, { capture: true, passive: true });   // any input wakes an idle screen for a frame
+for (const ev of ["pointerdown", "keydown", "wheel", "input", "change", "touchstart"]) document.addEventListener(ev, () => { idleKick = true; }, { capture: true, passive: true });   // any input wakes an idle screen for a frame
+// Dec 23 (James): just moving the mouse no longer wakes it (each wake drew the lights, beams and beacons at a new point in their
+// pulse, so a paused board flickered under the cursor); a drag still does, so the 3D camera turns while paused
+document.addEventListener("pointermove", (e) => { if (e.buttons || e.pointerType === "touch") idleKick = true; }, { capture: true, passive: true });
 
 function bootLog() {
   buildLogBox();
