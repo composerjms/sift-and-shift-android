@@ -1115,7 +1115,7 @@ table.kvt td.n { text-align: left; }
     <div class="controls">
       <select id="phSpeed" class="ph-only ph-speed" aria-label="Game speed"></select><div class="seg" id="speedSeg" role="group" aria-label="Game speed"></div><span class="chip" id="offBankChip" hidden title="Game time banked while you were away. It plays out on top of your speed until it's used up; pausing pauses it too."></span>
       <button class="btn" id="pauseBtn" title="Space bar pauses and resumes too">Pause</button>
-      <button class="btn" id="pctBtn" aria-pressed="false">Show %</button><button class="btn" id="crewVisBtn" aria-pressed="false" title="2D: hide the crew and just watch the board change">Hide crew</button>
+      <button class="btn" id="pctBtn" aria-pressed="false">Show %</button><button class="btn" id="crewVisBtn" aria-pressed="false" title="Hide the crew and just watch the board change">Hide crew</button>
       <button class="btn" id="autoBtn" aria-pressed="false" title="Autoplay plays for you at Auto speed: as fast as this computer comfortably runs. Off: you play by hand at 1×.">Autoplay off</button>
       <button class="btn" id="autoSetBtn" aria-expanded="false" aria-controls="autoBox">Autoplay setup</button>
       <button class="btn" id="musicBtn" aria-pressed="true" title="Background music">♪ Music on</button>
@@ -1778,7 +1778,7 @@ function autoPredict() {
 function autoSave() { try { localStorage.setItem("siftshift-autocost", JSON.stringify({ k: autoK, o: autoOther })); } catch (e) {} }
 function autoSpeedReset() { if (!autoSpeed) return; autoSpeedStart(1); }   // a new contract (or run) starts at map 1's speed
 let drawOff = false, map0on = false, tutT = 0;   // Nov 23: admin: skip drawing the board entirely (session only)
-let hideCrew = false; try { hideCrew = localStorage.getItem("ss_hideCrew") === "1"; } catch (e) {}   // 2D: just the board, no crew drawn (also saves a little time)   // mgOpen: the Meaner Gleaner break room is up, and the main game waits
+let hideCrew = false; try { hideCrew = localStorage.getItem("ss_hideCrew") === "1"; } catch (e) {}   // just the board, no crew drawn (2D and, since Dec 23, 3D) (also saves a little time)   // mgOpen: the Meaner Gleaner break room is up, and the main game waits
 let rateWin = 0, rateAcc = 0, totalRate = 0;
 // dig-per-second breakdown: dirt dug from cells (not gleaned spill) by tool type, one bucket per game second, last 60 kept
 const DPS_TYPES = [["ssweep", "Super sweeper", "#7fd6a2"], ["single", "Sweeper", "#d7dde6"], ["srake", "Super rake", "#9b7bff"], ["rake", "Rake", "#c9a7ff"], ["multi", "Multi-tool", "#9fd3ff"], ["combine", "Combine harvester", "#6bbf59"], ["xchg", "Interchange", "#e8892c"], ["cross", "Crossroad", "#f2b84b"]];
@@ -7215,6 +7215,7 @@ function update3D() {
     for (const t of S.tools) { if (t.loc === "shed" || t.claim || isG(t)) continue; const k = Math.round(t.x * 2) + "," + Math.round(t.y * 2); (groups[k] = groups[k] || []).push(t); }
     for (const k in groups) { const L = groups[k]; if (L.length < 2) continue;
       L.forEach((t, n) => { const a = n / L.length * Math.PI * 2 + 0.4, r = 0.18 + 0.06 * L.length; spread[t.uid] = [Math.cos(a) * r, Math.sin(a) * r]; }); } }
+  if (V3.crewHid && !hideCrew) { for (const uid in V3.tools) { const o = V3.tools[uid]; o.visible = true; if (o.userData.extra) o.userData.extra.visible = true; } V3.crewHid = false; }   // shown again: the loop below sets each part as usual
   for (const t of S.tools) {
     if (t.loc === "shed") continue;
     seen.add(t.uid);
@@ -7472,7 +7473,14 @@ function update3D() {
       V3.selRing.position.set(c.x, b.min.y + 0.02, c.z); V3.selRing.scale.set(rr, rr, rr); V3.selRing.visible = true;
     } else if (V3.selRing) V3.selRing.visible = false; }
   updateCrewMotes(dt);
+  if (V3.crewPts) V3.crewPts.visible = !hideCrew;
   for (const uid in V3.beams || {}) if (!seen.has(uid)) { V3.scene.remove(V3.beams[uid]); V3.beams[uid].geometry.dispose(); V3.beams[uid].material.dispose(); delete V3.beams[uid]; }
+  if (hideCrew) {   // Dec 23 (James): Hide crew works in 3D too: the crew, their extras, beams, dust motes and the info ring all go
+    for (const uid in V3.tools) { const o = V3.tools[uid]; o.visible = false; for (const x of [o.userData.extra, o.userData.tri]) if (x) x.visible = false; }
+    for (const uid in V3.beams || {}) V3.beams[uid].visible = false;
+    for (const uid in V3.decals || {}) { const d = V3.decals[uid]; for (const m of [d.mesh, d.back, d.fill]) if (m) m.visible = false; }
+    if (V3.selRing) V3.selRing.visible = false; V3.crewHid = true;
+  }
   for (const uid in V3.decals) if (!seen.has(uid)) { const d = V3.decals[uid]; for (const m of [d.mesh, d.back, d.fill]) { V3.scene.remove(m); m.material.dispose(); } d.tex.dispose(); delete V3.decals[uid]; }
   // camera
   const span = Math.max(W, H);
