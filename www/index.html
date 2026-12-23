@@ -4168,6 +4168,7 @@ function advanceMap() {
   if (S.boardW !== W || S.boardH !== H) {          // the site grows at the start of a map
     applyBoardSize(S.boardW, S.boardH, true);
     S.W = W; S.H = H;
+    try { houseRoomGrow(); } catch (e) {}
     S.cells = new Array(W * H).fill(0); S.spill = new Array(W * H).fill(0);
     for (const t of S.tools) {                          // pads moved: everyone docked steps out from the new pad
       if (t.loc === "docked" || t.loc === "field") spawnPos(t);
@@ -6454,14 +6455,14 @@ function build3DSky(site) {
   V3.scene.background = hz.clone();
 }
 function build3DGround() {
-  const site = siteOf(viewN()), key = site.name + ":" + W + "x" + H;
+  const site = siteOf(viewN()), key = site.name + ":" + W + "x" + H + ":" + houseRoom();
   if (V3.groundKey === key) return;
   if (V3.ground) { V3.scene.remove(V3.ground); V3.ground.geometry.dispose(); if (V3.ground.material.map) V3.ground.material.map.dispose(); V3.ground.material.dispose(); }
   V3.groundKey = key;
   const R = 70, seg = 70, geo = new THREE.PlaneGeometry(R * 2, R * 2, seg, seg);
   geo.rotateX(-Math.PI / 2);
   // full color around the board, melting into the sky's horizon color toward the edge
-  const near = Math.max(W, H) / 2 + 6, far = R * 0.85;
+  const near = Math.max(Math.max(W, H) / 2 + 6, houseRoom() / 2 + 17), far = R * 0.85;   // Dec 23: full colour out past the neighbourhood
   const tex = groundTexture(site); tex.repeat.set(R * 2 / 12, R * 2 / 12);   // one tile per 12 cells
   const gm = new THREE.MeshLambertMaterial({ map: tex });
   const hz = farLand(site);
@@ -6690,13 +6691,42 @@ function addSiteSigns(n, site, list) {
   put(makeSign3D(local), cx3(-1) - 2.4, cz3((H - 1) / 2) + 2.8, -Math.PI / 2);
   put(makeSign3D(general, { bg: "#7a3b1f" }), cx3(W) + 2.4, cz3((H - 1) / 2) - 2.8, Math.PI / 2);
 }
+// Dec 23 (James): the houses stand back as far as the biggest board this save has ever had, so they only move when the board
+// grows past that. When it does and there are houses on the site, Plane Estates moves them back to make room (no compensation).
+const SLIDE_JOKES = [
+  "Plane Estates needed more room, so the houses were picked up and shoved back. The owners were not consulted.",
+  "The site grew, so the houses moved back to make room, finished or not. Compensation: a strongly worded memo.",
+  "Expansion! Every house on the lot was dragged back to fit. Plane Estates calls it \u201ca sense of space.\u201d",
+  "The neighbourhood was relocated, with the neighbours still inside. Legal says it's fine. Legal works for Plane Estates.",
+  "More board, so less lawn: the houses were nudged back. The residents have been asked to stop calling.",
+];
+function houseRoomSeed() {   // older saves: the biggest board the save's records show
+  let m = Math.max(S.W || W, S.H || H);
+  for (const r of S.mapTimes || []) { const b = String(r.board || "").split(/[x\u00d7]/).map(Number); if (b.length === 2) m = Math.max(m, b[0] || 0, b[1] || 0); }
+  for (const r of S.log || []) { const b = String(r.board || "").split(/[x\u00d7]/).map(Number); if (b.length === 2) m = Math.max(m, b[0] || 0, b[1] || 0); }
+  return m;
+}
+function houseRoomGrow() {
+  if (!S || S.trial || S.fd) return;
+  const O = officeS(), side = Math.max(W, H);
+  if (!O.houseRoom) { O.houseRoom = houseRoomSeed(); return; }
+  if (side <= O.houseRoom) return;
+  O.houseRoom = side;
+  const houses = siteLots(contractsSigned()).filter(l => l.stage > 0).length;
+  if (!houses) return;
+  O.houseSlides = (O.houseSlides || 0) + 1; O.housesSlid = (O.housesSlid || 0) + houses;
+  logEv("slide", { side, houses, slides: O.houseSlides, slid: O.housesSlid });
+  const j = SLIDE_JOKES[(O.houseSlides - 1) % SLIDE_JOKES.length];
+  setTimeout(() => { try { toast(j); } catch (e) {} }, 400);
+}
+const houseRoom = () => Math.max(W, H, (S && S.office && S.office.houseRoom) || 0);
 function build3DLots() {
-  const n = viewN(), site = siteOf(n), key = (S.trial ? "tt" : "") + n + ":" + W + "x" + H;
+  const n = viewN(), site = siteOf(n), room = houseRoom(), key = (S.trial ? "tt" : "") + n + ":" + W + "x" + H + ":" + room;
   if (V3.lotKey === key) return;
   V3.lotKey = key;
   for (const h of V3.houses || []) { V3.scene.remove(h); h.traverse(o => { if (o.geometry) o.geometry.dispose(); for (const m of [].concat(o.material || [])) { if (m.map) m.map.dispose(); m.dispose(); } }); }
   V3.houses = [];
-  const lots = siteLots(n), ring = Math.max(W, H) / 2 + 7;
+  const lots = siteLots(n);
   // this visit's lot is the board itself: roped off at ground level, with the SOLD sign at its edge
   const rope = new THREE.Group(), gx = W / 2 + 0.35, gz = H / 2 + 0.35;
   { const lam = (c) => new THREE.MeshLambertMaterial({ color: c }), wood = lam(0xc89b62), str = lam(0xff7a3d);
@@ -6726,14 +6756,33 @@ function build3DLots() {
   }
   V3.scene.add(rope); V3.houses.push(rope);
   addSiteSigns(n, site, V3.houses);
-  lots.filter(l => l.stage > 0).forEach((l, j) => {
-    const a = (j * 0.618034 * Math.PI * 2) + 0.9, r = ring + (j % 3) * 3.2;   // spread round the board, golden-angle spacing so they don't line up
-    const h = makeHouse3D(l.stage, site);
-    h.position.set(Math.sin(a) * r, 0, Math.cos(a) * r);
-    h.rotation.y = a + Math.PI;   // front door toward the board
-    h.userData.lot = l.lot; h.userData.stage = l.stage;
-    V3.scene.add(h); V3.houses.push(h);
-  });
+  // Dec 23 (James): the neighbourhood, east of the board: a road that snakes, five lots up the first leg, a U-turn, five back down
+  // the second. It stands back as far as the biggest board this save has had (houseRoom), so a growing board doesn't push it about.
+  const built = lots.filter(l => l.stage > 0);
+  if (built.length) {
+    const half = room / 2, xa = half + 5.5, xb = xa + 4.6, step = 3, zN = -2 * step - 2.2, zS = 2 * step + 2.2, RW = 1.2;
+    const road = new THREE.Group(), tar = new THREE.MeshLambertMaterial({ color: 0x3c3f45 }), paint = new THREE.MeshLambertMaterial({ color: 0xd9c46a });
+    const strip = (x0, z0, x1, z1) => {   // a straight piece of road, with a dashed centre line
+      const lx = Math.abs(x1 - x0), lz = Math.abs(z1 - z0), m = new THREE.Mesh(new THREE.BoxGeometry(lx + RW, 0.02, lz + RW), tar);
+      m.position.set((x0 + x1) / 2, 0.01, (z0 + z1) / 2); road.add(m);
+      const len = Math.max(lx, lz), along = lx > lz;
+      for (let d = 0.5; d < len - 0.3; d += 1.2) { const dm = new THREE.Mesh(new THREE.BoxGeometry(along ? 0.5 : 0.07, 0.022, along ? 0.07 : 0.5), paint);
+        dm.position.set(along ? Math.min(x0, x1) + d : x0, 0.012, along ? z0 : Math.min(z0, z1) + d); road.add(dm); }
+    };
+    const legs = built.some(l => l.lot > 5) ? 2 : 1;
+    strip(half + 1.6, zS, xa, zS);   // in from the site
+    strip(xa, zS, xa, zN);           // leg one, heading north
+    if (legs > 1) { strip(xa, zN, xb, zN); strip(xb, zN, xb, zS); }   // the U-turn, and leg two heading back south
+    V3.scene.add(road); V3.houses.push(road);
+    for (const l of built) {
+      const k = l.lot - 1, leg = k < 5 ? 0 : 1, i = k % 5;
+      const h = makeHouse3D(l.stage, site);
+      h.position.set((leg ? xb : xa) + 1.75, 0, leg ? (i - 2) * step : (2 - i) * step);
+      h.rotation.y = -Math.PI / 2;   // front door onto its road
+      h.userData.lot = l.lot; h.userData.stage = l.stage;
+      V3.scene.add(h); V3.houses.push(h);
+    }
+  }
 }
 // the storage shed, top centre: a ghost outline until it's bought, then a little corrugated shed, painted purple
 // (well, sprayed) by a supervisor with a can of the survey team's paint
@@ -10502,6 +10551,7 @@ function applyLoaded(obj) {
   if (mgOpen) MG.close();
   S = sanitize(obj.state);
   try { logMigrate(); } catch (e) {}
+  try { if (S.office && !S.office.houseRoom && !S.trial) S.office.houseRoom = houseRoomSeed(); } catch (e) {}   // Dec 23: where the houses stand
   if (S.ach && S.ach.got && !S.ach.ttV) {   // v8: the Tech Testing achievements now count tiers every trial has passed; take back any the old total gave early
     const sr = ACH_SERIES.find(x => x.id === "trials"), k = sr.metric(); for (const a of sr.list) if (a.need > k) delete S.ach.got[a.id]; achWV++;
     S.ach.ttV = 2;
