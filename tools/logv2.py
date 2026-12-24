@@ -8,7 +8,7 @@ FLAT = {"dust_mult":"k.dust","slots_per_base":"crew.per","max_star":"crew.star",
  "xp_mult":"up.xp","sale":"up.sale","canCap":"up.canCap","cans":"up.cans","sSpeed":"up.sSpeed","mSpeed":"up.mSpeed","travel":"up.travel",
  "synS":"up.synS","synR":"up.synR","spilled":"spill.out","gleaned":"spill.in","max_spill_pct":"spill.max","idleWhy":"why",
  "bases":"crew.bases","shed":"crew.shed","slots_used":"crew.slots","crew":"crew.n","avg_lv":"crew.lv","multi_sizes":"crew.M.sizes",
- "buys":"buys","spend":"spend","dug":"dug","view":"view"}
+ "buys":"buys","spend":"spend","dug":"dug","view":"view","bank":"sp.bank"}
 CREW = re.compile(r"^(S|R|M|SS|SR|X|XI|CH|G)_(\w+)$")
 def path_of(k):
     if k in FLAT: return FLAT[k]

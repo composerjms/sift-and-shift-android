@@ -4102,6 +4102,7 @@ function logMap(time) {
     buys: Object.entries(buys).map(([k, v]) => v > 1 ? `${k} x${v}` : k).join("; "),
     spend: Object.fromEntries(Object.entries(mapSpend).map(([k, v]) => [k, { n: v.n, cost: Math.round(v.cost) }])),   // v9: grouped buys (see buyGroup)
     view: viewNow(),   // Dec 23: off, 2d or 3d, +full in full screen
+    bank: S.offBank > 0 ? Math.round(S.offBank) : 0,   // Dec 24: game seconds still banked when the map ended (Auto plays it on top, so its own number reads lower)
     dirt: depth() * cellCount(),   // v9: the dirt this map held, and each crew type's share of what was dug (%)
     dug: (() => { const m = S.dpsCur, o = {}; if (!m) return o; let tot = 0; for (const b of [m.dig, m.tail]) for (const k in b.d) tot += b.d[k];
       if (tot > 0) for (const k of PCREW) { const v = ((m.dig.d[k] || 0) + (m.tail.d[k] || 0)) / tot * 100; if (v >= 0.05) o[k] = +v.toFixed(1); } return o; })(),
@@ -13201,7 +13202,7 @@ const LOG2_FLAT = { dust_mult: "k.dust", slots_per_base: "crew.per", max_star: "
   xp_mult: "up.xp", sale: "up.sale", canCap: "up.canCap", cans: "up.cans", sSpeed: "up.sSpeed", mSpeed: "up.mSpeed", travel: "up.travel",
   synS: "up.synS", synR: "up.synR", spilled: "spill.out", gleaned: "spill.in", max_spill_pct: "spill.max", idleWhy: "why",
   bases: "crew.bases", shed: "crew.shed", slots_used: "crew.slots", crew: "crew.n", avg_lv: "crew.lv", multi_sizes: "crew.M.sizes",
-  buys: "buys", spend: "spend", dug: "dug", view: "view" };
+  buys: "buys", spend: "spend", dug: "dug", view: "view", bank: "sp.bank" };
 const LOG2_CREW = /^(S|R|M|SS|SR|X|XI|CH|G)_(\w+)$/, LOG2_HEAD = ["at", "e", "r", "c", "m", "g", "tr", "old"];
 const log2Empty = (v) => v === 0 || v === "" || v == null || (typeof v === "object" && !Array.isArray(v) && !Object.keys(v).length) || (Array.isArray(v) && !v.length);
 function log2Prune(o) {
