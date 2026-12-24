@@ -671,6 +671,7 @@ body.rd-left.fd-screen:not(.phone) .main > .savebox.alt { grid-column: 1 / -1; }
 .main > .savebox.alt { grid-column: 1 / -1; grid-row: 1; align-self: stretch; height: 0; min-height: 100%; overflow-y: auto; z-index: 5; align-content: start; }   /* height 0 + min-height 100%: exactly the board's height, scrolling inside */
 body.rd-left .main > .savebox.alt { grid-column: 2 / -1; }
 .savebox { background: var(--panel); border: 1px solid var(--gold); border-radius: 8px; padding: 12px 14px; display: grid; gap: 8px; }
+.savebox.over { position: fixed; top: 6vh; left: 50%; transform: translateX(-50%); z-index: 60; width: min(760px, 94vw); max-height: 88vh; overflow-y: auto; box-shadow: 0 12px 40px rgba(0,0,0,0.55); }   /* Dec 24: the load box over the Office */
 .savehead { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .savehead h2 { margin: 0; font-family: var(--f-display); font-size: 1rem; letter-spacing: 0.04em; text-transform: uppercase; }
 #mileList .mile-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--line, #444); }
@@ -1208,7 +1209,7 @@ table.kvt td.n { text-align: left; }
     <div id="admBody"></div>
   </section>
   <section class="savebox" id="officeBox" hidden aria-labelledby="officeTitle">
-    <div class="savehead"><h2 id="officeTitle">The Office</h2><span class="office-tools" id="officeTools" hidden><button class="btn" type="button" id="officeCode">Save code</button><button class="btn" type="button" id="officeLog">This promotion's log</button></span><button class="btn" id="officeClose">Close</button></div>
+    <div class="savehead"><h2 id="officeTitle">The Office</h2><span class="office-tools" id="officeTools" hidden><button class="btn" type="button" id="officeCode">Save code</button><button class="btn" type="button" id="officeLoad" title="Load a milestone save, a save code or a save file in place of this game">Load a save</button><button class="btn" type="button" id="officeLog">This promotion's log</button></span><button class="btn" id="officeClose">Close</button></div>
     <div id="officeCodeBox" hidden class="office-code"><p class="note">The whole game as a code (the Office included). Copy it, or save it as a file.</p><textarea id="officeCodeText" rows="4" readonly spellcheck="false" aria-label="Save code"></textarea>
       <div class="foot-btns"><button class="btn" type="button" id="officeCodeCopy">Copy</button><button class="btn" type="button" id="officeCodeDl">Save as a file</button><span class="note" id="officeCodeMsg"></span></div></div>
     <div id="officeBody"></div>
@@ -10808,7 +10809,7 @@ function wireSaveCodes() {
       toast(`Save loaded: map ${S.map}. Paused.`);
     } catch (e) { say(e.message, true); }
   });
-  document.getElementById("saveClose").addEventListener("click", () => { box.hidden = true; });
+  document.getElementById("saveClose").addEventListener("click", () => { box.hidden = true; box.classList.remove("over"); });
 }
 // ---------- title screen ----------
 const slotInfo = (n) => { const r = store.read(n); return r && r.meta ? r : null; };
@@ -12347,6 +12348,7 @@ function officeToolsInit() {   // v9: save code and this run's log from the Offi
   $o("officeCode").onclick = () => { const b = $o("officeCodeBox"); b.hidden = !b.hidden; if (!b.hidden) { save(); $o("officeCodeText").value = makeCode(); msg(""); } };
   $o("officeCodeCopy").onclick = async () => { try { await navigator.clipboard.writeText($o("officeCodeText").value); msg("Copied."); } catch (e) { $o("officeCodeText").select(); msg("Select it and copy."); } };
   $o("officeCodeDl").onclick = async () => { const name = `slot${curSlot}-${supSlug()}-p${logPromo()}-office.txt`; msg((await downloadText(name, $o("officeCodeText").value)) ? "Saved." : "Couldn't save here: copy it instead."); };
+  $o("officeLoad").onclick = () => { save(); const b = $o("saveBox"); b.classList.add("over"); $o("loadBtn").click(); };   // Dec 24 (James): load from the Office (the Menu is behind it)
   $o("officeLog").onclick = async () => { logFlush();
     if (desk && desk.openLogsFolder) { try { desk.openLogsFolder(); } catch (e) {} return; }   // the PC: the files are already in the logs folder
     const all = (await idbList()).filter(k => k.startsWith(`slot${curSlot}-${supSlug()}-p`) && k.endsWith(".log"));
