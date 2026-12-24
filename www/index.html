@@ -10776,6 +10776,10 @@ function wireSaveCodes() {
     ta.value = ""; ta.readOnly = false; copy.hidden = true; apply.hidden = false; fileBtn.hidden = false; say("");
     box.hidden = false; showMiles();
   });
+  // Dec 24 (James): a load that worked closes the box. Opened from the Office, the game carries straight on (autoplay picks up from
+  // the loaded point); from the Menu it stays paused as before, so you can look before you resume.
+  let loadGo = false;
+  const loadedOK = () => { const fromOffice = box.classList.contains("over"); box.hidden = true; box.classList.remove("over"); loadGo = fromOffice; if (fromOffice) { try { setPaused(false); } catch (e) {} } };
   // Dec 13 (James): the milestone saves this slot has kept, newest first; click Load twice to load one
   const mileWrap = document.getElementById("mileWrap"), mileListEl = document.getElementById("mileList"), fileBtn = document.getElementById("saveFileBtn");
   let mileRows = [];
@@ -10788,12 +10792,12 @@ function wireSaveCodes() {
   mileListEl.addEventListener("click", (e) => {
     const b = e.target.closest("[data-mile]"); if (!b) return; const m = mileRows[+b.dataset.mile]; if (!m) return;
     if (!b.dataset.armed) { mileListEl.querySelectorAll("[data-armed]").forEach(x => { delete x.dataset.armed; x.textContent = "Load"; }); b.dataset.armed = "1"; b.textContent = "Click again to replace this game"; return; }
-    try { const obj = readCode(m.code); applyLoaded(obj); say(`Loaded ${m.sup} p${m.promo} ${m.end ? "end of promotion" : "after contract " + m.after}: map ${S.map}. The game is paused; press Resume to continue.`); toast(`Milestone loaded: map ${S.map}. Paused.`); showMiles(); }
+    try { const obj = readCode(m.code); applyLoaded(obj); loadedOK(); say(`Loaded ${m.sup} p${m.promo} ${m.end ? "end of promotion" : "after contract " + m.after}: map ${S.map}. The game is paused; press Resume to continue.`); toast(`Milestone loaded: map ${S.map}.${loadGo ? "" : " Paused."}`); showMiles(); }
     catch (err) { say(err.message, true); }
   });
   document.getElementById("saveFile").addEventListener("change", async (e) => {
     const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return;
-    try { const txt = await f.text(); ta.value = txt; const obj = readCode(txt); applyLoaded(obj); say(`Loaded ${f.name}: map ${S.map}. The game is paused; press Resume to continue.`); toast(`Save file loaded: map ${S.map}. Paused.`); }
+    try { const txt = await f.text(); ta.value = txt; const obj = readCode(txt); applyLoaded(obj); loadedOK(); say(`Loaded ${f.name}: map ${S.map}. The game is paused; press Resume to continue.`); toast(`Save file loaded: map ${S.map}.${loadGo ? "" : " Paused."}`); }
     catch (err) { say(err.message, true); }
   });
   copy.addEventListener("click", () => {
@@ -10804,9 +10808,9 @@ function wireSaveCodes() {
   apply.addEventListener("click", () => {
     try {
       const obj = readCode(ta.value);
-      applyLoaded(obj);
+      applyLoaded(obj); loadedOK();
       say(`Loaded map ${S.map}${obj.savedAt ? ", saved " + obj.savedAt.slice(0, 16).replace("T", " ") + " UTC" : ""}. The game is paused; press Resume to continue.`);
-      toast(`Save loaded: map ${S.map}. Paused.`);
+      toast(`Save loaded: map ${S.map}.${loadGo ? "" : " Paused."}`);
     } catch (e) { say(e.message, true); }
   });
   document.getElementById("saveClose").addEventListener("click", () => { box.hidden = true; box.classList.remove("over"); });
