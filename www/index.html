@@ -12722,7 +12722,8 @@ function officeToolsInit() {   // v9: save code and this run's log from the Offi
     if (vRe <= vInc) { S2 = S1; vRe = vInc; }   // building on is always one way to rebuild
     const diff = []; const keys = new Set([...Object.keys(S1.furn), ...Object.keys(S2.furn)]);
     for (const k of keys) { const a = S1.furn[k] || 0, b = S2.furn[k] || 0; if (a !== b) diff.push({ key: k, name: pieceBy[k] ? pieceBy[k].name : k, room: pieceBy[k] ? pieceBy[k].room : "", from: a, to: b }); }
-    const rebuild = { points: O.pts + Math.floor(owned * (1 - fee)), refund: owned, valueBuild: vInc, valueRebuild: vRe, gain: vRe - vInc, diff, left: S2.pts, fee, free, floorsDone };
+    const rebuild = { points: O.pts + Math.floor(owned * (1 - fee)), refund: owned, valueBuild: vInc, valueRebuild: vRe, gain: vRe - vInc, diff, left: S2.pts, fee, free, floorsDone,
+      target: S2 !== S1 ? Object.assign({}, S2.furn) : null, order: S2 !== S1 ? S2.buys.map(b => b.key) : null };   // Dec 24: the layout to rebuild to, and the order to buy it in
     return { P: { r: P.r, promo: P.promo, sup: P.sup, v: P.v, hasStart: !!P.start, hasEnd: !!P.end }, st, O, probs, notes: notes(st), keyRooms: keyRooms.map(k => ({ id: k.room.id, name: k.room.name, floor: k.room.floor, h: k.h, why: k.why })), keysUsed: keysUsed.map(k => k.room.id), buys, left: pts, saving, tidy, rank, rebuild, saved: buys.reduce((a, b) => a + b.h, 0) + keysUsed.reduce((a, k) => a + (k.room.jb ? k.h : 0), 0) };
   }
 
@@ -12766,7 +12767,7 @@ function sbReview(got, c, prev) {   // at the promotion, before the points are a
     buys: out.buys.map(b => ({ key: b.key, tier: b.tier, cost: b.cost, h: +b.h.toFixed(2), tn: b.tierName, why: b.why, tidy: b.tidy ? 1 : undefined })),   /* Dec 10: name and reason kept for Stats → Latest Office purchases */ left: out.left, saved: +out.saved.toFixed(2),
     tidy: out.tidy ? 1 : 0,   // Dec 9: everything worth having was bought; the rest went on the remaining pieces
     saving: out.saving ? { key: out.saving.key, tier: out.saving.tier, cost: out.saving.cost, h: +out.saving.h.toFixed(2) } : null,
-    rebuild: { gain: +out.rebuild.gain.toFixed(2), n: out.rebuild.diff.length, free: !!out.rebuild.free, diff: out.rebuild.diff.map(d => [d.key, d.from, d.to]) },   // Dec 8: what a rebuild would change, for the Office to show
+    rebuild: { gain: +out.rebuild.gain.toFixed(2), n: out.rebuild.diff.length, free: !!out.rebuild.free, diff: out.rebuild.diff.map(d => [d.key, d.from, d.to]), target: out.rebuild.target || null, order: out.rebuild.order || null },   // Dec 8: what a rebuild would change, for the Office to show
     unmeasured: [...new Set(out.rank.filter(e => e.unmeasured).map(e => e.key))],
     hours: +st.hours.toFixed(2), cut, base: +base.toFixed(2), pred: +(out.saved * (st.hours ? base / st.hours : 1)).toFixed(2) };
   if (prev && prev.base && prev.cut && !prev.err) {   // last time's prediction against this run: the same contracts, before and after
@@ -12776,6 +12777,23 @@ function sbReview(got, c, prev) {   // at the promotion, before the points are a
   return sg;
 }
 const sbRoomMeasured = (id, sg) => { const r = ROOM_BY[id]; if (!r) return false; if (r.jb) return true; return r.pieces.some(p => !sg.unmeasured.includes(p.key)); };   // Dec 5: every room has an estimate now
+// Dec 24 (James): carry out the Suggestion Box's rebuild: everything comes out (one redecorate, free if one is held), then the
+// pieces the plan keeps through a rebuild go back first and the rebuild layout is bought in the plan's order, as far as the points go.
+function sbRebuild(O, sg) {
+  const R = sg && sg.rebuild; if (!R || !R.target || !O.between) return false;
+  for (const id of sg.keys) if (keysLeft(O) > 0 && !O.opened[id] && ROOM_BY[id] && towerOk(ROOM_BY[id], O)) { O.opened[id] = 1; O.v++; logEv("office", { what: "key " + id, auto: 1 }); }
+  creditFloors(O);
+  const before = Object.assign({}, O.furn);
+  redecorate(ROOMS.map(r => r.id));
+  const want = Object.assign({}, R.target), bought = [];
+  const step = (key) => { const p = PIECE_BY[key]; if (!p || (O.furn[key] || 0) >= (want[key] || 0) || canBuy(p) !== true) return false; if (!buyPiece(key)) return false; bought.push(key + "#" + O.furn[key]); return true; };
+  for (const k of ["log.garage", "hr.packet"]) while ((O.furn[k] || 0) < (before[k] || 0) && (want[k] = Math.max(want[k] || 0, before[k] || 0)) && step(k));   // kept through a rebuild
+  for (const k of R.order || []) step(k);
+  for (let more = true, guard = 0; more && guard < 400; guard++) { more = false; for (const k in want) if (step(k)) more = true; }   // anything the order left short
+  logEv("suggest", { rebuilt: 1, promo: O.promos, gain: R.gain, free: R.free ? 1 : 0, bought, left: O.pts });
+  O.sugGo = O.promos; O.sugRebuilt = O.promos; save();
+  return true;
+}
 function sbAuto(O) {   // admin: buy what the Suggestion Box suggests, then start the next run, unless a stop rule says wait
   const sg = O.sug, go = O.sugGo === O.promos;
   const stop = (why) => { if (O.sugStop === O.promos && O.sugWhy === why) return; O.sugStop = O.promos; O.sugWhy = why; logEv("suggest", { stop: why }); toast(`Suggestion Box: waiting in the Office. ${why}`); save(); try { if (!document.getElementById("officeBox").hidden) renderOffice(); } catch (e) {} };
@@ -12786,7 +12804,10 @@ function sbAuto(O) {   // admin: buy what the Suggestion Box suggests, then star
   if (keysLeft(O) > sg.keys.length) flags.push("a room key left with no pick");
   { const lastPts = O.runs.length ? O.runs[O.runs.length - 1].pts : 0; if (!sg.buys.length && O.pts >= Math.max(30, 0.3 * lastPts)) flags.push("nothing worth buying, points banked"); }
   if (sg.rebuild.n && sg.rebuild.gain > 0.25 && sg.rebuild.gain <= BAL.sbRebuildStop) flags.push(`a rebuild looked ${sg.rebuild.gain.toFixed(1)} h better: built on instead`);
-  if (!go && sg.rebuild.gain > BAL.sbRebuildStop && sg.rebuild.n) return stop(`A rebuild looks ${sg.rebuild.gain.toFixed(1)} h better than building on.`);   // Dec 5: only a rebuild worth an hour or more stops it
+  if (!go && sg.rebuild.gain > BAL.sbRebuildStop && sg.rebuild.n) {   // Dec 24: a rebuild worth an hour or more is carried out, not waited on
+    if (sg.rebuild.target) { autoOffice.busy = true; try { sbRebuild(O, sg); toast(`Suggestion Box: rebuilt the Office (about ${sg.rebuild.gain.toFixed(1)} h better than building on) and started the next promotion.`); officeStartRun(); } finally { autoOffice.busy = false; } return; }
+    return stop(`A rebuild looks ${sg.rebuild.gain.toFixed(1)} h better than building on, but this review is from before rebuilds could be carried out. Load the end-of-promotion milestone save to review it again, or carry on.`);
+  }
   autoOffice.busy = true;
   try {
     for (const id of sg.keys) if (keysLeft(O) > 0 && !O.opened[id] && ROOM_BY[id] && towerOk(ROOM_BY[id], O)) { O.opened[id] = 1; O.v++; logEv("office", { what: "key " + id, auto: 1 }); }
@@ -12794,9 +12815,9 @@ function sbAuto(O) {   // admin: buy what the Suggestion Box suggests, then star
     let explore = null; const budget = Math.floor(O.pts * BAL.sbExplore), cands = [];   // a share of the points tries a piece the review can't value yet
     for (const r of ROOMS) { if (r.soon || !roomOpen(r.id)) continue; for (const p of r.pieces) { if (!sg.unmeasured.includes(p.key)) continue; const t = O.furn[p.key] || 0; if (t >= p.tiers.length || (p.need && O.best < p.need)) continue; const c = pieceCost(p, t); if (c <= budget) cands.push({ p, t, c }); } }
     cands.sort((a, b) => a.t - b.t || a.c - b.c);
-    if (cands[0] && buyPiece(cands[0].p.key)) explore = cands[0].p.key + "#" + (cands[0].t + 1);
+    if (O.sugRebuilt !== O.promos && cands[0] && buyPiece(cands[0].p.key)) explore = cands[0].p.key + "#" + (cands[0].t + 1);
     const bought = [];
-    for (const b of sg.buys) { const p = PIECE_BY[b.key]; if (!p || (O.furn[b.key] || 0) + 1 !== b.tier) continue; if (canBuy(p) === true && buyPiece(b.key)) bought.push(b.key + "#" + b.tier); }
+    if (O.sugRebuilt !== O.promos) for (const b of sg.buys) { const p = PIECE_BY[b.key]; if (!p || (O.furn[b.key] || 0) + 1 !== b.tier) continue; if (canBuy(p) === true && buyPiece(b.key)) bought.push(b.key + "#" + b.tier); }   // Dec 24: not after a rebuild (its layout replaced these)
     logEv("suggest", { done: 1, promo: O.promos, keys: sg.keys, explore, bought, pred: sg.pred, saved: sg.saved, left: O.pts, go: go ? 1 : 0, flags });
     save(); toast(`Autoplay bought what the Suggestion Box suggested${explore ? " (plus one piece to measure)" : ""}${flags.length ? ` (flagged: ${flags.join("; ")})` : ""} and started the next promotion.`);
     officeStartRun();
@@ -12837,7 +12858,7 @@ function sbHTML(O) {
   const buys = sg.buys.map(b => `<tr><td>${escHtml(nm(b.key))}${b.tier > 1 ? " tier " + b.tier : ""}</td><td class="n">${b.cost}</td><td class="n">${b.h.toFixed(2)} h</td></tr>`).join("");
   const ck = sg.check ? `<p class="note">Last time's prediction: contracts 1–${sg.check.cut} should have taken ${sg.check.expected.toFixed(1)} h (${sg.check.before.toFixed(1)} h before, −${(sg.check.pred || 0).toFixed(1)} h); they took ${sg.check.actual.toFixed(1)} h (${sg.check.ratio > 1 ? "+" : ""}${Math.round((sg.check.ratio - 1) * 100)}%).</p>` : "";
   return `<details class="of-more of-sb"${sbOpenUI ? " open" : ""}><summary>Suggestion Box (admin) · ${sg.saved.toFixed(1)} h predicted</summary>
-    ${stopped ? `<p class="of-sbstop"><b>Waiting:</b> ${escHtml(O.sugWhy || "")} <button class="btn" data-act="sb-go">Carry on anyway</button></p>` : ""}
+    ${stopped ? `<p class="of-sbstop"><b>Waiting:</b> ${escHtml(O.sugWhy || "")} <button class="btn" data-act="sb-go">Carry on anyway</button></p>` : ""}${O.between && sg.rebuild.target && sg.rebuild.gain > 0.25 && O.sugGo !== O.promos ? `<p class="of-sbstop"><b>Rebuild:</b> about ${sg.rebuild.gain.toFixed(1)} h better than building on${sg.rebuild.free ? " (uses a free redecorate)" : `, after the ${Math.round(BAL.respecFee * 100)}% redecorate fee`}. <button class="btn" data-act="sb-rebuild">Rebuild as suggested</button></p>` : ""}
     ${sg.probs.length ? `<ul class="of-sbp">${sg.probs.map(p => `<li><b>${escHtml(p.title)}</b> <span class="sub">${escHtml(p.ev)}</span></li>`).join("")}</ul>` : `<p class="note">No problems found.</p>`}
     ${sg.keys.length ? `<p class="note"><b>Key:</b> ${sg.keys.map(k => escHtml(nm(k))).join(", ")}${sg.keyRooms[0] ? ` <span class="sub">(${escHtml(sg.keyRooms[0].why)})</span>` : ""}</p>` : ""}
     ${buys ? `<table class="of-runs"><tr><th>Buy</th><th>Points</th><th>Saves</th></tr>${buys}</table>` : `<p class="note">Nothing worth buying.</p>`}
@@ -13147,11 +13168,12 @@ function wireOffice() {
       const tag = act + ":" + (a.dataset.room || "") + ":" + (a.dataset.k || "");
       if (act === "copy") { const k = +document.getElementById("ofCopyTo").value; if (slotInfo(k) && armed !== tag) { armed = tag; a.textContent = `Replace slot ${k}?`; a.classList.add("danger"); setTimeout(() => { if (armed === tag) { armed = null; renderOffice(); } }, 4000); return; }
         armed = null; save(); const ok = copySlot(curSlot, k); toast(ok ? `Copied to slot ${k}. Load it from the title screen to try the other way.` : "Couldn't copy that slot."); renderOffice(); return; }
-      if ((act === "promote" || act === "redo" || act === "redo1" || act === "lapply") && armed !== tag) { armed = tag; a.textContent = "Click again to confirm"; a.classList.add("danger"); setTimeout(() => { if (armed === tag) { armed = null; renderOffice(); } }, 4000); return; }
+      if ((act === "promote" || act === "redo" || act === "redo1" || act === "lapply" || act === "sb-rebuild") && armed !== tag) { armed = tag; a.textContent = "Click again to confirm"; a.classList.add("danger"); setTimeout(() => { if (armed === tag) { armed = null; renderOffice(); } }, 4000); return; }
       armed = null;
       if (act === "prio-add") { const k = (document.getElementById("prioAdd") || {}).value; if (k && PIECE_BY[k]) { (O.prio = O.prio || []).push({ key: k, cap: PIECE_BY[k].tiers.length }); O.v++; } save(); renderOffice(); return; }
       if (act === "prio-up" || act === "prio-dn" || act === "prio-x") { const L = O.prio || [], i = +a.dataset.k; if (act === "prio-x") L.splice(i, 1); else { const j = act === "prio-up" ? i - 1 : i + 1; if (j >= 0 && j < L.length) [L[i], L[j]] = [L[j], L[i]]; } O.v++; save(); renderOffice(); return; }
       if (act === "sb-go") { O.sugGo = O.promos; save(); renderOffice(); return; }
+      if (act === "sb-rebuild") { if (sbRebuild(O, O.sug)) toast("The Office is rebuilt to the Suggestion Box's layout. Start the next promotion when you're ready."); renderOffice(); return; }
       if (act === "promote") { promote(); return; }
       else if (act === "start") { officeStartRun(); return; }
       else if (act === "title") { save(); officeBetween(false); inGame = false; achDrop(); showTitle(); return; }
