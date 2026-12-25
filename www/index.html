@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sift &amp; Shift v1.2.1.13</title>
+<title>Sift &amp; Shift v1.2.1.14</title>
 <script>/* three.js r128, MIT license, bundled so the desktop app works offline */
 /**
  * @license
@@ -1102,7 +1102,7 @@ table.kvt td.n { text-align: left; }
 
 <div class="title-screen" id="titleScreen" role="dialog" aria-modal="true" aria-labelledby="tHead">
   <div class="title-card">
-    <h1 id="tHead">Sift &amp; Shift <span style="color:var(--gold)">v1.2.1.13</span></h1>
+    <h1 id="tHead">Sift &amp; Shift <span style="color:var(--gold)">v1.2.1.14</span></h1>
     <p class="note" id="tSub">Flatten the solar system, one layer at a time.</p>
     <div id="tBody"></div>
   </div>
@@ -1110,7 +1110,7 @@ table.kvt td.n { text-align: left; }
 <div class="wrap">
   <header class="top">
     <div class="brand">
-      <h1 id="gHead"><span data-tk="a">S</span>ift <span data-tk="b">&amp;</span> <span data-tk="c">S</span>hift <span style="color:var(--gold)">v1.2.1.13</span></h1>
+      <h1 id="gHead"><span data-tk="a">S</span>ift <span data-tk="b">&amp;</span> <span data-tk="c">S</span>hift <span style="color:var(--gold)">v1.2.1.14</span></h1>
       <span class="contract-chip" id="cChip" hidden><i id="cChipBar"></i><span id="cChipText"></span></span><span class="contract-chip promo-chip" id="pChip" hidden><i id="pChipBar"></i><span id="pChipText"></span></span>
       <span class="sub" id="subLine">The Moon · map n is n² layers deep</span>
     </div>
@@ -1620,7 +1620,7 @@ const BAL = {
   starSpeed: 1.06,            // each prestige star multiplies that tool's dig speed by this (v7: 1.05 → 1.06 alongside the star XP ramp)
   ttCrewGlean: 0.5,
   promoteAt: 25, capStep: 5, capMax: 100,   /* Dec 10 (James): the cap stops at 100, reached at p15, a plain signal that the endgame (the hallway) has begun; was 110 */ contractCap: true, overtimeMax: 0.25, otFullMaps: 75, otFullMaps0: 10 * (Math.exp(2.5) - 1), otBrickMult: 2.6,   // the full 112 overtime maps dug 2.3–3.1× the dirt of their first 75 (Harry p0, p2, SarahJane p4), so overtime bricks ×2.6 keep the houses (and points)   // Nov 17: the first promotion at contract 25, each one after needs 5 more (30, 35 … up to 110), and a run stops signing at that cap; maps past it are overtime (up to +25% points)
-  officeGrow: 2, sbWorse: 0.15, sbRebuildStop: 1, sbExplore: 0.15, respecFee: 0.2, offlineRate: 0.5, offlineSpeed: 10, canDiv: 3, roomSet: [0.03, 0.06, 0.15], roomNb: 0.03, roomFloor: 0.05, deskGate: false,   // v8 the Office: promotions from contract 25; furniture tier k costs base × 2^k; redecorating past the free one keeps 80%; offline time plays at half speed; Front desk gating off while we test           // Gleanless Gauntlet: share of a cell's spill the crew vacuum up as they leave it
+  officeGrow: 2, sbWorse: 0.15, sbRebuildStop: 1, sbExplore: 0.15, respecFee: 0.2, offlineRate: 0.5, offlineSpeed: 10, offlineRates: [0.5, 0.6, 0.7, 0.8], offlineCapH: [8, 16, 24, 32], canDiv: 3, roomSet: [0.03, 0.06, 0.15], roomNb: 0.03, roomFloor: 0.05, deskGate: false,   // v8 the Office: promotions from contract 25; furniture tier k costs base × 2^k; redecorating past the free one keeps 80%; offline time plays at half speed; Front desk gating off while we test           // Gleanless Gauntlet: share of a cell's spill the crew vacuum up as they leave it
   ttLimit: 4 * 3600,          // Tech Testing: every trial run ends at lunch, four game hours after it starts
   hireMaps: 400,              // autoplay's hire scores: every map of this contract so far, dig phase only (Nov 16; was the last 3 maps, dig and mop-up)
   hudEvery: 100,             // Nov 28: the status numbers and the dig-rate chart redraw every 100 ms (10 a second), not every frame
@@ -12244,7 +12244,7 @@ const ROOMS = [
     { id: "desk", name: "Front desk", tiers: ["Front desk bell", "Receptionist", "Executive assistant", "Chief of staff"], base: 8, layer: "Unlock",
       fx: (t) => t ? `Kept through promotions: ${["", "your autoplay settings", "autoplay settings and your Personal plan", "settings, Personal plan and crew targets", "settings, plan, crew targets and the Break room's speed and autoplay"][t]}` : "Promotions reset autoplay to its defaults" },
     { id: "photo", name: "Earthrise photo", tiers: ["Postcard", "Framed print", "Mural"], base: 20, layer: "Unlock",
-      fx: (t) => `Offline progress: ${Math.round([0.5, 2 / 3, 5 / 6, 1][t] * 100)}% of the time away, played back at ${BAL.offlineSpeed}×` },
+      fx: (t) => `Offline progress: ${Math.round(BAL.offlineRates[t] * 100)}% of up to ${BAL.offlineCapH[t]} hours away, played back at ${BAL.offlineSpeed}×` },
     { id: "chairs", name: "Waiting-room chairs", tiers: ["Plastic chairs", "Padded chairs", "Lounge"], base: 6, layer: "Base",
       fx: (t) => `Game speed +${5 * t}%, added to the +1% each achievement gives (so a new promotion starts at ${(1 + 0.05 * t).toFixed(2)}× instead of 1×)` },
   ] },
@@ -12630,6 +12630,7 @@ function officeToolsInit() {   // v9: save code and this run's log from the Offi
     st.tailMapS = {}; for (const c of cs) { let rows = byC[c]; if (c === cap && otN) rows = rows.slice(0, Math.max(1, rows.length - otN)); const tail = rows.slice(-3); st.tailMapS[c] = tail.length ? sum(tail, r => r.game_s) / tail.length : 0; }
     st.tailMapS[cap + 1] = st.tailMapS[Math.max(...cs.filter(c => c < cap))] || st.tailMapS[cap];   // contracts past this run's cap: the last signed contract's pace
     st.offlineAway = sum(P.ev, e => e.e === "offline" ? e.away || 0 : 0);
+    st.offlineAways = P.ev.filter(e => e.e === "offline" && e.away > 0).map(e => e.away);   // Dec 25: each time away, for the photo's caps
     // overtime: what stopping at 75 maps instead of the full run would have changed (bonus = 0.1·ln(1 + maps/10), capped at +25%)
     if (otN && capRows.length > otN) {
       const ot = capRows.slice(capRows.length - otN), at = (n) => sum(ot.slice(0, n), r => r.game_s), bonus = (x) => Math.min(0.25, 0.1 * Math.log(1 + x / 10));
@@ -12687,8 +12688,11 @@ function officeToolsInit() {   // v9: save code and this run's log from the Offi
       case "fac.heater": return { h: 0.05 * (t + 1) * R.fac, why: "Break room overclock cap: the Meaner Gleaner, which feeds conversion through the battery (small)" };
       case "fac.lunch": return { h: 0, why: "Tech Testing time limits: not the main game" };
       case "lobby.desk": return { h: 0, why: cat.deskGate ? "keeps settings through promotions" : "does nothing while the desk gate is off (testing)" };
-      case "lobby.photo": { const RT = [cat.offlineRate || 0.5, 2 / 3, 5 / 6, 1], d = (RT[t + 1] || 0) - (RT[t] || 0); let sp = 1; try { sp = achSpeed(); } catch (e) {}
-        const g = (st.offlineAway || 0) * d * sp; return { h: h(g), real: st.offlineAway, why: st.offlineAway > 600 ? `${hh(st.offlineAway)} away this promotion: ${Math.round(d * 100)}% more of it banked as play` : "little time away this promotion, so little to gain" }; }
+      case "lobby.photo": { const RT = BAL.offlineRates, CH = BAL.offlineCapH, d = (RT[t + 1] || 0) - (RT[t] || 0); let sp = 1; try { sp = Math.sqrt(Math.max(1, achSpeed())); } catch (e) {}
+        // Dec 25: this promotion's time away, as the next tier would have counted it (higher share, longer cap) against this tier
+        const aw = st.offlineAways && st.offlineAways.length ? st.offlineAways : [st.offlineAway || 0];
+        const cnt = (cap, r) => aw.reduce((a, x) => a + Math.min(x, cap * 3600) * r, 0);
+        const g = t + 1 < RT.length ? (cnt(CH[t + 1] || CH[t], RT[t + 1]) - cnt(CH[t], RT[t])) * sp : 0; return { h: h(g), real: st.offlineAway, why: st.offlineAway > 600 ? `${hh(st.offlineAway)} away this promotion: the next tier banks ${Math.round(d * 100)}% more of it${(BAL.offlineCapH[t + 1] || 0) > BAL.offlineCapH[t] ? ` and counts up to ${BAL.offlineCapH[t + 1]} h at a time` : ""}` : "little time away this promotion, so little to gain" }; }
       case "log.garage": { const b = t + 2; return { h: b <= 4 ? h(st.basesLE[b - 2] || 0) * R.garage : 0, why: `every contract starts with ${b} bases (time spent on fewer than ${b} with the slots full: about ${hh(st.basesLE[b - 2])})` }; }
       case "log.gauge": return { h: h(st.total) * st.travelPct * R.travel * step(0.1), why: `tank size (sweepers travel ${pc(st.travelPct)} of the time)` };
       case "log.dock": return { h: moneyH * step(0.05) * 0.6, why: "sale price on full tanks, while short of money" };
@@ -13180,9 +13184,9 @@ function protoCheck(id, k) {
 let officeBreak = false;   // v8: between runs, the Office is open and the game waits
 function offlineStart(awaySecs) {   // Nov 18: time away goes into a bank that plays out at 10× once you're back
   if (!(awaySecs > 60)) return;
-  const rate = offlineRate(), game = awaySecs * rate * achSpeed(), B = S.trial && TTSNAP ? TTSNAP : S;   // Dec 18: during a trial it waits for the contract
+  const counted = Math.min(awaySecs, offlineCapS()), rate = offlineRate(), game = counted * rate * offlineBoost(), B = S.trial && TTSNAP ? TTSNAP : S;   // Dec 18: during a trial it waits for the contract
   B.offBank = (B.offBank || 0) + game; const bankNow = B.offBank;
-  logEv("offline", { away: Math.round(awaySecs), rate, game: Math.round(game), bank: Math.round(bankNow), inTrial: B !== S ? 1 : undefined });
+  logEv("offline", { away: Math.round(awaySecs), counted: Math.round(counted), rate, boost: +offlineBoost().toFixed(2), game: Math.round(game), bank: Math.round(bankNow), inTrial: B !== S ? 1 : undefined });
   offSkipCards = false; offAsk();
   toast(`Welcome back: ${fmtHMS(awaySecs)} away banked ${fmtHMS(game)} of game time (${Math.round(rate * 100)}% of the time away). It plays out at ${BAL.offlineSpeed}× ${B !== S ? "once you're back on your contract" : "until it's used up"}.`);
 }
@@ -13197,7 +13201,11 @@ function offAsk() {   // only worth asking when autoplay would sign contracts an
   el.hidden = false;
   el.onclick = (e) => { const b = e.target.closest("[data-off]"); if (!b) return; offSkipCards = b.dataset.off === "skip"; el.hidden = true; logEv("offline", { cards: offSkipCards ? "skip" : "stop" }); };
 }
-const offlineRate = () => [BAL.offlineRate, 2 / 3, 5 / 6, 1][Math.min(3, ofT("lobby.photo") || 0)];   // the Earthrise photo raises it from half to all of the time away
+// Dec 25 (James): the Earthrise photo raises the share of time away that's banked (50 / 60 / 70 / 80%) and how much away time counts
+// (8 / 16 / 24 / 32 hours); the bank grows with the square root of the game-speed boosts, not the boosts themselves.
+const offlineRate = () => BAL.offlineRates[Math.min(3, ofT("lobby.photo") || 0)];
+const offlineCapS = () => BAL.offlineCapH[Math.min(3, ofT("lobby.photo") || 0)] * 3600;
+const offlineBoost = () => Math.sqrt(Math.max(1, achSpeed()));
 function offBankTick() {   // the speed bar's readout of banked time
   const el = document.getElementById("offBankChip"); if (!el) return;
   const b = (S && S.offBank) || 0; el.hidden = !(b > 1);
@@ -13360,7 +13368,7 @@ function officeUiTick() {
 // Every line has: at (clock time), e (what happened), r (the run id: a new game gets a new one, promotions keep it),
 // c (contract), m (map), g (game seconds); during Tech Testing also tr (the trial). Each file starts with a "day" line
 // (written whenever a session first writes to that file) giving the version, slot, run id, promotion and where things stood.
-const LOG_V = "v1.2.1.13";   /* Dec 9 (James): A.B.C.D. A = chapter or expansion (chapter 1 = 1); B = a full design set of additions within the chapter (the hallway pieces, then the final dig setup, will each bump it); C = the stage being built and tested toward finishing that B (old V11.5 = C 5); D = each balance or autoplay tweak along the way, back to 0 when C goes up. Cosmetic and tool-only builds keep the number. (Earlier logs say v11.x.) */
+const LOG_V = "v1.2.1.14";   /* Dec 9 (James): A.B.C.D. A = chapter or expansion (chapter 1 = 1); B = a full design set of additions within the chapter (the hallway pieces, then the final dig setup, will each bump it); C = the stage being built and tested toward finishing that B (old V11.5 = C 5); D = each balance or autoplay tweak along the way, back to 0 when C goes up. Cosmetic and tool-only builds keep the number. (Earlier logs say v11.x.) */
 let logBuf = [], logHeadKey = "", apNow = false, userAct = false;   // userAct: inside a click or key press (Nov 18: picks autoplay makes outside its own turn were being logged as yours)
 for (const ev of ["click", "keydown", "change"]) window.addEventListener(ev, () => { userAct = true; setTimeout(() => { userAct = false; }, 0); }, true);
 const logStat = { lines: 0, bytes: 0, last: "", fails: 0, where: "" };   // what this session has written (shown on the Stats tab)   // apNow: autoplay is the one buying
