@@ -4104,7 +4104,7 @@ function logMap(time) {
     spend: Object.fromEntries(Object.entries(mapSpend).map(([k, v]) => [k, { n: v.n, cost: Math.round(v.cost) }])),   // v9: grouped buys (see buyGroup)
     view: viewNow(),   // Dec 23: off, 2d or 3d, +full in full screen
     bank: S.offBank > 0 ? Math.round(S.offBank) : 0,
-    d3: V3 && V3.on ? v3Every : 0,   // Dec 24: the 3D board was drawn every d3-th frame
+    d3: V3 && V3.on ? v3Every : (map0on || drawOff ? 0 : v2Every),   // Dec 24: the board (3D or 2D) was drawn every d3-th frame
    // Dec 24: game seconds still banked when the map ended (Auto plays it on top, so its own number reads lower)
     dirt: depth() * cellCount(),   // v9: the dirt this map held, and each crew type's share of what was dug (%)
     dug: (() => { const m = S.dpsCur, o = {}; if (!m) return o; let tot = 0; for (const b of [m.dig, m.tail]) for (const k in b.d) tot += b.d[k];
@@ -5721,7 +5721,7 @@ function admRateShow() {
   const a = rateLog[0], b = rateLog[rateLog.length - 1], secs = (b.t - a.t) / 1000, gps = (b.g - a.g) / secs;
   const parts = [`${autoSpeed ? "Auto " : ""}${Math.round(speed * 10) / 10}× now`];
   if (S.offBank > 0) parts.push("offline bank playing");
-  if (V3 && V3.on && v3Every > 1) parts.push(`3D drawn every ${v3Every === 2 ? "2nd" : v3Every === 3 ? "3rd" : v3Every + "th"} frame`);
+  { const ev = V3 && V3.on ? v3Every : v2Every, nm = V3 && V3.on ? "3D" : "2D"; if (ev > 1 && !map0on && !drawOff) parts.push(`${nm} drawn every ${ev === 2 ? "2nd" : ev === 3 ? "3rd" : ev + "th"} frame`); }
   if (paused) parts.push("paused");
   el.innerHTML = `<b>Game speed, last ${Math.round(secs)} s of real time:</b> ${gps >= 100 ? Math.round(gps) : gps.toFixed(1)} game seconds per real second <span class="sub">(${parts.join(" · ")}${S.trial ? " · in a trial" : ""})</span>`;
 }
@@ -10434,9 +10434,21 @@ document.addEventListener("input", (e) => {
 // every v3Every-th frame so drawing averages about 4 ms a frame (at most every 4th: 15 frames a second at 60 Hz). Auto counts the frame
 // time it gets back as room for the game itself, so late-game boards with a big crew run faster. Paused, by hand or idle: every frame.
 let v3Ms = 4, v3Every = 1, v3Count = 0;
+// Dec 24 (James): the 2D board too. With the board Off the game ran about 46 game s per real s against 26 in 2D, so 2D drawing
+// was taking nearly half the frame; it's thinned out the same way (to about 4 ms a frame, at most every 4th frame).
+let v2Ms = 2, v2Every = 1, v2Count = 0;
+// The time JavaScript spends drawing isn't the whole cost: the browser still has to paint the canvas (or the graphics card draw the
+// scene) after it, and that never shows in v2Ms/v3Ms. So whenever Auto can't reach its cap, the board is drawn at least every 2nd
+// frame, and at least every 3rd once Auto is at half the cap or below.
+const drawFloor = () => { try { const cap = autoMax(); return speed < cap * 0.95 ? (speed <= cap / 2 ? 3 : 2) : 1; } catch (e) { return 1; } };
+function v2DrawNow(idleNow) {
+  if (!autoSpeed || paused || idleNow || summaryOpen) { v2Every = 1; return true; }
+  v2Every = Math.max(drawFloor(), Math.min(4, Math.ceil(v2Ms / 4)));
+  return (++v2Count % v2Every) === 0;
+}
 function v3DrawNow(idleNow) {
   if (!autoSpeed || paused || idleNow || summaryOpen) { v3Every = 1; return true; }
-  v3Every = Math.max(1, Math.min(4, Math.ceil(v3Ms / 4)));
+  v3Every = Math.max(drawFloor(), Math.min(4, Math.ceil(v3Ms / 4)));
   return (++v3Count % v3Every) === 0;
 }
 // Dec 23 (James): the clock the 3D pulses run on (crew lights, beams, the foreman's beacon, the info ring). It stops while the game is
@@ -10500,7 +10512,7 @@ function frame(now) {
   if (inGame && S && !S.trial && !S.fd) slotGrow();   /* V11.1 */
   if (needCrewRebuild) buildCrew();
   if (PADX !== sidePad()) applyPadX();
-  if (mgOpen || fdActive()) {} else if (drawOff || (map0on && !document.body.classList.contains("phone"))) { renderDps(); renderReadout(); } else if (V3.on) { if (v3DrawNow(idleNow)) { const t3 = performance.now(); update3D(); v3Ms = v3Ms * 0.9 + (performance.now() - t3) * 0.1; } renderDps(); renderReadout(); } else render();   // nothing to draw under the break room
+  if (mgOpen || fdActive()) {} else if (drawOff || (map0on && !document.body.classList.contains("phone"))) { renderDps(); renderReadout(); } else if (V3.on) { if (v3DrawNow(idleNow)) { const t3 = performance.now(); update3D(); v3Ms = v3Ms * 0.9 + (performance.now() - t3) * 0.1; } renderDps(); renderReadout(); } else if (v2DrawNow(idleNow)) { const t2 = performance.now(); render(); v2Ms = v2Ms * 0.9 + (performance.now() - t2) * 0.1; }   // nothing to draw under the break room
   renderLabBox(now); renderToolBox(now);
   uiTimer += dt; saveTimer += dt; if ((tutT += rawDt) > 1) { tutT = 0; try { tutCheck(); } catch (e) {} }
   if (!paused && inGame) stepChatter(dt);
