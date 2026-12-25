@@ -1815,9 +1815,10 @@ function personalDefaults() {
   }
   return P;
 }
+let _pDef = null;   // Dec 24: the defaults never change, so they're built once (personal() is asked thousands of times a step)
 function personal() {   // this save's Personal settings, filled in where anything is missing
   if (!S.auto) S.auto = autoDefaults();
-  const d = personalDefaults(), P = S.auto.personal = S.auto.personal || d;
+  const d = _pDef || (_pDef = personalDefaults()), P = S.auto.personal = S.auto.personal || personalDefaults();
   for (const k of ["groups", "research"]) { P[k] = P[k] || {}; for (const id in d[k]) if (typeof P[k][id] !== "number") P[k][id] = d[k][id]; }
   P.skills = P.skills || {}; P.perks = P.perks || {};
   for (const ty of PCREW) {
@@ -2913,7 +2914,16 @@ const depthOf = (n) => Math.max(1, Math.round(n * n * (1 + n / 50)));
 const lateNorm = () => { const n = S.contract ? S.contract.n : 0; return n <= BAL.depthFrom ? 1 : depthScale() * statMult() / (Math.pow(BAL.contractStat, Math.min(BAL.depthFrom, BAL.statTaperAt))); };   // 1 through contract 21; then depth growth × crew-stat growth since
 const depthScale = () => Math.pow(BAL.depthGrow, Math.max(0, (S.contract ? S.contract.n : 0) - BAL.depthFrom));
 const depthAt = (n) => Math.max(1, Math.round(depthOf(n) * depthScale() * shallow()));   // layers per cell for map n of this contract, door 3 included
-const depth = () => depthAt(S.map);
+// Dec 24 (James): depth() was worked out from scratch on every cell check (free() asks it, through epsU, thousands of times a step);
+// it's now remembered until one of the things it depends on changes: the map, the contract, the promotion, the hallway, the admin thin switch.
+const _dC = { st: null, map: -1, c: -1, p: -1, h: -1, a: -1, th: null, v: 1 };
+const depth = () => {
+  const O = S.office || {}, c = S.contract ? S.contract.n : 0, a = O.admOn ? 1 : 0, th = O.adm ? O.adm.thin : undefined;
+  if (_dC.st === S && _dC.map === S.map && _dC.c === c && _dC.p === O.promos && _dC.h === O.hallFrom && _dC.a === a && _dC.th === th && _dC.btw === !!O.between) return _dC.v;
+  const v = depthAt(S.map);
+  _dC.st = S; _dC.map = S.map; _dC.c = c; _dC.p = O.promos; _dC.h = O.hallFrom; _dC.a = a; _dC.th = th; _dC.btw = !!O.between; _dC.v = v;
+  return v;
+};
 // Dec 14 (James): early promotions dig shallower maps: 21% fewer layers at p0, 3% less of a cut each promotion, none from p7 (dirt priced up to match, like door 3)
 const EARLY_THIN = [0.21, 0.18, 0.15, 0.12, 0.09, 0.06, 0.03];
 const earlyThin = () => { try { if (admGet("thin") === "0") return 0; const p = (S && S.office && S.office.promos) || 0; return EARLY_THIN[p] || 0; } catch (e) { return 0; } };
@@ -3016,6 +3026,7 @@ buildOrders();
 let selfUid = null;   // while a tool re-checks its own target, its own reservation counts as free
 let searchTool = null;   // the tool whose search (or target check) is running; a tool with no other work may use research cells
 const free = (i) => (!owner[i] || owner[i] === selfUid) && S.cells[i] > epsU() && (!(S.spill[i] > 0) || ttRule("crewGlean")) && !(labLock && labLock[i] && !(searchTool && searchTool.labOk));
+const freeE = (i, eps) => (!owner[i] || owner[i] === selfUid) && S.cells[i] > eps && (!(S.spill[i] > 0) || ttRule("crewGlean")) && !(labLock && labLock[i] && !(searchTool && searchTool.labOk));   // Dec 24: free() with the depth threshold worked out once per search
 // Research cells off limits (Research tab toggle): the crew leaves the built towers' cells alone while there's other
 // work for them. A tool that can't find anything else to do (the rest is dug, or already taken by the others) works
 // the research cells instead of standing idle. Rechecked twice a game second.
@@ -3210,9 +3221,9 @@ function spawnPos(t) {
 // ---------- targets, footprints and claims ----------
 const distTo = (t, a) => Math.hypot((a % W) - t.x, ((a / W) | 0) - t.y);
 function findSingle(t) {
-  let best = -1, bestScore = Infinity;
+  let best = -1, bestScore = Infinity; const eps = epsU();
   for (const i of ORD[t.dir]) {
-    if (!free(i)) continue;
+    if (!freeE(i, eps)) continue;
     const sc = distTo(t, i) + (t.spec.scavenger ? freeNeighbors(i) * 100 : 0);
     if (sc < bestScore - 1e-9) { bestScore = sc; best = i; }
   }
@@ -3269,12 +3280,12 @@ function shapeCells(a, sh) {
 }
 const tolPct = (t) => BAL.tolBase + t.u.tol + (t.spec.steady ? 3 : 0);
 function rectOk(cells, tolU, needTol) {
-  let mn = Infinity, mx = -Infinity;
+  let mn = Infinity, mx = -Infinity; const eps = epsU();
   for (const i of cells) {
-    if (!free(i)) return false;
+    if (!freeE(i, eps)) return false;
     const v = S.cells[i]; if (v < mn) mn = v; if (v > mx) mx = v;
   }
-  return !needTol || (mx - mn) <= tolU + epsU();
+  return !needTol || (mx - mn) <= tolU + eps;
 }
 function findMulti(t) {
   const tolU = isR(t) || isX(t) ? 0 : tolPct(t) / 100 * depth();
@@ -3288,10 +3299,17 @@ function findMulti(t) {
       // to its lowest cell, then dig all cells together) instead of taking the nearest one
       const scored = isR(t) && sh.w * sh.h > 1 && AP("rakes") === "best";
       const rd = scored ? rakeDigRate(t) : 0, rl = scored ? rakeLevelRate(t) : 0, sp = scored ? travelSpeed(t) : 0;
+      const offs = sh.offs, no = offs.length, eps = epsU();
       for (const a of ORD[t.dir]) {
-        const cells = shapeCells(a, sh);
-        if (!cells || !rectOk(cells, tolU, pass)) continue;
+        // Dec 24: the same test as shapeCells + rectOk, without making an array for every spot tried
+        const r0 = (a / W) | 0, c0 = a % W;
+        if (r0 + h > H || c0 + w > W) continue;
+        let ok = true, mn = Infinity, mx = -Infinity;
+        for (let k = 0; k < no; k++) { const i = (r0 + offs[k][1]) * W + c0 + offs[k][0]; if (!freeE(i, eps)) { ok = false; break; } const v = S.cells[i]; if (v < mn) mn = v; if (v > mx) mx = v; }
+        if (!ok || (pass && (mx - mn) > tolU + eps)) continue;
         let d = distTo(t, a);
+        if (!scored && !(d < bd - 1e-9)) continue;
+        const cells = shapeCells(a, sh);
         if (scored) {
           let mn = Infinity, mx = -Infinity, sum = 0;
           for (const i of cells) { const v = S.cells[i]; sum += v; if (v < mn) mn = v; if (v > mx) mx = v; }
