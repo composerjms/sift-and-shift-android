@@ -5649,7 +5649,7 @@ function updateStats() {
     { const ab = document.getElementById("admBody"), ap = body.querySelector('[data-subpane="adm"]');   // Dec 21 (James): Admin is its own button; its views and switches move there
       if (ab && ap) { ap.removeAttribute("data-subpane"); ap.hidden = false;
         ab.innerHTML = `<div class="seg st-sub adm-tabs" role="tablist" aria-label="Admin views"><button type="button" role="tab" data-adm="views">Views</button><button type="button" role="tab" data-adm="sw">Testing switches</button></div><div data-admpane="views"></div><div data-admpane="sw"></div>`;
-        ab.querySelector('[data-admpane="views"]').appendChild(ap);
+        { const vp = ab.querySelector('[data-admpane="views"]'), rt = document.createElement("p"); rt.className = "note adm-rate"; rt.id = "admRate"; vp.appendChild(rt); vp.appendChild(ap); admRateShow(); }   // Dec 24: game speed over the last minute
         const sw = ab.querySelector('[data-admpane="sw"]'), sd = ap.querySelector('[data-sec="admsw"]');   // Dec 21 (James): the testing switches get their own sub-tab
         if (sd) { for (const n of [...sd.childNodes]) if (n.nodeName !== "SUMMARY") sw.appendChild(n); sd.remove(); }
         const ar = document.querySelector(".ach-reset"); if (ar) { const h = document.createElement("h3"); h.className = "menu-h"; h.textContent = "Achievements"; sw.appendChild(h); sw.appendChild(ar); }
@@ -5705,6 +5705,26 @@ function updateStats() {
   if (open("logs") && !document.getElementById("logStat")) buildLogBox();
 }
 let admTab = "views"; try { admTab = localStorage.getItem("siftshift-admtab") === "sw" ? "sw" : "views"; } catch (e) {}
+// Dec 24 (James): Admin → Views opens with the average game speed over the last 60 seconds of real time: game seconds gained per
+// real second, offline bank included, paused time counted as real time with no game time. Sampled once a second.
+const rateLog = [];
+setInterval(() => {
+  if (!inGame || !S) { rateLog.length = 0; return; }
+  const now = performance.now(), g = S.gameTime || 0, tag = S.trial ? "tt" : "main";
+  if (rateLog.length && rateLog[rateLog.length - 1].tag !== tag) rateLog.length = 0;   // into or out of a trial: start over
+  rateLog.push({ t: now, g, tag }); while (rateLog.length && now - rateLog[0].t > 60500) rateLog.shift();
+  admRateShow();
+}, 1000);
+function admRateShow() {
+  const el = document.getElementById("admRate"); if (!el || document.getElementById("admBox").hidden) return;
+  if (rateLog.length < 2) { el.textContent = "Game speed over the last 60 s of real time: measuring…"; return; }
+  const a = rateLog[0], b = rateLog[rateLog.length - 1], secs = (b.t - a.t) / 1000, gps = (b.g - a.g) / secs;
+  const parts = [`${autoSpeed ? "Auto " : ""}${Math.round(speed * 10) / 10}× now`];
+  if (S.offBank > 0) parts.push("offline bank playing");
+  if (V3 && V3.on && v3Every > 1) parts.push(`3D drawn every ${v3Every === 2 ? "2nd" : v3Every === 3 ? "3rd" : v3Every + "th"} frame`);
+  if (paused) parts.push("paused");
+  el.innerHTML = `<b>Game speed, last ${Math.round(secs)} s of real time:</b> ${gps >= 100 ? Math.round(gps) : gps.toFixed(1)} game seconds per real second <span class="sub">(${parts.join(" · ")}${S.trial ? " · in a trial" : ""})</span>`;
+}
 function updateAdmin() { const was = statSub; statSub = "__adm"; try { updateStats(); } finally { statSub = was; } }
 
 
