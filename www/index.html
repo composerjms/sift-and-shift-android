@@ -671,6 +671,7 @@ body.rd-left.fd-screen:not(.phone) .main > .savebox.alt { grid-column: 1 / -1; }
 .main > .savebox.alt { grid-column: 1 / -1; grid-row: 1; align-self: stretch; height: 0; min-height: 100%; overflow-y: auto; z-index: 5; align-content: start; }   /* height 0 + min-height 100%: exactly the board's height, scrolling inside */
 body.rd-left .main > .savebox.alt { grid-column: 2 / -1; }
 .savebox { background: var(--panel); border: 1px solid var(--gold); border-radius: 8px; padding: 12px 14px; display: grid; gap: 8px; }
+.adm-cmp { margin: 2px 0 10px; } .adm-cmp .cmp-top { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; } .adm-cmp table { margin-top: 6px; }
 .savebox.over { position: fixed; top: 6vh; left: 50%; transform: translateX(-50%); z-index: 60; width: min(760px, 94vw); max-height: 88vh; overflow-y: auto; box-shadow: 0 12px 40px rgba(0,0,0,0.55); }   /* Dec 24: the load box over the Office */
 .savehead { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .savehead h2 { margin: 0; font-family: var(--f-display); font-size: 1rem; letter-spacing: 0.04em; text-transform: uppercase; }
@@ -5649,7 +5650,7 @@ function updateStats() {
     { const ab = document.getElementById("admBody"), ap = body.querySelector('[data-subpane="adm"]');   // Dec 21 (James): Admin is its own button; its views and switches move there
       if (ab && ap) { ap.removeAttribute("data-subpane"); ap.hidden = false;
         ab.innerHTML = `<div class="seg st-sub adm-tabs" role="tablist" aria-label="Admin views"><button type="button" role="tab" data-adm="views">Views</button><button type="button" role="tab" data-adm="sw">Testing switches</button></div><div data-admpane="views"></div><div data-admpane="sw"></div>`;
-        { const vp = ab.querySelector('[data-admpane="views"]'), rt = document.createElement("p"); rt.className = "note adm-rate"; rt.id = "admRate"; vp.appendChild(rt); vp.appendChild(ap); admRateShow(); }   // Dec 24: game speed over the last minute
+        { const vp = ab.querySelector('[data-admpane="views"]'), rt = document.createElement("p"); rt.className = "note adm-rate"; rt.id = "admRate"; vp.appendChild(rt); const cw = document.createElement("div"); cw.className = "adm-cmp"; cw.id = "admCmp"; vp.appendChild(cw); cmpShow(); vp.appendChild(ap); admRateShow(); }   // Dec 24: game speed over the last minute
         const sw = ab.querySelector('[data-admpane="sw"]'), sd = ap.querySelector('[data-sec="admsw"]');   // Dec 21 (James): the testing switches get their own sub-tab
         if (sd) { for (const n of [...sd.childNodes]) if (n.nodeName !== "SUMMARY") sw.appendChild(n); sd.remove(); }
         const ar = document.querySelector(".ach-reset"); if (ar) { const h = document.createElement("h3"); h.className = "menu-h"; h.textContent = "Achievements"; sw.appendChild(h); sw.appendChild(ar); }
@@ -5705,6 +5706,45 @@ function updateStats() {
   if (open("logs") && !document.getElementById("logStat")) buildLogBox();
 }
 let admTab = "views"; try { admTab = localStorage.getItem("siftshift-admtab") === "sw" ? "sw" : "views"; } catch (e) {}
+// Dec 24 (James): Compare views. Runs the board Off, 2D and 3D for a minute each and back again (Off, 2D, 3D, 3D, 2D, Off), so the
+// board growing as it goes lands evenly on all three, and shows game seconds per real second for each. The first 3 s after each
+// switch aren't counted (the view settling). Pausing, a card, the Break room or the Office spoils that minute (marked, not counted).
+const CMP_ORDER = ["off", "2d", "3d", "3d", "2d", "off"], CMP_NAME = { off: "Off", "2d": "2D", "3d": "3D" };
+const cmp = { run: false, stop: false, res: [], step: -1, left: 0 };
+const viewIs = () => map0on ? "off" : (V3 && V3.on ? "3d" : "2d");
+function viewSet(v) { const b = viewCtlEl && viewCtlEl.querySelector(`[data-mv="${v}"]`); if (b) b.click(); }
+function cmpShow() {
+  const el = document.getElementById("admCmp"); if (!el) return;
+  const fmt = (x) => x == null ? "—" : x === "x" ? "spoilt" : (x >= 100 ? Math.round(x) : x.toFixed(1));
+  const avg = (v) => { const xs = cmp.res.filter(r => r.v === v && typeof r.gps === "number").map(r => r.gps); return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null; };
+  const off = avg("off");
+  const rows = ["off", "2d", "3d"].map(v => { const rs = cmp.res.filter(r => r.v === v), a = avg(v);
+    return `<tr><td>${CMP_NAME[v]}</td><td class="n">${fmt(rs[0] && rs[0].gps)}</td><td class="n">${fmt(rs[1] && rs[1].gps)}</td><td class="n"><b>${fmt(a)}</b></td><td class="n">${v !== "off" && a != null && off ? Math.round((a / off - 1) * 100) + "%" : ""}</td><td>${rs.map(r => r.board).filter(Boolean).join(", ")}</td></tr>`; }).join("");
+  const status = cmp.run ? `Running: ${CMP_NAME[CMP_ORDER[cmp.step]] || ""} (${cmp.step + 1} of 6), ${cmp.left} s left in this minute.` : (cmp.res.length ? "Done. Your view is back to how it was." : "Six minutes: the board Off, 2D and 3D, then back again. Game seconds gained per real second; leave the game running.");
+  el.innerHTML = `<div class="cmp-top"><button class="btn" type="button" id="cmpBtn">${cmp.run ? "Stop comparing" : "Compare views"}</button> <span class="sub">${status}</span></div>${cmp.res.length ? `<table class="mt"><thead><tr><th>Board</th><th class="n">There</th><th class="n">Back</th><th class="n">Average</th><th class="n">vs Off</th><th>Board size</th></tr></thead><tbody>${rows}</tbody></table>` : ""}`;
+  document.getElementById("cmpBtn").onclick = () => { if (cmp.run) cmp.stop = true; else cmpRun(); };
+}
+async function cmpRun() {
+  if (cmp.run || !inGame) return;
+  cmp.run = true; cmp.stop = false; cmp.res = []; const was = viewIs(), wait = (ms) => new Promise(r => setTimeout(r, ms));
+  const live = () => inGame && !paused && !summaryOpen && !mgOpen && !(officeS() && officeS().between) && !S.trial;
+  try {
+    for (cmp.step = 0; cmp.step < CMP_ORDER.length && !cmp.stop; cmp.step++) {
+      const v = CMP_ORDER[cmp.step]; viewSet(v);
+      let ok = true; for (cmp.left = 60; cmp.left > 57 && !cmp.stop; cmp.left--) { cmpShow(); await wait(1000); }
+      const g0 = S.gameTime || 0, t0 = performance.now(), b0 = Math.max(W, H);
+      for (; cmp.left > 0 && !cmp.stop; cmp.left--) { if (!live()) ok = false; cmpShow(); await wait(1000); }
+      if (cmp.stop) break;
+      const gps = ((S.gameTime || 0) - g0) / ((performance.now() - t0) / 1000), b1 = Math.max(W, H);
+      cmp.res.push({ v, gps: ok ? gps : "x", board: b0 === b1 ? `${b0}×${b0}` : `${b0}–${b1}` });
+    }
+  } finally {
+    cmp.run = false; viewSet(was);
+    const avg = (v) => { const xs = cmp.res.filter(r => r.v === v && typeof r.gps === "number").map(r => r.gps); return xs.length ? +(xs.reduce((a, b) => a + b, 0) / xs.length).toFixed(1) : null; };
+    if (cmp.res.length) logEv("compare", { off: avg("off"), d2: avg("2d"), d3: avg("3d"), runs: cmp.res.map(r => [r.v, typeof r.gps === "number" ? +r.gps.toFixed(1) : null, r.board]), stopped: cmp.stop ? 1 : 0 });
+    cmpShow();
+  }
+}
 // Dec 24 (James): Admin → Views opens with the average game speed over the last 60 seconds of real time: game seconds gained per
 // real second, offline bank included, paused time counted as real time with no game time. Sampled once a second.
 const rateLog = [];
