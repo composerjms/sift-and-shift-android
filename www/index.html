@@ -13015,6 +13015,7 @@ function prioHTML(O) {
 }
 function sbHTML(O) {
   if (!(sbAdmin() || AP("office") === "suggest")) return "";
+  if (S && S.fd) return `<details class="of-more of-sb"><summary>Suggestion Box (admin)</summary><p class="note">The Final Dig is under way, so there are no more promotions to plan for. The Suggestion Box is closed for the rest of the run.</p></details>`;   // Dec 25 (James): no "nothing targets this" once nothing can be bought
   const sg = O.sug && O.sug.promo === O.promos ? O.sug : null, nm = (k) => PIECE_BY[k] ? PIECE_BY[k].name : ROOM_BY[k] ? ROOM_BY[k].name : k;
   if (!sg || sg.err) return `<details class="of-more of-sb"${sbOpenUI ? " open" : ""}><summary>Suggestion Box (admin)</summary><p class="note">${sg && sg.err ? "The review failed: " + escHtml(sg.err) : "No review for this promotion. The Suggestion Box records each promotion and reviews it at the end; this one started before it was recording."}</p></details>`;
   const stopped = O.sugStop === O.promos && O.sugGo !== O.promos;
