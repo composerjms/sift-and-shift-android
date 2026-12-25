@@ -1721,6 +1721,10 @@ function autoSpeedMap() { if (!autoSpeed) return; autoSpeedStart(S.map); }
 // load (load = 4 + crew × cells ÷ 1000, from profiling Pertwee saves: tick cost tracks crew × board size). It also tracks the rest of
 // each frame's work (drawing, the panels), autoOther. From those it works out the speed that keeps the frame inside its budget,
 // before a map starts and every half second as the crew grows. It measures at any speed, Auto or not.
+// Dec 25 (James): each map's line in the log carries its frame averages (live play only): real ms per frame, the game's work and
+// the drawing and panels, so a whole promotion's performance can be read from the log.
+const PM = { n: 0, ft: 0, sim: 0, oth: 0 }; let pmFt = 0;
+function pmTake() { const r = PM.n ? { fms: +(PM.ft / PM.n * 1000).toFixed(1), gms: +(PM.sim / PM.n * 1000).toFixed(1), dms: +(PM.oth / PM.n * 1000).toFixed(1), fr: PM.n } : { fms: 0, gms: 0, dms: 0, fr: 0 }; PM.n = PM.ft = PM.sim = PM.oth = 0; return r; }
 let simEMA = 0, autoK = 0, autoOther = 0.004, autoNextAt = 0, autoHoldUp = 0, autoCeil = Infinity, autoSlowMild = 0, lastSimT = 0;
 try { const o = JSON.parse(localStorage.getItem("siftshift-autocost") || "null"); if (o && o.k > 0) { autoK = o.k; autoOther = o.o > 0 ? o.o : autoOther; } } catch (e) {}
 // Dec 1: speed benchmark (testing). Runs the real game at each setting and measures the game time actually delivered per real second,
@@ -4123,6 +4127,7 @@ function logMap(time) {
     spend: Object.fromEntries(Object.entries(mapSpend).map(([k, v]) => [k, { n: v.n, cost: Math.round(v.cost) }])),   // v9: grouped buys (see buyGroup)
     view: viewNow(),   // Dec 23: off, 2d or 3d, +full in full screen
     bank: S.offBank > 0 ? Math.round(S.offBank) : 0,
+    ...(() => { const r = pmTake(); return { fms: r.fms, gms: r.gms, dms: r.dms, frames: r.fr }; })(),   // Dec 25: frame averages over the map
     d3: V3 && V3.on ? v3Every : (map0on || drawOff ? 0 : v2Every),   // Dec 24: the board (3D or 2D) was drawn every d3-th frame
    // Dec 24: game seconds still banked when the map ended (Auto plays it on top, so its own number reads lower)
     dirt: depth() * cellCount(),   // v9: the dirt this map held, and each crew type's share of what was dug (%)
@@ -10542,7 +10547,7 @@ function frame(now) {
   if (autoSpeed && !mainLive) { frameEMA = autoT(); autoSlowFor = 0; autoFastFor = 0; autoCutAt = now + 1000; }   // Break room, cards, the Office: no cuts, and a second's grace after
   if (autoSpeed && digNow) autoDigSpeed = speed;
   if (autoSpeed && mainLive && !fdActive()) {   // Nov 30: anticipated Auto: the speed comes from autoPredict(); the frame checks below are only a safety net
-    const hitch = rawDt > 0.25, fdt = Math.min(rawDt, 0.5); if (!hitch) frameEMA = frameEMA * 0.9 + fdt * 0.1; if (digNow && !hitch) { autoMapFt += fdt; autoMapFr++; }
+    const hitch = rawDt > 0.25, fdt = Math.min(rawDt, 0.5); if (!hitch) frameEMA = frameEMA * 0.9 + fdt * 0.1; if (digNow && !hitch) { autoMapFt += fdt; autoMapFr++; } if (!hitch && mainLive) pmFt = fdt;
     const T = autoT();
     const Fx = Math.max(T, autoOther / Math.max(0.05, 1 - autoUse()));   /* the frame time this setting expects (higher use: longer frames on purpose) */
     autoSlowFor = frameEMA > Fx * 3 ? autoSlowFor + fdt : 0;   /* far too slow for 1.5 s: cut in proportion, and cap this map there */
@@ -10601,7 +10606,7 @@ function frame(now) {
   if (saveTimer > 5) { saveTimer = 0; save(); }
   perfTick(now);
   workEMA = workEMA * 0.9 + (performance.now() - workT0) / 1000 * 0.1;
-  { const oth = (performance.now() - workT0) / 1000 - lastSimT; if (oth >= 0 && oth < 0.5) autoOther = autoOther * 0.95 + oth * 0.05; lastSimT = 0; }   /* Nov 30: the rest of the frame (drawing, panels) */
+  { const oth = (performance.now() - workT0) / 1000 - lastSimT; if (oth >= 0 && oth < 0.5) autoOther = autoOther * 0.95 + oth * 0.05; if (pmFt > 0 && oth >= 0 && oth < 0.5) { PM.n++; PM.ft += pmFt; PM.sim += lastSimT; PM.oth += oth; } pmFt = 0; lastSimT = 0; }   /* Nov 30: the rest of the frame (drawing, panels) */
   requestAnimationFrame(frame);
 }
 let fpsCap = 0, lastDrawT = 0, idleDrawn = false, idleKick = false, workEMA = 0;
@@ -13378,7 +13383,7 @@ const LOG2_FLAT = { dust_mult: "k.dust", slots_per_base: "crew.per", max_star: "
   xp_mult: "up.xp", sale: "up.sale", canCap: "up.canCap", cans: "up.cans", sSpeed: "up.sSpeed", mSpeed: "up.mSpeed", travel: "up.travel",
   synS: "up.synS", synR: "up.synR", spilled: "spill.out", gleaned: "spill.in", max_spill_pct: "spill.max", idleWhy: "why",
   bases: "crew.bases", shed: "crew.shed", slots_used: "crew.slots", crew: "crew.n", avg_lv: "crew.lv", multi_sizes: "crew.M.sizes",
-  buys: "buys", spend: "spend", dug: "dug", view: "view", bank: "sp.bank", d3: "sp.d3" };
+  buys: "buys", spend: "spend", dug: "dug", view: "view", bank: "sp.bank", d3: "sp.d3", fms: "pf.frame", gms: "pf.game", dms: "pf.draw", frames: "pf.n" };
 const LOG2_CREW = /^(S|R|M|SS|SR|X|XI|CH|G)_(\w+)$/, LOG2_HEAD = ["at", "e", "r", "c", "m", "g", "tr", "old"];
 const log2Empty = (v) => v === 0 || v === "" || v == null || (typeof v === "object" && !Array.isArray(v) && !Object.keys(v).length) || (Array.isArray(v) && !v.length);
 function log2Prune(o) {

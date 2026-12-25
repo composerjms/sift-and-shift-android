@@ -8,7 +8,7 @@ FLAT = {"dust_mult":"k.dust","slots_per_base":"crew.per","max_star":"crew.star",
  "xp_mult":"up.xp","sale":"up.sale","canCap":"up.canCap","cans":"up.cans","sSpeed":"up.sSpeed","mSpeed":"up.mSpeed","travel":"up.travel",
  "synS":"up.synS","synR":"up.synR","spilled":"spill.out","gleaned":"spill.in","max_spill_pct":"spill.max","idleWhy":"why",
  "bases":"crew.bases","shed":"crew.shed","slots_used":"crew.slots","crew":"crew.n","avg_lv":"crew.lv","multi_sizes":"crew.M.sizes",
- "buys":"buys","spend":"spend","dug":"dug","view":"view","bank":"sp.bank","d3":"sp.d3"}
+ "buys":"buys","spend":"spend","dug":"dug","view":"view","bank":"sp.bank","d3":"sp.d3","fms":"pf.frame","gms":"pf.game","dms":"pf.draw","frames":"pf.n"}
 CREW = re.compile(r"^(S|R|M|SS|SR|X|XI|CH|G)_(\w+)$")
 def path_of(k):
     if k in FLAT: return FLAT[k]
@@ -42,7 +42,7 @@ def flatten(ev):  # v2 map line -> v1 flat
             if p in REV: o[REV[p]] = v; continue
             if pre.startswith("crew.") and pre.count(".") == 2:   # crew.T.f
                 t = pre.split(".")[1]; o[f"{t}_{'inst' if k=='n' else k}"] = v; continue
-            if isinstance(v, dict) and p in ("t","sp","b","k","crew","up","spill") or (p.startswith("crew.") and isinstance(v, dict)): walk(v, p + "."); continue
+            if isinstance(v, dict) and p in ("t","sp","b","k","crew","up","spill","pf") or (p.startswith("crew.") and isinstance(v, dict)): walk(v, p + "."); continue
             o[k if not pre else p] = v
     walk(ev, "")
     o.setdefault("contract", ev.get("c")); o.setdefault("map", ev.get("m"))
