@@ -13321,8 +13321,8 @@ function wireOffice() {
   // Dec 10 (James): the Office is its own screen too, like the Menu and Autoplay setup (whatever shows or hides it)
   new MutationObserver(() => altScreen(box, !box.hidden)).observe(box, { attributes: true, attributeFilter: ["hidden"] });
   const open = () => { officeS(); renderOffice(); box.hidden = false; };
-  document.getElementById("officeBtn").addEventListener("click", () => officeBreak ? null : box.hidden ? open() : (box.hidden = true));
-  document.getElementById("mOffice").addEventListener("click", () => { document.getElementById("menuBox").hidden = true; altScreen(document.getElementById("menuBox"), false); document.getElementById("menuBtn").setAttribute("aria-expanded", "false"); open(); });
+  document.getElementById("officeBtn").addEventListener("click", () => (S && S.fd) || officeBreak ? null : box.hidden ? open() : (box.hidden = true));
+  document.getElementById("mOffice").addEventListener("click", () => { if (S && S.fd) return; document.getElementById("menuBox").hidden = true; altScreen(document.getElementById("menuBox"), false); document.getElementById("menuBtn").setAttribute("aria-expanded", "false"); open(); });
   document.getElementById("officeClose").addEventListener("click", () => { box.hidden = true; });
   let armed = null;
   body.addEventListener("toggle", (e) => { const d = e.target; if (d.classList && d.classList.contains("of-prio")) prioOpenUI = d.open; if (d.classList && d.classList.contains("of-sb")) sbOpenUI = d.open; }, true);
@@ -13360,6 +13360,8 @@ function officeUiTick() {
   const O = S.office, show = !!(O && (O.promos || O.pts)) || promoReady();
   b.hidden = !show; b.classList.toggle("glow", promoReady() && !(O && O.promos));
   if (show) b.textContent = O && O.pts ? `Office · ${O.pts} pts` : "Office";
+  { const fd = !!(S && S.fd), m = document.getElementById("mOffice");   // Dec 25 (James): the Final Dig replaces the main game: no way back to the Office
+    for (const x of [b, m]) if (x && x.disabled !== fd) { x.disabled = fd; x.title = fd ? "The Office is closed during the Final Dig" : "The Office: promotions, room keys and furniture (perks)"; } }
 }
 
 // ====================== v8 DAILY LOG FILES ======================
