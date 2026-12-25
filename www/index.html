@@ -1721,7 +1721,7 @@ function autoSpeedMap() { if (!autoSpeed) return; autoSpeedStart(S.map); }
 // load (load = 4 + crew × cells ÷ 1000, from profiling Pertwee saves: tick cost tracks crew × board size). It also tracks the rest of
 // each frame's work (drawing, the panels), autoOther. From those it works out the speed that keeps the frame inside its budget,
 // before a map starts and every half second as the crew grows. It measures at any speed, Auto or not.
-let autoK = 0, autoOther = 0.004, autoNextAt = 0, autoHoldUp = 0, autoCeil = Infinity, autoSlowMild = 0, lastSimT = 0;
+let simEMA = 0, autoK = 0, autoOther = 0.004, autoNextAt = 0, autoHoldUp = 0, autoCeil = Infinity, autoSlowMild = 0, lastSimT = 0;
 try { const o = JSON.parse(localStorage.getItem("siftshift-autocost") || "null"); if (o && o.k > 0) { autoK = o.k; autoOther = o.o > 0 ? o.o : autoOther; } } catch (e) {}
 // Dec 1: speed benchmark (testing). Runs the real game at each setting and measures the game time actually delivered per real second,
 // counting only time when the main game is live (no break room, summary card, pause or Office). Logged as a "bench" event.
@@ -5722,7 +5722,7 @@ function cmpShow() {
   const rows = ["off", "2d", "3d"].map(v => { const rs = cmp.res.filter(r => r.v === v), a = avg(v);
     return `<tr><td>${CMP_NAME[v]}</td><td class="n">${fmt(rs[0] && rs[0].gps)}</td><td class="n">${fmt(rs[1] && rs[1].gps)}</td><td class="n"><b>${fmt(a)}</b></td><td class="n">${v !== "off" && a != null && off ? Math.round((a / off - 1) * 100) + "%" : ""}</td><td>${rs.map(r => r.board).filter(Boolean).join(", ")}</td></tr>`; }).join("");
   const status = cmp.run ? `Running: ${CMP_NAME[CMP_ORDER[cmp.step]] || ""} (${cmp.step + 1} of 6), ${cmp.left} s of live play left in this minute.` : (cmp.res.length ? "Done. Your view is back to how it was." : "Six minutes: the board Off, 2D and 3D, then back again. Game seconds gained per real second; leave the game running.");
-  el.innerHTML = `<div class="cmp-top"><button class="btn" type="button" id="cmpBtn">${cmp.run ? "Stop comparing" : "Compare views"}</button> <span class="sub">${status}</span></div>${cmp.res.length ? `<table class="mt"><thead><tr><th>Board</th><th class="n">There</th><th class="n">Back</th><th class="n">Average</th><th class="n">vs Off</th><th>Board size</th></tr></thead><tbody>${rows}</tbody></table>` : ""}`;
+  el.innerHTML = `<div class="cmp-top"><button class="btn" type="button" id="cmpBtn">${cmp.run ? "Stop comparing" : "Compare views"}</button> <span class="sub">${status}</span></div>${cmp.res.length ? `<table class="mt"><thead><tr><th>Board</th><th class="n">There</th><th class="n">Back</th><th class="n">Average</th><th class="n">vs Off</th><th>Board size</th></tr></thead><tbody>${rows}</tbody></table>` : ""}${cmp.res.length ? `<details class="st-sec"><summary>Inside each minute (averages)</summary><table class="mt"><thead><tr><th>Minute</th><th class="n">Auto speed</th><th class="n">Frame (ms)</th><th class="n">Game work (ms)</th><th class="n">Drawing and panels (ms)</th><th class="n">Board drawn every</th></tr></thead><tbody>${cmp.res.map((r, i) => `<tr><td>${i + 1}. ${CMP_NAME[r.v]}</td><td class="n">${r.spd ?? "—"}×</td><td class="n">${r.fms ?? "—"}</td><td class="n">${r.sim ?? "—"}</td><td class="n">${r.oth ?? "—"}</td><td class="n">${r.v === "off" ? "—" : (r.every ?? "—") + " frames"}</td></tr>`).join("")}</tbody></table><p class="sub">Frame: real time per frame (16.7 ms is 60 a second). Game work and drawing are the parts the game can time itself; the rest of a frame is the browser painting the screen.</p></details>` : ""}`;
   document.getElementById("cmpBtn").onclick = () => { if (cmp.run) cmp.stop = true; else cmpRun(); };
 }
 async function cmpRun() {
@@ -5734,21 +5734,22 @@ async function cmpRun() {
       const v = CMP_ORDER[cmp.step]; viewSet(v);
       for (cmp.left = 60; cmp.left > 57 && !cmp.stop; cmp.left--) { cmpShow(); await wait(1000); }
       // Dec 24: only live time counts (breaks, cards, pauses and the Office are left out, and the minute runs on to make up for them)
-      const b0 = Math.max(W, H); let liveMs = 0, game = 0, tPrev = performance.now(), gPrev = S.gameTime || 0, wasLive = live(), spent = 0;
+      const b0 = Math.max(W, H), ds = { n: 0, sp: 0, ft: 0, sim: 0, oth: 0, ev: 0 }; let liveMs = 0, game = 0, tPrev = performance.now(), gPrev = S.gameTime || 0, wasLive = live(), spent = 0;
       while (liveMs < 57000 && !cmp.stop && spent < 240000) {
         await wait(250); const now = performance.now(), g = S.gameTime || 0, isLive = live();
-        if (wasLive && isLive && S && !S.trial) { liveMs += now - tPrev; game += g - gPrev; }
+        if (wasLive && isLive && S && !S.trial) { liveMs += now - tPrev; game += g - gPrev; ds.n++; ds.sp += speed; ds.ft += frameEMA * 1000; ds.sim += simEMA * 1000; ds.oth += autoOther * 1000; ds.ev += V3 && V3.on ? v3Every : v2Every; }
         spent += now - tPrev; tPrev = now; gPrev = g; wasLive = isLive;
         const l = Math.max(0, Math.ceil((57000 - liveMs) / 1000)); if (l !== cmp.left) { cmp.left = l; cmpShow(); }
       }
       if (cmp.stop) break;
       const b1 = Math.max(W, H);
-      cmp.res.push({ v, gps: liveMs >= 20000 ? game / (liveMs / 1000) : "x", board: b0 === b1 ? `${b0}×${b0}` : `${b0}–${b1}` });
+      const av = (k) => ds.n ? +(ds[k] / ds.n).toFixed(1) : null;
+      cmp.res.push({ v, gps: liveMs >= 20000 ? game / (liveMs / 1000) : "x", board: b0 === b1 ? `${b0}×${b0}` : `${b0}–${b1}`, spd: av("sp"), fms: av("ft"), sim: av("sim"), oth: av("oth"), every: av("ev") });
     }
   } finally {
     cmp.run = false; viewSet(was);
     const avg = (v) => { const xs = cmp.res.filter(r => r.v === v && typeof r.gps === "number").map(r => r.gps); return xs.length ? +(xs.reduce((a, b) => a + b, 0) / xs.length).toFixed(1) : null; };
-    if (cmp.res.length) logEv("compare", { off: avg("off"), d2: avg("2d"), d3: avg("3d"), runs: cmp.res.map(r => [r.v, typeof r.gps === "number" ? +r.gps.toFixed(1) : null, r.board]), stopped: cmp.stop ? 1 : 0 });
+    if (cmp.res.length) logEv("compare", { off: avg("off"), d2: avg("2d"), d3: avg("3d"), runs: cmp.res.map(r => [r.v, typeof r.gps === "number" ? +r.gps.toFixed(1) : null, r.board, r.spd, r.fms, r.sim, r.oth, r.every]), stopped: cmp.stop ? 1 : 0 });
     cmpShow();
   }
 }
@@ -10553,7 +10554,7 @@ function frame(now) {
     const simT0 = performance.now(), gAll = g, simDig = S.phase === "dig" && !S.mopOn && !S.tailOn;   /* Nov 30: timed for anticipated Auto (main dig only: the heaviest phase, so the lighter ones don't talk it up) */
     while (g > 1e-9) { const s = Math.min(g, 0.05); tick(s); g -= s; if (autoplay && (apAcc += s) >= 1) { apAcc = 0; runAutoplay(); if (officeBreak || summaryOpen || mgOpen) break; } }   // Nov 16: once per game second at any speed; Nov 18: stop the frame's leftover time once autoplay opens the Office (a promotion), a contract card or the Break room
     if (autoplay && apAcc > 0 && !officeBreak && !summaryOpen && !mgOpen) runAutoplay();
-    lastSimT = (performance.now() - simT0) / 1000; if (simDig) autoMeasure(lastSimT, gAll - Math.max(0, g));
+    lastSimT = (performance.now() - simT0) / 1000; if (simDig) autoMeasure(lastSimT, gAll - Math.max(0, g)); simEMA = simEMA * 0.95 + lastSimT * 0.05;
     if (ex > 0 && S.offBank) S.offBank = Math.max(0, S.offBank - ex * (g0 + ex - Math.max(0, g)) / (g0 + ex));   // only the part actually played
   }
   if (inGame && S && !S.trial && !S.fd) slotGrow();   /* V11.1 */
