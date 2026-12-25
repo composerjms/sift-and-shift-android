@@ -5708,7 +5708,8 @@ function updateStats() {
 let admTab = "views"; try { admTab = localStorage.getItem("siftshift-admtab") === "sw" ? "sw" : "views"; } catch (e) {}
 // Dec 24 (James): Compare views. Runs the board Off, 2D and 3D for a minute each and back again (Off, 2D, 3D, 3D, 2D, Off), so the
 // board growing as it goes lands evenly on all three, and shows game seconds per real second for each. The first 3 s after each
-// switch aren't counted (the view settling). Pausing, a card, the Break room or the Office spoils that minute (marked, not counted).
+// switch aren't counted (the view settling). Time on a break, a card, paused or in the Office isn't counted either: the minute runs on
+// until it has 57 s of live play (at most 4 minutes; under 20 s of live play and it's marked spoilt).
 const CMP_ORDER = ["off", "2d", "3d", "3d", "2d", "off"], CMP_NAME = { off: "Off", "2d": "2D", "3d": "3D" };
 const cmp = { run: false, stop: false, res: [], step: -1, left: 0 };
 const viewIs = () => map0on ? "off" : (V3 && V3.on ? "3d" : "2d");
@@ -5720,7 +5721,7 @@ function cmpShow() {
   const off = avg("off");
   const rows = ["off", "2d", "3d"].map(v => { const rs = cmp.res.filter(r => r.v === v), a = avg(v);
     return `<tr><td>${CMP_NAME[v]}</td><td class="n">${fmt(rs[0] && rs[0].gps)}</td><td class="n">${fmt(rs[1] && rs[1].gps)}</td><td class="n"><b>${fmt(a)}</b></td><td class="n">${v !== "off" && a != null && off ? Math.round((a / off - 1) * 100) + "%" : ""}</td><td>${rs.map(r => r.board).filter(Boolean).join(", ")}</td></tr>`; }).join("");
-  const status = cmp.run ? `Running: ${CMP_NAME[CMP_ORDER[cmp.step]] || ""} (${cmp.step + 1} of 6), ${cmp.left} s left in this minute.` : (cmp.res.length ? "Done. Your view is back to how it was." : "Six minutes: the board Off, 2D and 3D, then back again. Game seconds gained per real second; leave the game running.");
+  const status = cmp.run ? `Running: ${CMP_NAME[CMP_ORDER[cmp.step]] || ""} (${cmp.step + 1} of 6), ${cmp.left} s of live play left in this minute.` : (cmp.res.length ? "Done. Your view is back to how it was." : "Six minutes: the board Off, 2D and 3D, then back again. Game seconds gained per real second; leave the game running.");
   el.innerHTML = `<div class="cmp-top"><button class="btn" type="button" id="cmpBtn">${cmp.run ? "Stop comparing" : "Compare views"}</button> <span class="sub">${status}</span></div>${cmp.res.length ? `<table class="mt"><thead><tr><th>Board</th><th class="n">There</th><th class="n">Back</th><th class="n">Average</th><th class="n">vs Off</th><th>Board size</th></tr></thead><tbody>${rows}</tbody></table>` : ""}`;
   document.getElementById("cmpBtn").onclick = () => { if (cmp.run) cmp.stop = true; else cmpRun(); };
 }
@@ -5731,12 +5732,18 @@ async function cmpRun() {
   try {
     for (cmp.step = 0; cmp.step < CMP_ORDER.length && !cmp.stop; cmp.step++) {
       const v = CMP_ORDER[cmp.step]; viewSet(v);
-      let ok = true; for (cmp.left = 60; cmp.left > 57 && !cmp.stop; cmp.left--) { cmpShow(); await wait(1000); }
-      const g0 = S.gameTime || 0, t0 = performance.now(), b0 = Math.max(W, H);
-      for (; cmp.left > 0 && !cmp.stop; cmp.left--) { if (!live()) ok = false; cmpShow(); await wait(1000); }
+      for (cmp.left = 60; cmp.left > 57 && !cmp.stop; cmp.left--) { cmpShow(); await wait(1000); }
+      // Dec 24: only live time counts (breaks, cards, pauses and the Office are left out, and the minute runs on to make up for them)
+      const b0 = Math.max(W, H); let liveMs = 0, game = 0, tPrev = performance.now(), gPrev = S.gameTime || 0, wasLive = live(), spent = 0;
+      while (liveMs < 57000 && !cmp.stop && spent < 240000) {
+        await wait(250); const now = performance.now(), g = S.gameTime || 0, isLive = live();
+        if (wasLive && isLive && S && !S.trial) { liveMs += now - tPrev; game += g - gPrev; }
+        spent += now - tPrev; tPrev = now; gPrev = g; wasLive = isLive;
+        const l = Math.max(0, Math.ceil((57000 - liveMs) / 1000)); if (l !== cmp.left) { cmp.left = l; cmpShow(); }
+      }
       if (cmp.stop) break;
-      const gps = ((S.gameTime || 0) - g0) / ((performance.now() - t0) / 1000), b1 = Math.max(W, H);
-      cmp.res.push({ v, gps: ok ? gps : "x", board: b0 === b1 ? `${b0}×${b0}` : `${b0}–${b1}` });
+      const b1 = Math.max(W, H);
+      cmp.res.push({ v, gps: liveMs >= 20000 ? game / (liveMs / 1000) : "x", board: b0 === b1 ? `${b0}×${b0}` : `${b0}–${b1}` });
     }
   } finally {
     cmp.run = false; viewSet(was);
