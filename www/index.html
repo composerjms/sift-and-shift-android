@@ -13356,7 +13356,7 @@ function logMap2(ev) {
   }
   return Object.assign(out, log2Prune(rest));
 }
-const viewNow = () => (typeof drawOff !== "undefined" && drawOff) ? "nodraw" : (typeof map0on !== "undefined" && map0on) ? "off" : ((typeof V3 !== "undefined" && V3 && V3.on) ? "3d" : "2d") + ((typeof watching !== "undefined" && watching) ? "+full" : "");
+const viewNow = () => (typeof drawOff !== "undefined" && drawOff) ? "nodraw" : (typeof map0on !== "undefined" && map0on) ? "off" : ((typeof V3 !== "undefined" && V3 && V3.on) ? "3d" : "2d") + ((typeof watching !== "undefined" && watching) ? "+full" : "") + ((typeof hideCrew !== "undefined" && hideCrew) ? "+nocrew" : "");   // Dec 25: crew hidden shows too
 function logEv(e, o) {
   if (!curSlot || !S) return;
   if (!S.runId) S.runId = newRid();
