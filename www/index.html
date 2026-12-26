@@ -254,7 +254,6 @@ body.watching.still .watch-exit { opacity: 0; pointer-events: none; }
 .qbtn:hover { background: rgba(255,255,255,0.08); }
 .why-card { max-width: min(520px, 92vw); } .abx-card { max-width: min(620px, 94vw); } .abx-steve { font-family: var(--mono, monospace); color: var(--accent, #9fd3ff); } .abx-row { display: grid; gap: 4px; margin: 10px 0; } .abx-set { margin: 8px 0; } .why-card h3 { margin: 0 0 8px; } .why-card p { margin: 0 0 12px; line-height: 1.45; }
 .sugdef { font-size: 0.8em; color: var(--gold, #e8c15a); opacity: 0.85; margin-left: 6px; white-space: nowrap; }
-.adm-tag { color: var(--gold, #e8c15a); font-weight: 600; }
 #gHead [data-tk] { cursor: default; }
 .csum-wrap { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; background: rgba(6, 8, 10, 0.72); padding: 16px; }
 .csum { width: min(760px, 100%); max-height: calc(100vh / var(--z, 1) - 32px); overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--gold); border-radius: 10px; padding: 18px 20px; display: grid; gap: 14px; }
@@ -460,8 +459,6 @@ body.watching.still .cam-seg { opacity: 0; pointer-events: none; }   /* 3D: a wi
 .tgttable tbody th { text-align: left; font-weight: 600; } .tgttable input { width: 3.6em; } .tgttable tbody th input { width: 3.8em; }
 .tgttable td.na { background: repeating-linear-gradient(135deg, transparent 0 5px, rgba(255,255,255,0.03) 5px 10px); }
 .tgttable tr.on th, .tgttable tr.on td { border-color: var(--gold); background-color: rgba(232,193,90,0.06); } .tgttable tr.on th:first-child { border-left: 1px solid var(--gold); } .tgttable tr.on td:last-child { border-right: 1px solid var(--gold); }
-.tgtplan .tgtrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 8px; margin: 4px 0; border: 1px solid var(--line); border-radius: 6px; }
-.tgtplan .tgtrow.on { border-color: var(--gold); } .tgtplan label.later { opacity: 0.55; } .tgtplan .tgtrow > b { min-width: 13em; font-weight: 600; } .tgtplan .tgtrow > b input { width: 4.5em; }
 body:not(.phone) .as-scroll { position: relative; max-height: 290px; overflow-y: auto; max-width: 780px; }
 .bulkbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0 0 10px; font-size: 0.8rem; color: var(--muted); }
 .bulkbar .btn { padding: 3px 10px; font-size: 0.75rem; } .bulkbar .btn[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); }
@@ -622,7 +619,6 @@ body:not(.phone) .as-scroll { position: relative; max-height: 290px; overflow-y:
 
 .tool { background: var(--panel-2); border-radius: 6px; border: 1px solid transparent; }
 .tool.has-pts { border-color: var(--gold); }
-.tool.shelved { opacity: 0.6; }
 .tool.has-pts > summary h3 { color: var(--gold); }
 .tool > summary { list-style: none; cursor: pointer; padding: 10px 12px; }
 .tool > summary::-webkit-details-marker { display: none; }
@@ -1465,7 +1461,7 @@ const BAL = {
   hireBy: "slots",        // (fuseCount: with "bought", a fused tool counts as its parents x this; 2 = fusing counts again)
   fuseCount: 1,
          // hire price counts "slots" (filled now) or "bought" (fused tools count as the hires that made them)
-  maxOwned: 24,           // max owned of EACH type; extras beyond base slots live in the shed (v7: at least the slots there are)
+  maxOwned: 24,           // max owned of EACH type (v7: at least the slots there are)
   baseCap: 50,            // v7: a base never holds more than 50 slots
   priceGrow: 1.2,         // v7: shop prices ×1.2 per contract signed (dirt value grows ~×1.29)
   depthGrow: 1.065, depthFrom: 20,   // v7: from contract 21 on, each contract's dirt is ×1.065 deeper (the crew outgrows it otherwise)
@@ -1620,7 +1616,7 @@ const BAL = {
   starSpeed: 1.06,            // each prestige star multiplies that tool's dig speed by this (v7: 1.05 → 1.06 alongside the star XP ramp)
   ttCrewGlean: 0.5,
   promoteAt: 25, capStep: 5, capMax: 100,   /* Dec 10 (James): the cap stops at 100, reached at p15, a plain signal that the endgame (the hallway) has begun; was 110 */ contractCap: true, overtimeMax: 0.25, otFullMaps: 75, otFullMaps0: 10 * (Math.exp(2.5) - 1), otBrickMult: 2.6,   // the full 112 overtime maps dug 2.3–3.1× the dirt of their first 75 (Harry p0, p2, SarahJane p4), so overtime bricks ×2.6 keep the houses (and points)   // Nov 17: the first promotion at contract 25, each one after needs 5 more (30, 35 … up to 110), and a run stops signing at that cap; maps past it are overtime (up to +25% points)
-  officeGrow: 2, sbWorse: 0.15, sbRebuildStop: 1, sbExplore: 0.15, respecFee: 0.2, offlineRate: 0.5, offlineSpeed: 10, offlineRates: [0.5, 0.6, 0.7, 0.8], offlineCapH: [8, 16, 24, 32], canDiv: 3, roomSet: [0.03, 0.06, 0.15], roomNb: 0.03, roomFloor: 0.05, deskGate: false,   // v8 the Office: promotions from contract 25; furniture tier k costs base × 2^k; redecorating past the free one keeps 80%; offline time plays at half speed; Front desk gating off while we test           // Gleanless Gauntlet: share of a cell's spill the crew vacuum up as they leave it
+  officeGrow: 2, sbWorse: 0.15, sbRebuildStop: 1, sbExplore: 0.15, respecFee: 0.2, offlineSpeed: 10, offlineRates: [0.5, 0.6, 0.7, 0.8], offlineCapH: [8, 16, 24, 32], canDiv: 3, roomSet: [0.03, 0.06, 0.15], roomNb: 0.03, roomFloor: 0.05, deskGate: false,   // v8 the Office: promotions from contract 25; furniture tier k costs base × 2^k; redecorating past the free one keeps 80%; offline time plays at half speed; Front desk gating off while we test           // Gleanless Gauntlet: share of a cell's spill the crew vacuum up as they leave it
   ttLimit: 4 * 3600,          // Tech Testing: every trial run ends at lunch, four game hours after it starts
   hireMaps: 400,              // autoplay's hire scores: every map of this contract so far, dig phase only (Nov 16; was the last 3 maps, dig and mop-up)
   hudEvery: 100,             // Nov 28: the status numbers and the dig-rate chart redraw every 100 ms (10 a second), not every frame
@@ -1767,7 +1763,7 @@ async function benchRun() {
   }
   rafOn = false; benchBusy = false;
   autoAim = prev.aim; autoSpeed = prev.auto; speed = prev.speed; if (autoSpeed) { autoCeil = Infinity; autoSpeedStart(S.map); }
-  try { logEv("bench", { fpsCap: fpsCap || 60, steady: window.steadyOff ? 0 : 1, autoOtherMs: +(autoOther * 1000).toFixed(2), ach: +achSpeed().toFixed(3), crew: S.tools.length, cells: W * H, map0: map0on, view3d: !!(V3 && V3.on), rows: out.map(r => [r.label, +r.gps.toFixed(1), +r.fps.toFixed(1)]) }); } catch (e) {}
+  try { logEv("bench", { fpsCap: fpsCap || 60, autoOtherMs: +(autoOther * 1000).toFixed(2), ach: +achSpeed().toFixed(3), crew: S.tools.length, cells: W * H, map0: map0on, view3d: !!(V3 && V3.on), rows: out.map(r => [r.label, +r.gps.toFixed(1), +r.fps.toFixed(1)]) }); } catch (e) {}
   const b = best(); show(b ? `Best on this computer right now: <b>${b.label}</b>, ${b.gps.toFixed(0)} game seconds per real second. Your speed setting is back to what it was; "Use the best" switches to it. Results depend on the crew and board, so later in a promotion the answer can change.` : "Stopped before anything was measured.");
 }
 let autoAim = 80; try { const v = +localStorage.getItem("siftshift-autoaim"); if ([60, 80, 95].includes(v)) autoAim = v; } catch (e) {}
@@ -1873,7 +1869,7 @@ function admSet(k, v) { try { const O = officeS(); (O.adm || (O.adm = {}))[k] = 
 const admSug = (k) => ` <span class="sugdef">Suggested: ${ADM[k] ? ADM[k].txt : ADM_AP_TXT[k]}</span>`;   // v8: a setting the Front desk hasn't opened plays at its default
 function newState() {
   return {
-    v: 1, money: 0, minis: [], log: [], fused: 0, target: { early: { s: 8, r: 8, x: 4 }, s: 2, r: 2, m: 4, ss: 8, sr: 4, x: 1, xi: 2, plan: TGT_PLAN_DEFAULT() }, nextR: 1, spill: new Array(100).fill(0), lucky: new Array(100).fill(0), W: 10, H: 10, boardW: 10, boardH: 10, nextG: 1, phase: "dig", clearAt: 0, map: 1, bases: 1, shed: 0, syn: { s: 0, r: 0 }, maxMap: 1, dirt: 0, totalDust: 0, gameTime: 0, mapStart: 0, mapTimes: [],
+    v: 1, money: 0, minis: [], log: [], fused: 0, target: { early: { s: 8, r: 8, x: 4 }, s: 2, r: 2, m: 4, ss: 8, sr: 4, x: 1, xi: 2, plan: TGT_PLAN_DEFAULT() }, nextR: 1, spill: new Array(100).fill(0), lucky: new Array(100).fill(0), W: 10, H: 10, boardW: 10, boardH: 10, nextG: 1, phase: "dig", clearAt: 0, map: 1, bases: 1, syn: { s: 0, r: 0 }, maxMap: 1, dirt: 0, totalDust: 0, gameTime: 0, mapStart: 0, mapTimes: [],
     cells: new Array(100).fill(1), tools: [], nextS: 1, nextM: 1,
     up: { mop: 0, cols: 0, rows: 0, sSpeed: 0, mSpeed: 0, rSpeed: 0, travel: 0, sale: 0, canCap: 0, gSpeed: 0, gSuction: 0, gZones: 0, train: 0, mentor: 0, fuse: 0, press: 0, kiln: 0, xSpeed: 0 },
     contract: { n: 0, dustMult: 1, history: [] },   // kept across contracts
@@ -2291,18 +2287,6 @@ const STORY = {
     "New base. I stood in the doorway and announced 'I'm home.' Nobody was home. Not even me.",
     "Base built. Corners are just the board admitting it has limits. I respect the board for that.",
   ],
-  shed: [
-    "Every slot is full. Commissioned a storage shed for tools we bought and can't use. Accounting calls this 'inventory.' I call it a shed.",
-    "Shed's back up. Same shed. I recognize the dent.",
-    "Bought a shed to store tools I'm not allowed to use yet. I relate to the tools.",
-    "I've started eating lunch in the shed. The tools don't judge. They're being punished too.",
-    "Shed built. I put a sign on it: 'Waiting Room.' The tools appreciate the honesty.",
-    "Shed's up. I moved my sleeping bag in. The sweepers in there snore. That's not possible. They do it anyway.",
-    "New shed. I gave the tools inside a speech about patience. I was talking to myself. The tools knew.",
-    "Shed construction complete. It is the nicest building on {site}. That's a low bar. It cleared it.",
-    "Shed. I hid in it during the site expansion. Nobody looked for me. That's fine. That's fine.",
-    "The shed is where tools go to wait. {Site} is where I go to wait. {Site} is a shed.",
-  ],
   rows: [
     "Survey says the site can expand. More ground, more dirt, the odd lucky vein. Nobody asked if I wanted more ground.",
     "Site expansion available. I'm told this is exciting. I'm told a lot of things.",
@@ -2383,7 +2367,7 @@ const STORY = {
     "New contract offered for {next}. I wrote 'why' in the margin. They wrote 'buyers' next to it. Fair.",
     "The offer came in. Fifty percent more for the same dirt. The dirt didn't get a raise. Neither did I.",
     "Contract offer. I signed my name, then the sweeper's name, then just a drawing of a sweeper. Accepted.",
-    "Another offer. I've started collecting them. I have {n}. Framed. Hung in the shed.",
+    "Another offer. I've started collecting them. I have {n}. Framed. Hung in the site trailer.",
     "Contract offered. The pen was already in my hand. I don't remember picking it up. I never do.",
     "The offer. It's always the offer. You sign, you start, you sweep, the offer comes. It's a wheel. I'm the hamster and the wheel.",
   ],
@@ -2702,7 +2686,6 @@ const STAGE_LINES = [
     "Taught the Gleaner to sit. It already sits. I'm taking credit.",
     "Remember to blink. I keep forgetting which eye.",
     "If I squint, the board is a rainbow cake. I took a bite. It was dirt.",
-    "Gave the shed a name. The shed gave me a name back.",
     "Another layer, another layer, another layer, another—",
     "There's no wind here, and yet my plans keep blowing away.",
     "Applauded a cleared cell for a full minute. Standing ovation. I was the only one standing.",
@@ -2947,10 +2930,8 @@ function addTool(type) {
     xp: 0, level: 1, points: 0, star: 1, carry: 0, cans: 0, sold: 0, spec: {}, removed: 0, rate: 0, win: 0, u: newU(),
   };
   t.base = pickBase(type);
-  if (t.base < 0) {
-    if (!S.shed) return null;
-    t.base = -1; t.loc = "shed"; t.x = SHED.x; t.y = SHED.y;
-  } else { t.loc = S.phase === "recall" ? "docked" : "field"; spawnPos(t); }
+  if (t.base < 0) return null;
+  t.loc = S.phase === "recall" ? "docked" : "field"; spawnPos(t);
   if (!isG(t)) { const v = vetDoorStar(type); if (v > t.star) { t.star = v; t.vetStart = v; } }   // door 4: veteran crew
   S.tools.push(t);
   boardVer++;
@@ -2989,7 +2970,7 @@ const TYPE_NAME = { single: "Sweeper", rake: "Rake", multi: "Multi-tool", gleane
 const rakeLen = (t) => isSR(t) ? (t.spec.expanded ? 4 : 3) : (t.spec.longtines ? 3 : 2);
 const idleDims = (t) => t.type === "multi" ? toolDims(t) : isR(t) ? [1, rakeLen(t)] : [1, 1];
 // ---------- search orders ----------
-// set the live board size: search orders, claims, base and shed pads, board layout
+// set the live board size: search orders, claims, base pads, board layout
 function applyBoardSize(w, h, rebuildDom) {
   W = w; H = h;
   buildOrders();
@@ -2997,7 +2978,6 @@ function applyBoardSize(w, h, rebuildDom) {
   BASES[1].x = W - 1; BASES[2].y = H; BASES[3].x = W - 1; BASES[3].y = H;
   LAB.x = (W - 1) / 2; LAB.y = H;
   LABS[1].x = -1; LABS[1].y = (H - 1) / 2; LABS[2].x = W; LABS[2].y = (H - 1) / 2; LABS[3].x = (W - 1) / 2; LABS[3].y = -1;
-  { let north = false; try { north = labAvail(3); } catch (e) {} SHED.x = north ? (W - 1) / 2 - 2.5 : (W - 1) / 2; }   // the north tower takes the top centre; the shed moves left
   applyPadX();
   if (rebuildDom) { buildCells(); positionPads(); }
   if (typeof fitLayout === "function") fitLayout();
@@ -3058,7 +3038,6 @@ const BASES = [
   { name: "Bottom-left", short: "BL", x: 0, y: 10 },
   { name: "Bottom-right", short: "BR", x: 9, y: 10 },
 ];
-const SHED = { name: "Shed", short: "SHED", x: 4.5, y: -1 };
 // the research towers: south (bottom centre, in the base row), then west and east (middle of each side, in the side margins)
 const LABS = [
   { name: "Research tower", short: "LAB", side: "south", x: 4.5, y: 10 },
@@ -3084,27 +3063,25 @@ function pickBase(ty = "single") {
   }
   return best;
 }
-// move a tool to a base (0-3) or the shed (-1); it walks there
+// move a tool to another base (0-3); it walks there
 function assign(t, dest) {
   if (dest === t.base || isG(t)) return false;
-  if (dest >= 0 && !fits(dest, t.type, t)) return false;
-  if (dest < 0 && !S.shed) return false;
+  if (!(dest >= 0 && dest < S.bases) || !fits(dest, t.type, t)) return false;
   release(t);   // drops its claim and any spot it was heading for
   t.base = dest;
-  t.loc = dest < 0 ? "toShed" : "toField";
+  t.loc = "toField";
   needCrewRebuild = true; boardVer++;
   return true;
 }
 // ---------- movement, spill and leaking ----------
 function walkPoint(t) {
   if (t.loc === "return" && t.claim) return { x: t.anchor % W, y: (t.anchor / W) | 0 };
-  if (t.base < 0) { const w = idleDims(t)[0]; return { x: Math.max(0, Math.min(W - w, Math.round(SHED.x - (w - 1) / 2))), y: SHED.y }; }
   const [w] = idleDims(t);
   const b = BASES[t.base];
   return { x: b.x === 0 ? 0 : W - w, y: b.y };
 }
 // Movement: free (including diagonal) across the board, but a tool only steps off or onto
-// the board through the cell directly next to the base or shed it is leaving or entering.
+// the board through the cell directly next to the base it is leaving or entering.
 const near = (a, b) => Math.abs(a - b) < 1e-9;
 function nextWaypoint(t, tx, ty, h) {
   const offNow = t.y < -1e-9 || t.y > H - h + 1e-9;
@@ -3125,7 +3102,7 @@ function cellAt(t) {
 }
 const slowAt = (t) => { const i = cellAt(t); return i < 0 ? 1 : 1 - Math.min(BAL.slowCap, S.spill[i] / depth()); };
 let mapSpill = 0, mapGlean = 0;
-const crewHome = () => S.tools.every(o => isG(o) || o.base < 0 || o.loc === "docked");
+const crewHome = () => S.tools.every(o => isG(o) || o.loc === "docked");
 function gleanPass(t, i, isDest) {
   if (S.phase === "recall" && !crewHome()) return;   // during recall, nothing is cleaned until the whole crew is docked
   if (S.phase === "dig" && (ttRule("noGlean") || ttRule("grumpy"))) return;   // Tech Testing: no cleaning in passing
@@ -3202,12 +3179,11 @@ function walk(t, rem) {
   const used = moveTo(t, p.x, p.y, h, rem);
   if (t._arrived) {
     const was = t.loc; t.parked = false;
-    if (was !== "return") sellCarry(t);                     // bases and the shed buy dirt
-    if (was === "toShed") t.loc = "shed";
-    else if (was === "recall" || (S.phase === "recall" && !isG(t)) || (t.benched && was !== "return") || (t.standby && was === "sell")) t.loc = "docked";
+    if (was !== "return") sellCarry(t);                     // the bases buy dirt
+    if (was === "recall" || (S.phase === "recall" && !isG(t)) || (t.benched && was !== "return") || (t.standby && was === "sell")) t.loc = "docked";
     else if (was === "sell" && t.claim) t.loc = "return";   // multi-tool heads back to its footprint
     else { t.loc = "field"; if (isG(t)) { t.sweepOut = true; t.gt = null; } }
-    if (t.loc === "shed" || t.loc === "docked") t.mode = "idle";
+    if (t.loc === "docked") t.mode = "idle";
     // a multi-tool with a swap pending changes its active attachment here at base (5s), if its cooldown allows
     if (t.type === "multi" && t.pendingAtt && (was === "sell" || was === "recall") && canSwap(t)) {
       t.afterSwap = t.loc; t.loc = "swapping"; t.swapUntil = S.gameTime + BAL.swapTime; t.mode = "swap";
@@ -3356,7 +3332,7 @@ const gleanerRaw = (t) => BAL.gleanerTravel * Math.pow(BAL.travelMult, S.up.trav
     * (1 + BAL.gleanerMomentum * (t.streak || 0)) * statMult() * R("thrusters");
 const gleanerSteady = (t) => gleanerRaw(t) / (1 + BAL.gleanerMomentum * (t.streak || 0));   // without the momentum from a streak
 function travelSpeed(t) {
-  if (S.phase === "recall" && doorsOn()) return travelSpeedCore(t) * windMul();   // door 1: the wind-down goes faster
+  if (S.phase === "recall") return travelSpeedCore(t) * windMul();   // door 1: the wind-down goes faster
   return travelSpeedCore(t);
 }
 function travelSpeedCore(t) {
@@ -3628,7 +3604,7 @@ function gleanOnce(t, rem) {
     }
     if (best < 0) {
       if (S.phase === "recall") {
-        if (S.tools.every(o => isG(o) || o.base < 0 || o.loc === "docked")) {
+        if (S.tools.every(o => isG(o) || o.loc === "docked")) {
           t.loc = "recall"; t.mode = "travel"; return 1e-9;        // crew is home and the board is clean: dock (and sell)
         }
         t.mode = "idle"; return 0;                                 // stay out on the field for spill from the crew walking home
@@ -3784,13 +3760,13 @@ function stepTool(t, dt) {
     else t.failVer = boardVer;
     return;
   }
-  if (t.loc === "shed" || t.loc === "docked") { t.mode = "idle"; return; }
+  if (t.loc === "docked") { t.mode = "idle"; return; }
   let rem = dt;
   for (let k = 0; k < 16 && rem > 1e-9; k++) {
     const used = t.loc === "field" ? workOnce(t, rem) : walk(t, rem);
     if (used <= 0) break;
     rem -= used;
-    if (t.loc === "shed" || t.loc === "docked" || t.loc === "swapping") break;
+    if (t.loc === "docked" || t.loc === "swapping") break;
   }
 }
 // tools actually working cells right now (used by synergy upgrades)
@@ -3852,16 +3828,15 @@ function vetDoorStar(type) {
   const sh = (VET_BASE.includes(type) ? DOORS.vet.base : DOORS.vet.fused)[Math.min(t, DOORS.vet.tiers) - 1] || 0;
   return sh > 0 ? Math.max(1, Math.floor(sh * L[type])) : 1;
 }
-const doorsOn = () => true;   // Dec 11 (James): the hallway is part of the game now (was the Admin test switch, localStorage siftshift-doors)
 // Dec 10 (James): the hallway opens at the first promotion from 16 on with every room key used (O.hallFrom); door k then opens k − 1 promotions later.
 // Holding keys back delays the whole hallway. Autoplay uses keys at once, so for it the hallway opens at promotion 16.
 const HALL_AT = 16;
-function hallCheck() { const O = S && S.office; if (!O || !doorsOn()) return; if (O.hallFrom) { O.hallV2 = 1; return; } O.hallV2 = 1; if (O.promos >= HALL_AT && keysLeft(O) === 0) { O.hallFrom = O.promos; try { logEv("hall", { opens: O.promos }); } catch (e) {} } }
+function hallCheck() { const O = S && S.office; if (!O) return; if (O.hallFrom) { O.hallV2 = 1; return; } O.hallV2 = 1; if (O.promos >= HALL_AT && keysLeft(O) === 0) { O.hallFrom = O.promos; try { logEv("hall", { opens: O.promos }); } catch (e) {} } }
 function hallMigrate(O) {   // Dec 10: saves from before the hallway record (or from the hour it was set on load) take the first eligible promotion: 16
   if (O.hallV2) return; O.hallV2 = 1;
   if (O.promos >= HALL_AT && keysLeft(O) === 0) O.hallFrom = HALL_AT;
 }
-const doorTier = (k) => { if (!doorsOn()) return 0; const O = S && S.office; if (O && !O.between) hallMigrate(O); if (!O || !O.hallFrom) return 0; const d = DOORS[k], start = O.hallFrom + (d.from - HALL_AT); return Math.max(0, Math.min(d.tiers, O.promos - start + 1)); };
+const doorTier = (k) => { const O = S && S.office; if (O && !O.between) hallMigrate(O); if (!O || !O.hallFrom) return 0; const d = DOORS[k], start = O.hallFrom + (d.from - HALL_AT); return Math.max(0, Math.min(d.tiers, O.promos - start + 1)); };
 const windMul = () => { const t = doorTier("wind"); return t ? 1 / Math.max(0.05, 1 - DOORS.wind.per * t) : 1; };
 let pairAt = -1, mapPair = { n: 0, s: 0, d: 0 };
 function updatePairs() {   // who's paired with whom: rebuilt twice a game second during mop-up
@@ -4042,7 +4017,7 @@ function tick(dt) {
   if (S.phase === "dig") trackCells();
   let spillAny = null;
   for (const t of stepOrder()) {
-    if (t.loc !== "shed") { const a = mapAcc[t.type]; const m = t.benched && t.loc === "docked" ? "benched" : t.loc === "sell" || t.loc === "return" ? "haul" : t.loc !== "field" ? "travel" : (t.mode || "idle"); a[m] = (a[m] || 0) + dt;
+    { const a = mapAcc[t.type]; const m = t.benched && t.loc === "docked" ? "benched" : t.loc === "sell" || t.loc === "return" ? "haul" : t.loc !== "field" ? "travel" : (t.mode || "idle"); a[m] = (a[m] || 0) + dt;
       if (m === "idle" && S.phase === "dig" && t.base >= 0) {   // Dec 7: why
         let why; if (isG(t)) { if (spillAny == null) spillAny = S.spill.some(v => v > 0); why = !spillAny ? "none" : endgame ? "endgame" : "spillElsewhere"; } else why = (t.idleWhy || "unknown") + (endgame ? "@end" : "");
         const k = t.type + "." + why; mapWhy[k] = (mapWhy[k] || 0) + dt; } }
@@ -4065,7 +4040,7 @@ function tick(dt) {
   }
   if (S.phase === "recall") {
     const boardClean = S.spill.every(v => v <= 0) && S.cells.every(v => v <= epsU());
-    const allHome = S.tools.every(t => (t.base < 0 ? t.loc === "shed" : t.loc === "docked") && t.carry <= 0);
+    const allHome = S.tools.every(t => t.loc === "docked" && t.carry <= 0);
     if (boardClean && allHome) advanceMap();
     else if (allHome && !boardClean && S.cells.every(v => v <= epsU()))   // Dec 7: everyone docked but some spill was missed (James's save sat here for hours): the Gleaners go back out for it
       for (const t of S.tools) if (isG(t) && t.base >= 0 && t.loc === "docked") { t.loc = "field"; t.mode = "idle"; t.recallSweep = true; t.sweepOut = true; t.gt = null; t.mowRow = null; }
@@ -4103,13 +4078,12 @@ function recordBuy(name) { const cost = Math.round(lastSpent * 100) / 100, g = b
 function pct(a, k) { let tot = 0; for (const x in a) tot += a[x]; return tot ? Math.round((a[k] || 0) / tot * 100) : 0; }
 function logMap(time) {
   const inst = (ty) => S.tools.filter(t => t.type === ty && t.base >= 0).length;
-  const shed = (ty) => S.tools.filter(t => t.type === ty && t.base < 0).length;
   const act = S.tools.filter(t => t.base >= 0);
   const sizes = {}; for (const t of act) if (t.type === "multi") { const k = toolDims(t).join("x"); sizes[k] = (sizes[k] || 0) + 1; }
   const buys = {}; for (const b of mapBuys) buys[b] = (buys[b] || 0) + 1;
   S.log.push({
     contract: S.contract.n + 1, dust_mult: +S.contract.dustMult.toFixed(3), slots_per_base: perBase(), max_star: Math.max(1, ...S.tools.map(t => t.star)), fused: S.fused,
-    map: S.map, thin: earlyThin() || undefined, board: W + "x" + H, lucky: S.lucky.reduce((a, v) => a + v, 0), game_s: Math.round(time), spd: autoSpeed ? "auto " + speed : speed, spd0: autoSpeed ? autoMapStart : undefined, rate: +(speed * achSpeed()).toFixed(1), clear_s: Math.round(S.clearAt - S.mapStart), recall_s: Math.round(S.gameTime - S.clearAt), doors: doorsOn() ? `${doorTier("wind")}/${doorTier("pair")}/${doorTier("shallow")}/${doorTier("vet")}/${doorTier("turbo")}` : undefined, turbo: doorTier("turbo") ? +turboMul().toFixed(2) : undefined, pair_n: mapPair.n || undefined, pair_s: mapPair.s ? Math.round(mapPair.s) : undefined, pair_d: mapPair.d ? +mapPair.d.toPrecision(3) : undefined, real_s: Math.round(mapReal), autoplay: mapAuto ? 1 : 0, money_end: Math.round(S.money), train: S.up.train, mentor: S.up.mentor, xp_mult: +xpMult().toFixed(3), sale: S.up.sale, canCap: S.up.canCap,
+    map: S.map, thin: earlyThin() || undefined, board: W + "x" + H, lucky: S.lucky.reduce((a, v) => a + v, 0), game_s: Math.round(time), spd: autoSpeed ? "auto " + speed : speed, spd0: autoSpeed ? autoMapStart : undefined, rate: +(speed * achSpeed()).toFixed(1), clear_s: Math.round(S.clearAt - S.mapStart), recall_s: Math.round(S.gameTime - S.clearAt), doors: `${doorTier("wind")}/${doorTier("pair")}/${doorTier("shallow")}/${doorTier("vet")}/${doorTier("turbo")}`, turbo: doorTier("turbo") ? +turboMul().toFixed(2) : undefined, pair_n: mapPair.n || undefined, pair_s: mapPair.s ? Math.round(mapPair.s) : undefined, pair_d: mapPair.d ? +mapPair.d.toPrecision(3) : undefined, real_s: Math.round(mapReal), autoplay: mapAuto ? 1 : 0, money_end: Math.round(S.money), train: S.up.train, mentor: S.up.mentor, xp_mult: +xpMult().toFixed(3), sale: S.up.sale, canCap: S.up.canCap,
     cans: S.tools.filter(t => t.base >= 0).reduce((a, t) => a + t.cans, 0),
     S_haul: pct(mapAcc.single, "haul"), M_haul: pct(mapAcc.multi, "haul"),
     SS_dig: pct(mapAcc.ssweep, "work"), SS_idle: pct(mapAcc.ssweep, "idle"), SR_level: pct(mapAcc.srake, "rake"), SR_dig: pct(mapAcc.srake, "sweep"), SR_idle: pct(mapAcc.srake, "idle"),
@@ -4117,7 +4091,7 @@ function logMap(time) {
     spilled: Math.round(mapSpill), gleaned: Math.round(mapGlean), max_spill_pct: mapMaxSpill,
     G_glean: pct(mapAcc.gleaner, "glean"), G_travel: pct(mapAcc.gleaner, "travel"), G_haul: pct(mapAcc.gleaner, "haul"), G_idle: pct(mapAcc.gleaner, "idle"),
     G_sells: mapGSell.n, G_fill: mapGSell.n ? Math.round(mapGSell.fill / mapGSell.n * 100) : 0, G_parkSells: mapGSell.park, idleWhy: Object.fromEntries(Object.entries(mapWhy).map(([k, v]) => [k, Math.round(v)])),
-    bases: S.bases, shed: S.shed, S_inst: inst("single"), R_inst: inst("rake"), M_inst: inst("multi"), SS_inst: inst("ssweep"), SR_inst: inst("srake"), X_inst: inst("cross"), XI_inst: inst("xchg"), CH_inst: inst("combine"), G_inst: inst("gleaner"), slots_used: slotsUsed(), crew: S.tools.filter(t => t.base >= 0).length,   /* Dec 1: the whole crew and slots in use, to follow how the crew keeps up with the slots */ S_shed: shed("single"), R_shed: shed("rake"), M_shed: shed("multi"),
+    bases: S.bases, S_inst: inst("single"), R_inst: inst("rake"), M_inst: inst("multi"), SS_inst: inst("ssweep"), SR_inst: inst("srake"), X_inst: inst("cross"), XI_inst: inst("xchg"), CH_inst: inst("combine"), G_inst: inst("gleaner"), slots_used: slotsUsed(), crew: S.tools.filter(t => t.base >= 0).length,   /* Dec 1: the whole crew and slots in use, to follow how the crew keeps up with the slots */
     avg_lv: act.length ? +(act.reduce((a, t) => a + t.level, 0) / act.length).toFixed(1) : 0,
     sSpeed: S.up.sSpeed, mSpeed: S.up.mSpeed, travel: S.up.travel, synS: S.syn.s, synR: S.syn.r || 0,
     multi_sizes: Object.entries(sizes).map(([k, v]) => k + ":" + v).join(" "),
@@ -4200,7 +4174,6 @@ function advanceMap() {
     S.cells = new Array(W * H).fill(0); S.spill = new Array(W * H).fill(0);
     for (const t of S.tools) {                          // pads moved: everyone docked steps out from the new pad
       if (t.loc === "docked" || t.loc === "field") spawnPos(t);
-      else if (t.loc === "shed") { t.x = SHED.x; t.y = SHED.y; }
     }
   }
   S.cells.fill(depth()); S.spill.fill(0);
@@ -4361,7 +4334,7 @@ function fuse(a, b) {
     swap = S.tools.find(t => t !== a && t !== b && t.base === a.base && slotsOf(t.type) === 1);
     if (swap) home = a.base;
   }
-  if (home === undefined) { if (!S.shed) return null; home = -1; }
+  if (home === undefined) return null;
   for (const t of [a, b]) { release(t); sellCarry(t); }
   if (swap) { const to = b.base; S.tools = S.tools.filter(t => t !== a && t !== b); assign(swap, to); S.tools.push(a, b); }
   S.tools = S.tools.filter(t => t !== a && t !== b);
@@ -4377,8 +4350,7 @@ function fuse(a, b) {
   { const v = vetDoorStar(rtype); if (v > m.star) { m.star = v; m.vetStart = v; } }   // door 4, tier 2: fused types start at a share of last promotion's best
   if (rtype === "multi") Object.assign(m, { atts: { roller: 1, comb: 1, drag: 0 }, activeAtt: "comb", salesSinceSwap: BAL.swapSales });   // inherits both attachments
   else m.att = 1;   // the two attachments fuse into the upgraded one
-  if (home < 0) { m.loc = "shed"; m.x = SHED.x; m.y = SHED.y; }
-  else { m.loc = S.phase === "recall" ? "docked" : "field"; spawnPos(m); }
+  m.loc = S.phase === "recall" ? "docked" : "field"; spawnPos(m);
   if (S.nick) {   // names carry into the fused tool
     const na = S.nick[a.uid], nb = S.nick[b.uid];
     if (na === "Steve" || nb === "Steve") S.nick[m.uid] = "Steve Prime";
@@ -4388,7 +4360,7 @@ function fuse(a, b) {
   }
   S.tools.push(m); S.fused++;
   recordBuy(`Fused ${a.name}+${b.name}`);
-  toast(`${shown(a)} and ${shown(b)} fused into ${shown(m)}, a 1★ ${TYPE_NAME[rtype].toLowerCase()}${home >= 0 ? " at the " + BASES[home].name.toLowerCase() + " base" : " (stored in the shed)"}.`);
+  toast(`${shown(a)} and ${shown(b)} fused into ${shown(m)}, a 1★ ${TYPE_NAME[rtype].toLowerCase()} at the ${BASES[home].name.toLowerCase()} base.`);
   return m;
 }
 // tools that give a kind of synergy (sweeper side or rake side), for unlocking the synergy upgrades
@@ -4404,7 +4376,7 @@ function boardMaxText() {
   return `Max for now (${boardCap()}). The limit rises to ${boardCap() + 1} at map ${nextMap}.`;
 }
 function roomFor(ty) {
-  if (pickBase(ty) >= 0 || S.shed) return true;
+  if (pickBase(ty) >= 0) return true;
   return ty === "multi" ? `No base has ${BAL.multiSlots} open slots. Build another base.` : "Every base slot is full. Build another base.";
 }
 // Per-multi-tool purchases (paid with dirt, shown on each multi-tool's crew card)
@@ -4722,7 +4694,6 @@ function buildLoadout() {
   pane.appendChild(buildFusionPanel());
   const groups = [];
   for (let b = 0; b < S.bases; b++) groups.push({ b, label: `${BASES[b].name} base · ${baseCount(b)}/${perBase()} slots${auxSlots() ? ` (${BAL.perBase} primary + ${auxSlots()} auxiliary)` : ""}` });
-  if (S.shed || S.tools.some(t => t.base < 0)) groups.push({ b: -1, label: `Storage shed · ${baseCount(-1)} stored` });
   const head = `<thead><tr><th>Tool</th><th class="n">Lv</th><th class="n" title="Layers per second per cell (Gleaners: spill per second). Includes upgrades, specs, stars and current synergy.">Dig/s</th><th class="n" title="Cells per second right now, including the slowdown from spill on the cell it's on">Move/s</th><th class="n" title="Dirt carried / total capacity">Tank</th><th class="n" title="Dirt removed per second over the last second">Dirt/s</th><th>Location</th><th>Search from</th><th>Footprint</th></tr></thead>`;
   for (const g of groups) {
     const list = byLoadoutOrder(S.tools.filter(t => t.base === g.b));
@@ -4730,7 +4701,7 @@ function buildLoadout() {
     wrap.innerHTML = `<div class="section-h">${g.label} <span class="lo-rate" data-lo-base="${g.b}"></span></div>` + (list.length ? `<div class="tblwrap"><table class="st lo">${head}<tbody>${list.map(t => {
       const isM = t.type === "multi", mw = maxW(t), mh = maxH(t);
       const loc = isG(t) ? (S.up.gZones ? `<select data-lo-zone="${t.uid}" aria-label="Patrol"><option value="q">Home quarter</option><option value="all">Whole board</option></select>` : "Base")
-        : `<select data-lo-loc="${t.uid}" aria-label="Location">${[...Array(S.bases).keys()].map(b => `<option value="${b}"${b !== t.base && !fits(b, t.type) ? " disabled" : ""}>${BASES[b].short}</option>`).join("")}${S.shed ? `<option value="-1">Shed</option>` : ""}</select>`;
+        : `<select data-lo-loc="${t.uid}" aria-label="Location">${[...Array(S.bases).keys()].map(b => `<option value="${b}"${b !== t.base && !fits(b, t.type) ? " disabled" : ""}>${BASES[b].short}</option>`).join("")}</select>`;
       const dir = isG(t) ? "—" : `<select data-lo-dir="${t.uid}" aria-label="Search from">${Object.entries(DIRS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>`;
       const foot = isM ? `<select data-lo-fw="${t.uid}" aria-label="Width"><option value="0">Max</option>${[2, 3, 4].filter(w => w <= mw).map(w => `<option value="${w}">${w}</option>`).join("")}</select>×<select data-lo-fh="${t.uid}" aria-label="Length"><option value="0">Max</option>${[1, 2, 3].filter(h => h <= mh).map(h => `<option value="${h}">${h}</option>`).join("")}</select>`
         : isFoot(t) ? idleDims(t).join("×") : "—";
@@ -4760,7 +4731,7 @@ function updateLoadout() {
   const r2 = (x) => x < 10 ? x.toFixed(2) : fmt(x);
   for (const row of pane.querySelectorAll("[data-lo-row]")) {
     const t = S.tools.find(x => x.uid === row.dataset.loRow); if (!t) continue;
-    const base = travelSpeed(t), eff = base * slowAt(t), moving = t.loc !== "shed" && t.loc !== "docked";
+    const base = travelSpeed(t), eff = base * slowAt(t), moving = t.loc !== "docked";
     row.querySelector('[data-c="lv"]').textContent = `${t.star}★ ${t.level}`;
     row.querySelector('[data-c="dig"]').textContent = r2(digSpeedOf(t));
     row.querySelector('[data-c="mv"]').innerHTML = moving && eff < base - 1e-6 ? `${r2(eff)} <span class="slowed">−${Math.round((1 - eff / base) * 100)}%</span>` : r2(base);
@@ -4784,7 +4755,6 @@ function buildCrew() {
   pane.appendChild(note);
   const groups = [];
   for (let b = 0; b < S.bases; b++) groups.push({ b, label: `${BASES[b].name} base · ${baseCount(b)}/${perBase()} slots${auxSlots() ? ` (${BAL.perBase} primary + ${auxSlots()} auxiliary)` : ""}` });
-  if (S.shed || S.tools.some(t => t.base < 0)) groups.push({ b: -1, label: `Storage shed · ${baseCount(-1)} stored` });
   { if (!(+pane.dataset.cb < S.bases)) pane.dataset.cb = "0";   // phone: one base at a time
     const bar = document.createElement("div"); bar.className = "ph-bases"; bar.setAttribute("role", "group"); bar.setAttribute("aria-label", "Bases");
     for (let b = 0; b < S.bases; b++) { const x = document.createElement("button"); x.type = "button"; x.innerHTML = `Base ${b + 1}<br><small>${baseCount(b)}/${perBase()}</small>`; x.setAttribute("aria-pressed", String(pane.dataset.cb === String(b)));
@@ -4793,9 +4763,9 @@ function buildCrew() {
   for (const g of groups) {
   const gh = document.createElement("div"); gh.className = "section-h"; gh.textContent = g.label; gh.dataset.crewbase = g.b; pane.appendChild(gh);
   const list = byLoadoutOrder(S.tools.filter(t => t.base === g.b));
-  if (!list.length) { const e = document.createElement("p"); e.className = "note"; e.textContent = g.b < 0 ? "Nothing stored." : "Empty slots. New tools launch here."; e.dataset.crewbase = g.b; pane.appendChild(e); }
+  if (!list.length) { const e = document.createElement("p"); e.className = "note"; e.textContent = "Empty slots. New tools launch here."; e.dataset.crewbase = g.b; pane.appendChild(e); }
   for (const t of list) {
-    const card = document.createElement("details"); card.className = "tool" + (t.base < 0 ? " shelved" : ""); card.dataset.crewbase = g.b;
+    const card = document.createElement("details"); card.className = "tool"; card.dataset.crewbase = g.b;
     if (openCards.has(t.uid)) card.open = true;
     card.addEventListener("toggle", () => { card.open ? openCards.add(t.uid) : openCards.delete(t.uid); });
     const isM = t.type === "multi";
@@ -4863,7 +4833,7 @@ const specRow = (s) => `
 function buildFusionPanel() {
   const box = document.createElement("div"); box.className = "fusebox";
   const ready = [...fusable("single"), ...fusable("rake"), ...fusable("cross"), ...(combineOpen() ? [...fusable("multi"), ...fusable("xchg")] : [])];
-  const opt = (t) => `<option value="${t.uid}">${shown(t)} · ${TYPE_NAME[t.type]} · ${t.star}★ Lv ${t.level}${t.base < 0 ? " (shed)" : ""}</option>`;
+  const opt = (t) => `<option value="${t.uid}">${shown(t)} · ${TYPE_NAME[t.type]} · ${t.star}★ Lv ${t.level}</option>`;
   box.innerHTML = `
     <div class="section-h">Fusion</div>
     <p class="note">Needs Mop-up phase${S.up.mop ? " (owned)" : ""}. Two tools at ${fuseReq()}★ or higher, each with its attachment, fuse into one 1★ tier-2 tool: sweeper + sweeper = super sweeper (1 slot), rake + rake = super rake (1 slot), sweeper + rake = multi-tool (${BAL.multiSlots} slots). The attachments fuse too. Fusions so far: ${S.fused}.</p>
@@ -4889,7 +4859,6 @@ function buildFusionPanel() {
 }
 const swiftStars = (star) => { let n = 0; for (let k = 2; k <= star; k++) if ([0, 3, 5, 8].includes(k % 10)) n++; return n; };   // V11.3: stars that raise Swift's cap
 const specMax = (t, s) => s.grows ? s.max + swiftStars(t.star) : s.max;   // only Swift grows with stars
-const LEVEL_SKILLS = ["evenhand", "evenhandier", "flagger", "leveler"];
 const swiftLocked = (t) => SPECS[t.type].some(x => !isPerk(x) && !x.grows && (t.spec[x.id] || 0) < specMax(t, x));   // V11.3: Swift opens once every other skill is maxed
 function canPrestige(t) {
   if (!SPECS[t.type].filter(s => !isPerk(s)).every(s => (t.spec[s.id] || 0) >= specMax(t, s))) return false;
@@ -4918,7 +4887,6 @@ function addSpec(t, s) {
 }
 function statusText(t) {
   if (t.loc === "swapping") return `Swapping to the ${ATT_NAMES[t.pendingAtt].toLowerCase()} at base (${Math.max(0, t.swapUntil - S.gameTime).toFixed(1)}s)`;
-  if (t.loc === "shed") return "In the shed. Assign it to a base to put it to work.";
   if (t.loc === "docked" && t.standby) return "Standing by at its base: nothing open right now, it heads out when a cell frees up";
   if (t.loc === "field" && t.mode === "clogged" && t.claim) return `Clogged: spill on ${cellName(t.claim.find(i => S.spill[i] > 0) ?? t.anchor)}. Waiting for a Gleaner`;
   if (isG(t) && t.loc === "field") {
@@ -4935,7 +4903,6 @@ function statusText(t) {
   if (t.loc === "return") return `Sold. Heading back to its footprint at ${cellName(t.anchor)}`;
   if (t.loc === "docked") return t.benched ? "Mop-up: benched, the faster crew is finishing the map" : "Docked in base, waiting for the next map";
   if (t.benched && t.loc === "recall") return "Mop-up: finished its spot, heading home";
-  if (t.loc === "toShed") return "Walking to the shed";
   if (t.loc === "toField") return `Walking to the ${BASES[t.base].name.toLowerCase()} base`;
   if (!t.claim && t.target) return `Heading to ${cellName(t.target.a)}${isFoot(t) ? ` (${t.target.w}×${t.target.h})` : ""}`;
   if (!t.claim) {
@@ -4954,12 +4921,12 @@ function updateCrew() {
     const e = crewEls[t.uid]; if (!e) continue;
     e.card.classList.toggle("has-pts", t.points > 0 || (t.perkPts || 0) > 0 || canPrestige(t));
     e.meta.innerHTML = `<span class="star">${t.star}★</span> · Lv ${t.level}${canPrestige(t) ? ` · <span class="pts">prestige ready</span>` : ""}${t.points ? ` · <span class="pts">${t.points} pt${t.points > 1 ? "s" : ""}</span>` : ""}${t.perkPts ? ` · <span class="pts">${t.perkPts} perk${t.perkPts > 1 ? "s" : ""}</span>` : ""}`;
-    e.mini.textContent = t.base < 0 ? "stored" : `${Math.round(t.carry / capacity(t) * 100)}% full · ` + (isFoot(t) ? idleDims(t).join("×") + " · " : "") + `${fmt(t.rate)}/s`;
+    e.mini.textContent = `${Math.round(t.carry / capacity(t) * 100)}% full · ` + (isFoot(t) ? idleDims(t).join("×") + " · " : "") + `${fmt(t.rate)}/s`;
     if (!e.card.open) continue;
     e.xp.style.width = Math.min(100, t.xp / xpNeed(t.level, t.star) * 100) + "%";
     { // XP to the next level, and a rough time: XP comes from sales (1 per $), so it's this tool's dig rate × sale price × XP boosts
       const need = xpNeed(t.level, t.star), left = Math.max(0, need - t.xp), xps = Math.max(0, t.ema || 0) * salePrice() / (S.contract ? S.contract.dustMult : 1) * xpMult() * R("training");
-      const eta = t.base < 0 ? " · stored, not earning" : xps > 0 ? ` · next level in ~${fmtTime(left / xps)}` : "";
+      const eta = xps > 0 ? ` · next level in ~${fmtTime(left / xps)}` : "";
       e.xpt.textContent = `${fmt(t.xp)} / ${fmt(need)} XP to Lv ${t.level + 1}${eta}`; }
     e.status.textContent = statusText(t);
     e.stat.textContent = `${fmt(t.rate)}/s · ${fmt(t.removed)} removed`;
@@ -5121,7 +5088,6 @@ function runAutoplay0() {
     if (isG(t) && gleanerSteady(t) >= gleanerCap()) order = [...order.filter(s => s.id !== "swift"), ...order.filter(s => s.id === "swift")];
     for (const s of order) { while (addSpec(t, s)) {} }
   }
-  for (const t of S.tools) if (t.loc === "shed") { const b = pickBase(t.type); if (b >= 0) assign(t, b); }
   // endgame: fuse toward the target. Do the recipe that's furthest below its target first.
   if (endgamePhase()) {
     const P = pendingFusions(), T = autoTarget();
@@ -5453,7 +5419,7 @@ function statTables(hud) {   // hud: the full-screen view, which shows the contr
   const crewRows = TYPES.filter(ty => ty !== "gleaner" || countType(ty) > 0).map(ty => {
     const list = S.tools.filter(t => t.type === ty), on = list.filter(t => t.base >= 0).length, busy = ty === "gleaner" ? list.filter(t => t.loc === "field" && t.mode === "glean").length : list.filter(isDigging).length;
     const rate = list.reduce((a, t) => a + (t.rate || 0), 0), syn = ty === "gleaner" ? 0 : synBonusOf(ty);
-    return `<tr><th scope="row">${TYPE_NAME[ty]}s</th><td class="n">${list.length}${list.length > on ? ` <span class="sub">(${list.length - on} in shed)</span>` : ""}</td><td class="n">${busy}</td><td class="n">${fmt(rate)}${ty === "gleaner" ? ` <span class="sub">spill</span>` : ""}</td><td class="n">${syn > 0 ? "+" + (syn * 100).toFixed(0) + "%" : "—"}</td></tr>`;
+    return `<tr><th scope="row">${TYPE_NAME[ty]}s</th><td class="n">${list.length}</td><td class="n">${busy}</td><td class="n">${fmt(rate)}${ty === "gleaner" ? ` <span class="sub">spill</span>` : ""}</td><td class="n">${syn > 0 ? "+" + (syn * 100).toFixed(0) + "%" : "—"}</td></tr>`;
   }).join("");
   const digAll = S.tools.filter(isDigging).length;
   const crewCard = `<table class="st">
@@ -5620,7 +5586,7 @@ document.addEventListener("click", (e) => {
 function lastOfficeHTML() {
   const O = officeS(), sg = O.sug;
   if (!O.promos) return `<p class="note">Nothing yet: the Office opens at your first promotion.</p>`;
-  if (!sg || sg.promo !== O.promos || sg.err) return `<p class="note">No review for promotion ${O.promos}. ${sbAdmin() ? "" : "Turn on the Suggestion Box (Admin) to see what the Office bought and why."}</p>`;
+  if (!sg || sg.promo !== O.promos || sg.err) return `<p class="note">No review for promotion ${O.promos}.</p>`;
   const nm = (k) => PIECE_BY[k] ? PIECE_BY[k].name : ROOM_BY[k] ? ROOM_BY[k].name : k;
   const rows = sg.buys.map(b => { const got = (O.furn[b.key] || 0) >= b.tier;
     return `<tr${got ? "" : ' class="olp-not"'}><th scope="row">${escHtml(nm(b.key))}${got ? "" : ' <span class="sub">(not bought)</span>'}</th><td class="olp-tier">${b.tn ? escHtml(b.tn) + " " : ""}<span class="sub">${b.tier}</span></td><td class="n">${b.cost}</td><td class="n">${b.h ? b.h.toFixed(2) + " h" : "—"}</td><td class="olp-why">${(() => { const w = b.tidy || /^Tidy-up/.test(b.why || "") ? "Tidy-up: everything worth having was already bought, so spare points went on this." : b.why || ""; return w ? whyBtn(`${nm(b.key)}${b.tn ? " · " + b.tn : ""} (tier ${b.tier})`, w) : "—"; })()}</td></tr>`; }).join("");
@@ -5657,13 +5623,9 @@ function updateStats() {
     body.dataset.parts = "1";
     const lb = document.getElementById("logBox"); if (lb) body.querySelector('[data-sec="logs"]').appendChild(lb);
     { const d = document.getElementById("dpsTblBox"), h = body.querySelector("#dpsTabHome"); if (d && h) h.appendChild(d); }   // Dec 10 (James): Dig / sec by type is its own Stats tab now
-    { const tc = body.querySelector("#steadyChk"); if (tc) { tc.checked = !window.steadyOff; tc.onchange = () => { window.steadyOff = !tc.checked; try { localStorage.setItem("siftshift-steady", tc.checked ? "1" : "0"); } catch (e) {} if (window.steadyOff) for (const t of document.querySelectorAll("table[data-fx]")) unsteady(t); }; } }
-    { const fc = body.querySelector("#fdChk"); if (fc) { fc.checked = fdOn(); fc.onchange = () => { try { localStorage.setItem("siftshift-fd", fc.checked ? "1" : "0"); } catch (e) {} }; } }
     { const sel = body.querySelector("#admSpeedSel"); if (sel) { sel.value = (() => { try { return admGet("speed") || "auto"; } catch (e) { return "auto"; } })(); sel.onchange = () => { try { admSet("speed", sel.value); } catch (e) {} applyApSpeed(true); syncAutoBtn(); }; } }
     body.querySelectorAll("[data-admap]").forEach(sel => { const k = sel.dataset.admap; sel.value = AP(k); if (!sel.dataset.sug) { sel.dataset.sug = 1; sel.insertAdjacentHTML("afterend", admSug(k)); } sel.onchange = () => { admSet(k, sel.value); save(); }; });
     { const hold = document.getElementById("admHold"), to = body.querySelector("#admMoveHere"); if (hold && to) while (hold.firstChild) to.appendChild(hold.firstChild); }   // Dec 5: the admin switches from the Menu live here
-    { const sc = body.querySelector("#sbChk"); if (sc) { sc.checked = sbAdmin(); sc.onchange = () => { try { localStorage.setItem("siftshift-sugbox", sc.checked ? "1" : "0"); } catch (e) {} }; } }
-    { const pc = body.querySelector("#promoBarChk"); if (pc) { pc.checked = promoBarOn; pc.onchange = () => { promoBarOn = pc.checked; try { localStorage.setItem("siftshift-promobar", promoBarOn ? "1" : "0"); } catch (e) {} updatePromoChip(); }; } }
     { const pk = document.getElementById("paneKey"), kp = body.querySelector('[data-subpane="key"]'); if (pk && kp) while (pk.firstChild) kp.appendChild(pk.firstChild); }   // Nov 20: the legend lives under Stats
     body.addEventListener("click", (e) => {
       const t = e.target.closest("[data-sub]"); if (t) { statSub = t.dataset.sub; try { localStorage.setItem("siftshift-statsub", statSub); } catch (er) {} updateStats(); return; }
@@ -5853,9 +5815,9 @@ function colorFor(f) {
   return `hsl(${h.toFixed(1)} ${s}% ${l.toFixed(1)}%)`;
 }
 const cellEls = [], cellKey = [], baseEls = [];
-function fitPadLabel(el, label, isLab, isShed) {   // v9: the longest version of a pad's label that fits its box; the full text goes in the tooltip
+function fitPadLabel(el, label, isLab) {   // v9: the longest version of a pad's label that fits its box; the full text goes in the tooltip
   const q = label.split(" · "), tries = [];
-  if (isLab || isShed) { tries.push(q); if (q.length > 1) tries.push([q[0]]); }
+  if (isLab) { tries.push(q); if (q.length > 1) tries.push([q[0]]); }
   else {
     const head = q[0], tags = q.slice(1), m = /^(\S+) (.*)$/.exec(head);
     tries.push(tags.length ? [head, tags.join("·")] : [head]);
@@ -5878,7 +5840,7 @@ function buildCells() {
   for (let i = 0; i < W * H; i++) { const d = document.createElement("div"); d.className = "cell"; b.appendChild(d); cellEls.push(d); cellKey.push(""); }
 }
 function positionPads() {
-  [...BASES, SHED, ...LABS].forEach((bs, k) => {
+  [...BASES, ...LABS].forEach((bs, k) => {
     const el = baseEls[k]; if (!el) return;
     const side = bs.side === "west" || bs.side === "east";
     el.style.left = gxp(bs === LAB || bs.side === "north" ? bs.x - 1 : bs.x) + "%"; el.style.top = (side ? bs.y : bs.y + 1) * (100 / (H + 2)) + "%";
@@ -5893,10 +5855,10 @@ function buildBoard() {
   applyBoardSize(W, H, false);
   buildCells();
   const ov = document.getElementById("overlay");
-  [...BASES, SHED, ...LABS].forEach((bs) => {
+  [...BASES, ...LABS].forEach((bs) => {
     const k = LABS.indexOf(bs), isLab = k >= 0;
     const el = document.createElement("div"); el.className = "base" + (isLab ? " lab" : "") + (k === 1 || k === 2 ? " side" : ""); el.textContent = bs.short;
-    el.title = bs.name === "Shed" ? "Storage shed" : isLab ? bs.name + " (click for details)" : bs.name + " base"; el.dataset.name = el.title;
+    el.title = isLab ? bs.name + " (click for details)" : bs.name + " base"; el.dataset.name = el.title;
     el.dataset.bx = bs.x; el.dataset.by = bs.y;
     if (isLab) el.addEventListener("click", () => toggleLabInfo(k));
     ov.appendChild(el); baseEls.push(el);
@@ -6629,7 +6591,7 @@ function makeHouse3D(stage, site) {
   box(0.5, 0.02, 1.25, lam(0xb8b2a6), 0, 0.03, D / 2 + 0.9);   // the path
   return g;
 }
-// Roadside signs round the work site: one by the shed (top edge) pointing the way to Earth, and one off each side by the
+// Roadside signs round the work site: one at the top edge pointing the way to Earth, and one off each side by the
 // west and east towers: the west one is this site's own joke (a different one each visit), the east one is dealt from a
 // shuffled deck of general jokes, so none repeats until the whole deck has been shown (one per contract). They belong to this contract's lot,
 // like the rope and the SOLD sign: once you sign and move on, they go, and finished lots on later visits have none.
@@ -6705,7 +6667,7 @@ const SIGN_JOKES = [
   ["MANAGER ON DUTY", "(technically)"],
   ["DRINK MORE WATER", "(find water first)"],
 ];
-// from contract 11, a fourth sign by the shed makes fun of all the others (one per contract)
+// from contract 11, a fourth sign at the top edge makes fun of all the others (one per contract)
 const META_JOKES = [
   ["THIS SIGN", "is the best sign on site"],
   ["IGNORE ALL", "OTHER SIGNS"],
@@ -6780,7 +6742,7 @@ function addSiteSigns(n, site, list) {
   const general = SIGN_JOKES[deck[n % deck.length]].map(fill);
   const own = SITE_JOKES[site.name] || [], ownDeck = shuffled(own.length, 100 + siteIx), local = own.length ? own[ownDeck[Math.floor(n / SITES.length) % own.length]].map(fill) : SIGN_JOKES[deck[(n + 35) % deck.length]].map(fill);
   const put = (g, x, z, ry) => { g.position.set(x, 0, z); g.rotation.y = ry; g.scale.setScalar(0.9); V3.scene.add(g); list.push(g); };
-  // top edge, beside the shed: the way to Earth (pointing at it in the sky when it's up there)
+  // top edge: the way to Earth (pointing at it in the sky when it's up there)
   const earthLines = site.name === "Earth" ? ["EARTH", "0 km", "(you're standing on it)"] : ["EARTH", site.toEarth];
   const e = makeSign3D(earthLines, { arrow: site.name !== "Earth", bg: "#1f4e8c" });
   let ry = Math.PI;   // faces out, away from the board
@@ -6917,45 +6879,6 @@ function build3DLots() {
       V3.scene.add(h); V3.houses.push(h);
     }
   }
-}
-// the storage shed, top centre: a ghost outline until it's bought, then a little corrugated shed, painted purple
-// (well, sprayed) by a supervisor with a can of the survey team's paint
-function shedTexture(painted, color = "#9a2fe6") {
-  const pc = new THREE.Color(color), rgb = (a, j) => `rgba(${Math.round(Math.min(255, pc.r * 255 + j))}, ${Math.round(Math.min(255, pc.g * 255 + j))}, ${Math.round(Math.min(255, pc.b * 255 + j))}, ${a})`;
-  const cv = document.createElement("canvas"); cv.width = 256; cv.height = 160; const c = cv.getContext("2d");
-  c.fillStyle = "#8d949c"; c.fillRect(0, 0, 256, 160);
-  for (let x = 0; x < 256; x += 10) { c.fillStyle = x % 20 ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.12)"; c.fillRect(x, 0, 5, 160); }   // corrugation
-  if (painted) {
-    let seed = 1234; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-    for (let k = 0; k < 900; k++) {   // spray: dense in the middle, speckled overspray at the edges
-      const a = rnd() * Math.PI * 2, d = Math.pow(rnd(), 0.6) * 150, x = 128 + Math.cos(a) * d * 1.2, y = 80 + Math.sin(a) * d * 0.55;
-      c.fillStyle = rgb(d < 90 ? 0.5 : 0.25, (rnd() - 0.5) * 40);
-      c.beginPath(); c.arc(x, y, d < 90 ? 6 + rnd() * 10 : 1 + rnd() * 3, 0, Math.PI * 2); c.fill();
-    }
-    c.fillStyle = rgb(0.75, -15);
-    for (let k = 0; k < 14; k++) { const x = 30 + rnd() * 196, y = 70 + rnd() * 50; c.fillRect(x, y, 3, 20 + rnd() * 45); c.beginPath(); c.arc(x + 1.5, y + 20 + rnd() * 45, 3, 0, Math.PI * 2); c.fill(); }   // drips
-  }
-  return new THREE.CanvasTexture(cv);
-}
-function build3DShed() {
-  const owned = !!S.shed, painted = owned && !!S.shedPainted, color = S.shedColor || "#9a2fe6", key = W + "x" + H + ":" + owned + ":" + painted + ":" + color + ":" + SHED.x;
-  if (V3.shedKey === key) return;
-  V3.shedKey = key;
-  if (V3.shed) { V3.scene.remove(V3.shed); V3.shed.traverse(o => { if (o.geometry) o.geometry.dispose(); for (const m of [].concat(o.material || [])) { if (m.map) m.map.dispose(); m.dispose(); } }); }
-  const g = new THREE.Group(), w = 2.0, d = 1.2, h = 1.2;
-  if (!owned) {
-    V3.shed = null; return;   // no shed: nothing drawn
-  } else {
-    const wall = new THREE.MeshLambertMaterial({ map: shedTexture(painted, color) }), plain = new THREE.MeshLambertMaterial({ map: shedTexture(false) });
-    const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), [plain, plain, plain, plain, wall, plain]); body.position.y = h / 2; g.add(body);   // the painted side faces the board
-    const sh = new THREE.Shape(); sh.moveTo(-d / 2 - 0.12, 0); sh.lineTo(d / 2 + 0.12, 0); sh.lineTo(0, 0.45); sh.lineTo(-d / 2 - 0.12, 0);
-    const rg = new THREE.ExtrudeGeometry(sh, { depth: w + 0.2, bevelEnabled: false }); rg.translate(0, 0, -(w + 0.2) / 2);
-    const roof = new THREE.Mesh(rg, new THREE.MeshLambertMaterial({ color: 0x5b6169 })); roof.rotation.y = Math.PI / 2; roof.position.y = h; g.add(roof);
-    const door = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.85, 0.03), new THREE.MeshLambertMaterial({ color: 0x3d4248 })); door.position.set(0.5, 0.43, d / 2 + 0.015); g.add(door);
-    if (painted) { const can = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.2, 12), new THREE.MeshLambertMaterial({ color })); can.position.set(-0.75, 0.1, d / 2 + 0.3); g.add(can); }   // the culprit
-  }
-  g.position.set(cx3(SHED.x), 0, cz3(SHED.y) - 0.85);   // just behind the rope line
-  V3.scene.add(g); V3.shed = g;
 }
 function build3DTowers() {
   const n = perBase(), occ = BASES.map((b, k) => k < S.bases ? baseSlots(k).map(x => x[2].uid + x[0]).join(",") : "");
@@ -7328,7 +7251,7 @@ function update3D() {
   if (V3.dims !== W + "x" + H || !V3.cols) build3DBoard();
   build3DGround();
   build3DLots();
-  build3DShed();
+
   build3DTowers();
   updateTowerPanels(performance.now());
   updateLab3D(performance.now(), Math.min(0.1, (performance.now() - (V3.labT || performance.now())) / 1000)); V3.labT = performance.now();
@@ -7389,18 +7312,17 @@ function update3D() {
   }
   // which way you're looking, in quarter turns (0 = north): labels and tower panels turn to read the right way up
   { const f = (V3.lastLook || new THREE.Vector3()).clone().sub(V3.camera.position), a = Math.atan2(-f.x, -f.z);
-    V3.viewQ = ((Math.round(a / (Math.PI / 2)) % 4) + 4) % 4; V3.viewA = a; }
+    V3.viewQ = ((Math.round(a / (Math.PI / 2)) % 4) + 4) % 4; }
   // the crew: shapes flying on one plane above the dirt
   const seen = new Set(), now = performance.now(), dt = Math.min(0.1, (now - (V3.lastT || now)) / 1000); V3.lastT = now;
   // tools waiting at the same spot (selling at a base, swapping, between jobs) fan out a little so they don't sit inside each other
   const spread = {};
   { const groups = {};
-    for (const t of S.tools) { if (t.loc === "shed" || t.claim || isG(t)) continue; const k = Math.round(t.x * 2) + "," + Math.round(t.y * 2); (groups[k] = groups[k] || []).push(t); }
+    for (const t of S.tools) { if (t.claim || isG(t)) continue; const k = Math.round(t.x * 2) + "," + Math.round(t.y * 2); (groups[k] = groups[k] || []).push(t); }
     for (const k in groups) { const L = groups[k]; if (L.length < 2) continue;
       L.forEach((t, n) => { const a = n / L.length * Math.PI * 2 + 0.4, r = 0.18 + 0.06 * L.length; spread[t.uid] = [Math.cos(a) * r, Math.sin(a) * r]; }); } }
   if (V3.crewHid && !hideCrew) { for (const uid in V3.tools) { const o = V3.tools[uid]; o.visible = true; if (o.userData.extra) o.userData.extra.visible = true; } V3.crewHid = false; }   // shown again: the loop below sets each part as usual
   for (const t of S.tools) {
-    if (t.loc === "shed") continue;
     seen.add(t.uid);
     let obj = V3.tools[t.uid];
     const [fw, fh] = t.claim && t.cw ? [t.cw, t.ch] : t.target ? [t.target.w, t.target.h] : idleDims(t);
@@ -7721,19 +7643,17 @@ function render() {
   }
   const ov = document.getElementById("overlay");
   baseEls.forEach((el, b) => {
-    const lk = b - 5, owned = lk >= 0 ? labBuilt(lk) : b === 4 ? !!S.shed : b < S.bases;
+    const lk = b - 4, owned = lk >= 0 ? labBuilt(lk) : b < S.bases;
     el.classList.toggle("owned", owned); el.classList.toggle("locked", !owned);
     if (lk >= 0) el.hidden = !labAvail(lk);
-    if (b === 4) el.hidden = !owned;   // the shed pad only for a save that still has one
-    const label = lk >= 0 ? (owned ? `${LABS[lk].short}${annexes(lk) ? " +" + annexes(lk) : ""} · ${(RESEARCH.find(r => r.id === S.research.towers[lk].focus) || {}).name || ""}` : LABS[lk].short) : b === 4 ? `SHED${S.shed ? " " + baseCount(-1) : ""}` : `${BASES[b].short}${owned ? " " + baseCount(b) + "/" + perBase() : ""}${owned && masonAt(b) ? " · MAS" : ""}${owned && hasCombine(b) ? " · COM" : ""}`;
+    const label = lk >= 0 ? (owned ? `${LABS[lk].short}${annexes(lk) ? " +" + annexes(lk) : ""} · ${(RESEARCH.find(r => r.id === S.research.towers[lk].focus) || {}).name || ""}` : LABS[lk].short) : `${BASES[b].short}${owned ? " " + baseCount(b) + "/" + perBase() : ""}${owned && masonAt(b) ? " · MAS" : ""}${owned && hasCombine(b) ? " · COM" : ""}`;
     const fitKey = label + "|" + W + "x" + H + "|" + innerWidth + "x" + innerHeight;
-    if (el.dataset.lab !== fitKey && !el.hidden && el.clientHeight > 0) { el.dataset.lab = fitKey; fitPadLabel(el, label, lk >= 0, b === 4); }   // only measured while the 2D board is showing   // one line per part, so long research names stay inside the box
-    if (b === 4) { el.classList.toggle("painted", !!(S.shed && S.shedPainted)); el.style.setProperty("--paint", S.shedColor || "#9a2fe6"); }
+    if (el.dataset.lab !== fitKey && !el.hidden && el.clientHeight > 0) { el.dataset.lab = fitKey; fitPadLabel(el, label, lk >= 0); }   // only measured while the 2D board is showing   // one line per part, so long research names stay inside the box
   });
   if (hideCrew) { for (const k in claimEls) { claimEls[k].remove(); delete claimEls[k]; } renderReadout(); return; }   // just the board
   const seen = new Set();
   for (const t of S.tools) {
-    if (t.loc === "shed" || t.loc === "docked") continue;
+    if (t.loc === "docked") continue;
     seen.add(t.uid);
     let el = claimEls[t.uid];
     if (!el) { el = document.createElement("div"); el.innerHTML = "<span></span><i class=\"tank\"><i></i></i>"; ov.appendChild(el); claimEls[t.uid] = el; const uid = t.uid; el.addEventListener("click", (ev) => { ev.stopPropagation(); toggleToolInfo(uid); }); }
@@ -7838,7 +7758,6 @@ function contractPace() {
   return { base, limit, allow, pre, decided, fire: base > 0 && S.map > (S.contract.baseMap || 0) && pre > limit };
 }
 /* Dec 3 (admin): how far through this promotion, in maps */
-let promoBarOn = true;   // Dec 21 (James): always on
 function promoProgress() {
   if (!S || !S.contract || S.trial || !BAL.contractCap) return null;
   const cap = contractCap(), H = S.contract.history || [], n = S.contract.n;
@@ -7885,7 +7804,7 @@ function promoRealRate() {
 }
 function updatePromoChip() {
   const chip = document.getElementById("pChip"); if (!chip) return;
-  const P = promoBarOn && inGame ? promoProgress() : null; chip.hidden = !P; if (!P) return;
+  const P = inGame ? promoProgress() : null; chip.hidden = !P; if (!P) return;
   const hm = (x) => { x = Math.round(x / 60); return x >= 60 ? `${Math.floor(x / 60)}h ${String(x % 60).padStart(2, "0")}m` : `${x}m`; }, rr = promoRealRate();
   const tl = P.left != null ? ` · time ${((S.gameTime / (S.gameTime + P.left)) * 100).toFixed(0)}%, ~${hm(P.left)} game left${rr ? ` ≈ ${hm(P.left / rr)} real at ${rr.toFixed(1)}×` : ""}` : "";
   let pt = ""; try { const c = contractsDone(), h = promoHouses(); pt = ` · points now ${promoPts()} = ${c} contracts × (1 + ${fmtHouses(h)} houses ÷ 25, brick houses ×½)${overtimeB() ? ` × ${(1 + overtimeB()).toFixed(3)} overtime` : ""}`; } catch (e) {}   // Dec 4 (admin): what a promotion would pay right now
@@ -8035,7 +7954,7 @@ function toggleToolInfo(uid) {
 function renderToolBox(now, force) {
   const box = document.getElementById("toolBox"); if (!box || !toolSel) return;
   const t = S.tools.find(x => x.uid === toolSel);
-  if (!t || t.loc === "shed") { closeToolInfo(); return; }
+  if (!t) { closeToolInfo(); return; }
   if (!force && now - toolBoxAt < 250) return;
   toolBoxAt = now;
   const cap = capacity(t), full = cap > 0 ? Math.min(100, t.carry / cap * 100) : 0, need = xpNeed(t.level, t.star);
@@ -8800,7 +8719,7 @@ const SAVE_SECT = {
   meta: ["v", "runId", "gameTime", "playTime", "playSince", "offBank", "branchOf", "signSeed", "slotOpen", "logMoved", "projV"],
   site: ["W", "H", "boardW", "boardH", "cells", "spill", "lucky", "phase", "clearAt", "map", "maxMap", "mapStart", "dirt", "minis", "mapReported",
     "tailOn", "mopOn", "preMop", "dpsCur", "turboN", "resPairAt", "readyAt", "fd"],
-  crew: ["tools", "nextS", "nextM", "nextR", "nextG", "nextSS", "nextSR", "nextX", "nextXI", "nextCH", "bases", "shed", "fused", "syn", "target", "focus", "nick", "names", "masons", "labReserve"],
+  crew: ["tools", "nextS", "nextM", "nextR", "nextG", "nextSS", "nextSR", "nextX", "nextXI", "nextCH", "bases", "fused", "syn", "target", "focus", "nick", "names", "masons", "labReserve"],
   money: ["money", "up", "bricks", "bricksMap", "bricksSpent", "brickHouses", "piggy", "cansBought", "totalDust", "totalSold", "totalSpilled", "totalGleaned"],
   progress: ["contract", "unl", "research", "ach", "mg", "tt", "capAt", "firsts", "seen"],
   story: ["storyMax", "storyDone", "ramble", "chatter", "chatRecent", "gagCaught", "snub", "snubCount"],
@@ -8962,17 +8881,19 @@ function sanitize(st) {
   for (const m of st.mapTimes || []) if (m.dirt == null && m.dust != null) { m.dirt = m.dust; delete m.dust; }
   for (const e of (st.contract && st.contract.history) || []) if (e.sum && e.sum.dirt == null && e.sum.dust != null) { e.sum.dirt = e.sum.dust; delete e.sum.dust; }
   st.tools = st.tools.filter((t, i, a) => a.slice(0, i).filter(x => x.type === t.type).length < ownCap());
-  // fit existing tools into bases; overflow goes to the shed
+  delete st.shed; delete st.shedPainted; delete st.shedColor;   // Dec 25: the shed is gone
+  // fit existing tools into bases; overflow goes to the least-full base
   const counts = [0, 0, 0, 0];
   const w = (t) => slotsOf(t.type);
   const pb = BAL.perBase + Math.min((st.contract && st.contract.n) || 0, Math.floor(((st.map || 1) - 1) / BAL.slotEvery));
-  for (const t of st.tools) if (t.fdBase != null) t.base = t.fdBase;   // Dec 25: Final Dig crew belong to their bot, whatever the base limit says (a reload used to shed 18 of them, freezing their stars)
+  for (const t of st.tools) if (t.fdBase != null) t.base = t.fdBase;   // Dec 25: Final Dig crew belong to their bot, whatever the base limit says (a reload used to park 18 of them off their bot, freezing their stars)
   for (const t of st.tools) if (t.fdBase != null) continue; else if (typeof t.base === "number" && t.base >= 0 && t.base < st.bases && counts[t.base] + w(t) <= pb) counts[t.base] += w(t); else t.base = null;
   for (const t of st.tools) {
     if (t.base !== null || t.fdBase != null) continue;
     let b = counts.findIndex((c, i) => i < st.bases && c + w(t) <= pb);
     if (b < 0 && st.bases < 4) { b = st.bases; st.bases++; }
-    if (b >= 0) { t.base = b; counts[b] += w(t); } else { t.base = -1; st.shed = 1; }
+    if (b < 0) { b = 0; for (let i = 1; i < st.bases; i++) if (counts[i] < counts[b]) b = i; }
+    t.base = b; counts[b] += w(t);
   }
   for (const t of st.tools) {
     t.carry = t.carry || 0; t.cans = t.cans || 0; t.sold = t.sold || 0; t.perkPts = t.perkPts || 0;
@@ -8987,10 +8908,10 @@ function sanitize(st) {
     if (t.loc === "return") t.loc = "field";
     t.benched = false;
     t.claim = null; t.mode = "idle"; t.win = 0; t.spec = t.spec || {}; t.star = t.star || 1; t.u = Object.assign(newU(), t.u); t.target = null;
-    t.loc = t.base < 0 ? "shed" : (t.loc === "toShed" || t.loc === "shed" ? "toField" : (t.loc || "field"));
+    t.loc = t.loc === "toShed" || t.loc === "shed" ? "toField" : (t.loc || "field");
     if (t.base >= 0 && st.phase !== "recall" && (t.loc === "docked" || t.loc === "recall")) t.loc = "field";
     if (t.base >= 0 && st.phase === "recall" && t.loc === "field") t.loc = "recall";
-    if (typeof t.x !== "number") { if (t.base < 0) { t.x = SHED.x; t.y = SHED.y; } else { const b = BASES[t.base]; t.x = b.x === 0 ? 0 : bw - 1; t.y = b.y; } }
+    if (typeof t.x !== "number") { const b = BASES[t.base]; t.x = b.x === 0 ? 0 : bw - 1; t.y = b.y; }
   }
   return st;
 }
@@ -9026,7 +8947,7 @@ function wire() {
     document.getElementById("tutReset").addEventListener("click", () => { if (!S || !S.seen) return; for (const k of Object.keys(S.seen)) if (k.startsWith("tut:") && k !== "tut:init") delete S.seen[k]; toast("Tutorials will show again as their moments come up."); }); }
   { const bb = document.getElementById("benchBtn"); bb.addEventListener("click", () => { try { setMenu && setMenu(false); } catch (e) {} benchRun(); }); }
   { const dp = document.getElementById("depthPalSel"); dp.value = depthPal;
-    dp.addEventListener("change", () => { depthPal = dp.value === "safe" ? "safe" : "rainbow"; try { localStorage.setItem("siftshift-depthpal", depthPal); } catch (e) {} paintRamp(); cellKey.fill(""); boardVer++; try { if (V3.ready) V3.dirtyAll = true; } catch (e) {} });
+    dp.addEventListener("change", () => { depthPal = dp.value === "safe" ? "safe" : "rainbow"; try { localStorage.setItem("siftshift-depthpal", depthPal); } catch (e) {} paintRamp(); cellKey.fill(""); boardVer++; });
     const rm = document.getElementById("rampMarksChk"); rm.checked = rampMarksOn;
     rm.addEventListener("change", () => { rampMarksOn = rm.checked; try { localStorage.setItem("siftshift-rampmarks", rampMarksOn ? "1" : "0"); } catch (e) {} rampKey = ""; updateRampMarks(); }); }
   { const as = document.getElementById("autoAimSel"); as.value = String(autoAim);
@@ -9097,7 +9018,6 @@ function wire() {
     if (b.dataset.cam === "tour") {   // each click: the next speed, then off
       const i = V3.tour ? V3.tourI + 1 : 0;
       V3.tour = i < TOUR_SPEEDS.length; V3.tourI = V3.tour ? i : 0;
-      try { localStorage.setItem("siftshift-tour", String(V3.tourI)); } catch (e) {}
       camButtons();
     }
     else if (b.dataset.cam === "orbit") camOrbit(1200);
@@ -9991,7 +9911,7 @@ return { hullInfo: () => (bind(), { lv: G.up.hull, grow: hullGrowNow(), bonus: h
   _T: T,
   _sim: (runs, pick, tiers) => {   // test only: runs back to back unseen, timed at 1× and with the ramp; puts everything back after
     bind(); const keep = JSON.stringify(S.mg), lr = lastRec, tw = T.tiers; if (tiers != null) T.tiers = tiers; if (!pick) lastRec = null; const out = [];
-    try { for (let i = 0; i < runs; i++) { if (!pick) lastRec = null; if (G.bank <= 0) G.bank = 1; if (!startRun(false)) break; G.auto = true; let k = 0, t = 0, maxN = 0; const sp0 = G.spill, ch0 = G.charge, ms0 = performance.now();
+    try { for (let i = 0; i < runs; i++) { if (!pick) lastRec = null; if (G.bank <= 0) G.bank = 1; if (!startRun(false)) break; G.auto = true; let k = 0, t = 0, maxN = 0; const ms0 = performance.now();
       for (; k < 30 * 60 * 60 * (MG._simHours || 1) && !R.dead; k++) { const r = rampMul(); step(DT); t += DT / r; if (k % 30 === 0) autoplay(); if (R.foes.length > maxN) maxN = R.foes.length; }
       if (!R.dead) { R.dead = true; endRun(); } out.push({ wave: R.wave, head: R.head || 0, picked: !!R.picked, best0: R.best0, spill: R.earned, simS: k * DT, realS: t, charge: G.charge, cpuMs: performance.now() - ms0, maxN, kills: R.kills, leak: R.leak || 0 }); } }
     finally { S.mg = JSON.parse(keep); bind(); lastRec = lr; T.tiers = tw; }
@@ -10047,15 +9967,12 @@ document.addEventListener("visibilitychange", () => {
 // research, split evenly; 25% of its value is XP shared inside each bot. A ladder of Layer Bosses heal once below 66%; a boost
 // drops every 20% of a boss (every 5% of the final one); a loss turns half the run's boosts into Base Boost Points. Attempts are 3 game hours, +9 at the final
 // boss ("get back to work, your shift"). Numbers from the Final Dig tuner (Dec 11).
-const FDC = { ladder: 20, hp1: 2e4, hpLast: 3e10, finalHp: 3e12, attemptH: 3, finalBonusH: 9, healAt: 0.66, healStep: 0.01, gate1: 200, gateFinal: 250000,
+const FDC = { ladder: 20, hp1: 2e4, hpLast: 3e10, finalHp: 3e12, attemptH: 3, finalBonusH: 9, healAt: 0.66, healStep: 0.01, 
   dropPct: 0.2, dropFinal: 0.05, keep: 0.5, boostPer: 0.01, m11: 1.5, m16: 2, mFinal: 2, creep: 0.0001, creepFrom: 400, speedPer: 0.01, chargePer: 100,
   healEvery: 180, guardMax: 25, guardPer: 0.01, trip: 4, hit1: 1.005, hitStep: 0.00002 };   // Dec 12 (James): a heal every 3 min (1% of HP, then 2%...), never resetting; each bot's trip (4 real s, as the board shows it) shrinks the next heal; Heal guard replaces Crew XP
-const fdOn = () => true;   // Dec 12 (James): the Final Dig is part of the game now, no test switch
 const fdActive = () => !!(S && S.fd && inGame);
 const FD_N = FDC.ladder + 1;
 const fdHP = (i) => i >= FDC.ladder ? FDC.finalHp : FDC.hp1 * Math.pow(FDC.hpLast / FDC.hp1, FDC.ladder > 1 ? i / (FDC.ladder - 1) : 0);
-const fdGate = (i) => FDC.gate1 * Math.pow(FDC.gateFinal / FDC.gate1, i / (FD_N - 1));   // dig speed a boss needs: below it, its healing wins
-const fdHealEvery = () => FDC.healEvery;
 // Dec 12 (James): the most the hits can take off one heal: the boss number in %, plus 1% per Heal guard level (up to 25)
 const fdCut = (i) => Math.min(0.95, (i + 1) / 100 + FDC.guardPer * Math.min(FDC.guardMax, (S.fd && S.fd.lv.guard) || 0));
 // what n attacks since the last heal have taken off it: attack k divides what's left by hit1 - hitStep*(k-1), down to 1; never past the cap
@@ -10067,9 +9984,9 @@ function fdMigrate() { const F = S && S.fd; if (!F) return; if (F.lv.xp != null)
 const fdDrop = (i) => i >= FDC.ladder ? FDC.dropFinal : FDC.dropPct;   // Dec 25 (James): the Final Layer Boss drops boosts every 5%, not every 20%, so reaching it pays
 const fdTier = (i) => i >= FDC.ladder ? FDC.mFinal : i < 10 ? 1 : i < 15 ? FDC.m11 : FDC.m16;   // points per boost: bosses 1–10 ×1, 11–15 ×1.5, 16–20 ×2
 const fdBossName = (i) => i >= FDC.ladder ? "the Final Layer Boss" : `Layer Boss ${i + 1}`;
-const fdUnlocked = () => { const O = S && S.office; return !!(fdOn() && O && O.hallFrom && O.promos >= O.hallFrom + 5); };   // a full run with all five doors open
+const fdUnlocked = () => { const O = S && S.office; return !!(O && O.hallFrom && O.promos >= O.hallFrom + 5); };   // a full run with all five doors open
 const fdCrew = () => S.tools.filter(t => t.fdBase != null);   // Dec 11: each crew member is tagged with its bot, so the main game's slots-per-base limit can't move it
-function fdRetag() {   // saves from before the tag: rebuild each bot from the roster recorded when the Final Dig began (crew the base limit moved to the shed included)
+function fdRetag() {   // saves from before the tag: rebuild each bot from the roster recorded when the Final Dig began (crew the base limit moved off their bot included)
   const F = S.fd; if (!F || S.tools.some(t => t.fdBase != null)) return;
   const pool = S.tools.filter(t => !isG(t));
   (F.roster || []).forEach((L, b) => L.forEach(type => { const t = pool.find(x => x.type === type && x.fdBase == null); if (t) { t.fdBase = b; t.base = b; t.loc = "docked"; } }));
@@ -10097,7 +10014,7 @@ function fdCrewSpend() {   // the crew spend skill points and prestige, quietly
       t.level = 1; t.xp = 0; t.points = 0; t.perkPts = 0; t.spec = {}; }
   }
 }
-function fdMakeTool(type, b) {   // a fresh 1★ crew member docked at base b (no shed, no veteran start)
+function fdMakeTool(type, b) {   // a fresh 1★ crew member docked at base b (no veteran start)
   const B = BASES[b], t = { uid: Math.random().toString(36).slice(2, 9), type, name: type.slice(0, 2).toUpperCase() + (b + 1) + "-" + (S.tools.length + 1), dir: type === "multi" ? "rtl" : "ltr", fw: 0, fh: 0,
     xp: 0, level: 1, points: 0, star: 1, carry: 0, cans: 0, sold: 0, spec: {}, removed: 0, rate: 0, win: 0, u: newU(), base: b, fdBase: b, loc: "docked", x: B.x, y: B.y };
   S.tools.push(t); return t;
@@ -10205,7 +10122,7 @@ function fdFrame(dt) { if (S && S.fd && (S.fd.lv.xp != null || S.fd.lv.guard == 
 }
 // ---- the screen ----
 let fdDrawT = 0, fdFrameMs = 0, fdFrameAt = 0;
-function fdRepair() {   // Dec 25: crew a reload moved to the shed go back to their bot, so they can spend points and gain stars again
+function fdRepair() {   // Dec 25: crew a reload moved off their bot go back to it, so they can spend points and gain stars again
   for (const t of fdCrew()) if (t.base !== t.fdBase) { t.base = t.fdBase; t.loc = "docked"; }
 }
 function fdBankIn() {   // Dec 25 (James): banked offline time can't play in the Final Dig: each game hour of it (or part of one) is a free Base Boost level, at random
@@ -10273,8 +10190,6 @@ function fdDraw(force) {
 // Dec 11 (James): the board moves. Cosmetic only: the dig itself runs at full speed underneath; this shows each bot's crew walking out,
 // digging the middle cell, and carrying it home, with the boss cell's health, heal pulses and the break when it falls.
 const FD_ABBR = { single: "S", rake: "R", multi: "MT", gleaner: "G", ssweep: "SS", srake: "SR", cross: "CR", xchg: "IC", combine: "CH" };   // Dec 12 (James): short names on the Base Bot lines
-const FD_COL = { single: "#e8c15a", ssweep: "#f2d27a", rake: "#7fd6a2", srake: "#a6e8c2", multi: "#c9a2f2", cross: "#f2b45a", xchg: "#f59f6a", combine: "#ff7a6b" };
-const FD_SIZE = { single: 0.22, rake: 0.22, cross: 0.22, ssweep: 0.3, srake: 0.3, multi: 0.32, xchg: 0.32, combine: 0.42 };
 // ---- Dec 24 (James): the Final Dig in 3D, in the same box as the 2D site. Follows the 2D / 3D view setting (the button in the box
 // header switches it). The Base Bots are mechas: a robot vacuum for a chest, a visor, and a vacuum-cleaner fist they punch the boss with.
 const fd3 = { fail: false, t: 0, last: 0, boss: -1, ticks: 0, flash: 0, fx: [], rings: [], orb: { th: 0.45, ph: 0.7, d: 60 }, key: "" };
@@ -10509,7 +10424,6 @@ document.addEventListener("click", (e) => {
   else if (k.startsWith("+")) { const [n, kind] = k.slice(1).split(":"); fdSpend(kind, n === "all" ? S.fd.pts : +n); }
 });
 document.addEventListener("click", (e) => { if (e.target && e.target.id === "creditsClose" && S && S.fd) setTimeout(() => { const cb = document.getElementById("creditsBox"); if (cb) { cb.hidden = true; altScreen(cb, false); } fdOpen(); }, 0); });   // back to the Final Dig after the credits
-document.addEventListener("change", (e) => { if (e.target && e.target.matches && e.target.matches("[data-fdsw]")) { try { localStorage.setItem("siftshift-fd", e.target.checked ? "1" : "0"); } catch (x) {} try { officeRender(); } catch (x) { try { renderOffice(); } catch (y) {} } } });
 document.addEventListener("input", (e) => {
   if (!S || !S.fd) return; const id = e.target.id || "";
   if (id.startsWith("apFdW-")) { const v = parseFloat(e.target.value); fdAP().w[id.slice(6)] = isFinite(v) && v >= 0 ? v : 0; e.target.value = fdAP().w[id.slice(6)]; }
@@ -10762,7 +10676,7 @@ const ttPick = () => 0.04 * ttBest("gauntlet") * oc().kit + 0.05 * (oc().proto.g
 const ttRule = (k) => !!(S.trial && TT_BY[S.trial.id] && TT_BY[S.trial.id].rules[k]);
 const ttTiersOpen = () => contractsSigned() < BAL.ttFirstAt ? 0 : Math.min(TT_TIERS.length, Math.floor(contractsSigned() / TT_EVERY));   // how many tiers your contracts have opened (v9: tier 1 waits for contract 12)
 const ttOpen = (t) => ttTiersOpen() >= 1;
-const TT_SOLO_BLOCK = new Set(["single", "rakeHire", "crossHire", "base", "shed", "mason"]);
+const TT_SOLO_BLOCK = new Set(["single", "rakeHire", "crossHire", "base", "mason"]);
 function ttBlocks(id) {   // shop items a trial takes away
   if (!S.trial) return false;
   if (id === "contract" || /^lab\d?$/.test(id || "") || /^annex/.test(id || "")) return true;
@@ -12913,8 +12827,7 @@ function officeToolsInit() {   // v9: save code and this run's log from the Offi
 })(typeof window !== "undefined" ? window : globalThis);
 /*REVIEW_CORE_END*/
 const SB_K = ["bases", "slots_per_base", "slots_used", "money_end", "recall_s", "max_spill_pct", "spilled", "gleaned", "max_star", "S_inst", "SS_inst", "R_inst", "SR_inst", "M_inst", "X_inst", "XI_inst", "CH_inst", "S_dig", "SS_dig", "R_dig", "S_travel", "R_level", "SR_level", "SS_idle", "G_idle"];
-const sbAdmin = () => true;   // Dec 21 (James): the Suggestion Box always records
-const sbOn = () => sbAdmin() || AP("office") === "suggest";
+const sbOn = () => true;   // Dec 21 (James): the Suggestion Box always records
 function sbRecord(row) {
   if (!S || S.trial || !row || !sbOn()) return;
   const r3 = (v) => v == null || !isFinite(v) ? null : Math.abs(v) < 1000 ? Math.round(v * 10) / 10 : +(+v).toPrecision(3);
@@ -13029,7 +12942,6 @@ function prioHTML(O) {
   return `<details class="of-more of-prio"${prioOpenUI ? " open" : ""}><summary>Autoplay priority list (${L.length})</summary><p class="note">With Office between promotions set to your priority list, Autoplay buys the highest entry it can afford, again and again, then starts the next promotion. If a room key is waiting, Autoplay waits for you to use it. A room's pieces can go on the list once it's open; add a piece twice with different “up to” tiers to come back to it later.${AP("office") === "list" ? "" : " Autoplay isn't using the list right now (Autoplay setup → Office between promotions)."}</p>${L.length ? `<ol class="pr-list">${rows}</ol>` : ""}<div class="foot-btns"><select id="prioAdd" aria-label="Piece to add">${avail}</select><button class="btn" data-act="prio-add">Add to the list</button></div></details>`;
 }
 function sbHTML(O) {
-  if (!(sbAdmin() || AP("office") === "suggest")) return "";
   if (S && S.fd) return `<details class="of-more of-sb"><summary>Suggestion Box (admin)</summary><p class="note">The Final Dig is under way, so there are no more promotions to plan for. The Suggestion Box is closed for the rest of the run.</p></details>`;   // Dec 25 (James): no "nothing targets this" once nothing can be bought
   const sg = O.sug && O.sug.promo === O.promos ? O.sug : null, nm = (k) => PIECE_BY[k] ? PIECE_BY[k].name : ROOM_BY[k] ? ROOM_BY[k].name : k;
   if (!sg || sg.err) return `<details class="of-more of-sb"${sbOpenUI ? " open" : ""}><summary>Suggestion Box (admin)</summary><p class="note">${sg && sg.err ? "The review failed: " + escHtml(sg.err) : "No review for this promotion. The Suggestion Box records each promotion and reviews it at the end; this one started before it was recording."}</p></details>`;
@@ -13048,7 +12960,6 @@ function sbHTML(O) {
 // table by its headings; a table that fills its box keeps filling it (shares of the width), others keep their pixel widths.
 // They widen again only if a number no longer fits.
 const TBL_W = new Map();
-window.steadyOff = false;   // Dec 21 (James): steady table columns always on
 function steadyOne(t) {
   if (!t.isConnected || !t.offsetParent || t.dataset.fx) return;
   const row = t.tHead && t.tHead.rows[0] ? t.tHead.rows[0] : t.rows[0]; if (!row || row.cells.length < 2) return;
@@ -13079,7 +12990,7 @@ function steadyRows(t, m) {   // Dec 6: rows keep the tallest height they've nee
   rows.forEach((R, r) => { if (!R.style.height) return; const want = m.h[keys[r]], y = R.getBoundingClientRect().height; if (y > want + 0.5) R.style.height = Math.max(0, 2 * want - y) + "px"; });
 }
 function unsteady(t) { delete t.dataset.fx; t.style.tableLayout = ""; t.style.width = ""; const row = t.rows[0]; if (row) for (const c of row.cells) c.style.width = ""; for (const R of t.rows) R.style.height = ""; }
-function steadyTables() { if (window.steadyOff) return;   // every so often: a fixed table whose numbers no longer fit is measured again (it only ever widens)
+function steadyTables() {   // every so often: a fixed table whose numbers no longer fit is measured again (it only ever widens)
   for (const t of document.querySelectorAll("table")) {
     if (!t.offsetParent) continue;
     if (!t.dataset.fx) { steadyOne(t); continue; }
@@ -13090,7 +13001,6 @@ function steadyTables() { if (window.steadyOff) return;   // every so often: a f
 }
 try {
   new MutationObserver((list) => {   // a table that was just drawn gets its columns before the screen shows it
-    if (window.steadyOff) return;
     const seen = new Set();
     for (const mu of list) for (const n of mu.addedNodes) { if (n.nodeType !== 1) continue; if (n.tagName === "TABLE") seen.add(n); else if (n.closest && n.closest("table")) seen.add(n.closest("table")); else if (n.querySelectorAll) for (const t of n.querySelectorAll("table")) seen.add(t); }
     for (const t of seen) { try { if (t.dataset.fx) steadyRows(t); else steadyOne(t); } catch (e) {} }
@@ -13257,16 +13167,16 @@ function hallFloorHTML(O) {
   const here = deskFloor(O) === 5;
   const sel = O.sel || "";
   const doors = HALL.map(h => { const t = doorTier(h.id), d = DOORS[h.id], on = t > 0, isSel = sel === "hall:" + h.id;
-    return `<button type="button" class="of-room hall${on ? " open" : " shut"}${isSel ? " sel" : ""}" data-hall="${h.id}" aria-pressed="${isSel}"><b>${h.name}</b>${on ? `<span class="of-f">tier ${t}/${d.tiers}</span>` : `<span class="of-sign">${!doorsOn() ? "SEALED" : !O.hallFrom && keysLeft(O) > 0 ? "USE YOUR KEYS" : "PROMOTION " + hallOpensAt(h.id, O)}</span>`}</button>`; }).join("");
+    return `<button type="button" class="of-room hall${on ? " open" : " shut"}${isSel ? " sel" : ""}" data-hall="${h.id}" aria-pressed="${isSel}"><b>${h.name}</b>${on ? `<span class="of-f">tier ${t}/${d.tiers}</span>` : `<span class="of-sign">${!O.hallFrom && keysLeft(O) > 0 ? "USE YOUR KEYS" : "PROMOTION " + hallOpensAt(h.id, O)}</span>`}</button>`; }).join("");
   const co = `<button type="button" class="of-room hall shut${sel === "hall:corner" ? " sel" : ""}" data-hall="corner" aria-pressed="${sel === "hall:corner"}"><b>Corner Office</b><span class="of-sign">${fdUnlocked() ? "OPEN" : "SEALED"}</span></button>`;
   return `<div class="of-floor of-hall"><div class="of-tag${here ? " here" : ""}" title="Floor 5, the hallway${here ? ": your desk is on this floor" : ""}">5${here ? "<small>desk</small>" : ""}</div>${doors}${co}</div>`;
 }
 function hallSideHTML(k) {
-  if (k === "corner") return `<h3>Corner Office <small>Floor 5, the end of the hallway</small></h3>${S.fd ? `<p>The Final Dig is under way: ${S.fd.state === "won" ? "won" : `attempt ${S.fd.att}${S.fd.state === "dig" ? "" : " done"}`}.</p><p><button class="btn" type="button" data-fd="back">Back to the Final Dig</button></p>` : fdUnlocked() ? `<p>The door is open. Somewhere under this site is whatever Corporate buried: three trillion layers down, because they could.</p><p><button class="btn" type="button" data-fd="open">Open the Corner Office: start the Final Dig</button></p><p class="note">Going in resets everything but the Office: contract strength, research, achievements and crew stars. Your banked promotion points come with you as Base Boost Points (1 for every ${FDC.chargePer}, rounded up). Keep a save code from before.</p>` : `<p class="note">Sealed. Whatever Corporate buried is behind this door, and it won't open until the hallway is complete${fdOn() ? `, and a full promotion has been played with all five doors open` : ""}.</p>`}${(() => { const O = officeS(), full = doorTier("turbo") >= DOORS.turbo.tiers; return full ? `<p><b>Final Dig charge:</b> ${fmt(Math.floor(O.pts || 0))} promotion points banked. Every point you hold goes into the Final Dig when this door opens.</p>` : `<p class="note">Once every door is open, the promotion points you bank are kept here as the Final Dig charge.</p>`; })()}`;
+  if (k === "corner") return `<h3>Corner Office <small>Floor 5, the end of the hallway</small></h3>${S.fd ? `<p>The Final Dig is under way: ${S.fd.state === "won" ? "won" : `attempt ${S.fd.att}${S.fd.state === "dig" ? "" : " done"}`}.</p><p><button class="btn" type="button" data-fd="back">Back to the Final Dig</button></p>` : fdUnlocked() ? `<p>The door is open. Somewhere under this site is whatever Corporate buried: three trillion layers down, because they could.</p><p><button class="btn" type="button" data-fd="open">Open the Corner Office: start the Final Dig</button></p><p class="note">Going in resets everything but the Office: contract strength, research, achievements and crew stars. Your banked promotion points come with you as Base Boost Points (1 for every ${FDC.chargePer}, rounded up). Keep a save code from before.</p>` : `<p class="note">Sealed. Whatever Corporate buried is behind this door, and it won't open until the hallway is complete, and a full promotion has been played with all five doors open.</p>`}${(() => { const O = officeS(), full = doorTier("turbo") >= DOORS.turbo.tiers; return full ? `<p><b>Final Dig charge:</b> ${fmt(Math.floor(O.pts || 0))} promotion points banked. Every point you hold goes into the Final Dig when this door opens.</p>` : `<p class="note">Once every door is open, the promotion points you bank are kept here as the Final Dig charge.</p>`; })()}`;
   const h = HALL.find(x => x.id === k), d = DOORS[k], t = doorTier(k), n = hallNow(k);
   return `<h3>${h.name} <small>Floor 5, the hallway · door ${HALL.indexOf(h) + 1}</small></h3><p class="note">${h.about}</p>
     <div class="of-piece${t ? " has" : ""}"><div class="of-ph"><b>${t ? "Tier " + t + " of " + d.tiers : "Not open"}</b><span class="of-pips">${Array.from({ length: d.tiers }, (_, i) => `<i class="${i < t ? "on" : ""}"></i>`).join("")}</span></div>
-    <div class="of-fx">${t ? n.now : doorsOn() ? (() => { const O = officeS(); return `${!O.hallFrom && keysLeft(O) > 0 ? "The hallway opens at the first promotion from 16 on with every room key used: you still have a key to use. " : ""}Opens at promotion ${hallOpensAt(k, O)} and gains a tier each promotion after. No points needed: the doors open on their own.`; })() : ""}</div>${n.next ? `<div class="sub">${n.next}</div>` : ""}</div>`;
+    <div class="of-fx">${t ? n.now : (() => { const O = officeS(); return `${!O.hallFrom && keysLeft(O) > 0 ? "The hallway opens at the first promotion from 16 on with every room key used: you still have a key to use. " : ""}Opens at promotion ${hallOpensAt(k, O)} and gains a tier each promotion after. No points needed: the doors open on their own.`; })()}</div>${n.next ? `<div class="sub">${n.next}</div>` : ""}</div>`;
 }
 function renderOffice() {
   const box = document.getElementById("officeBody"); if (!box) return;
@@ -13408,7 +13318,7 @@ const LOG2_FLAT = { dust_mult: "k.dust", slots_per_base: "crew.per", max_star: "
   spd: "sp.set", spd0: "sp.base", rate: "sp.rate", autoplay: "sp.ap", money_end: "money", train: "up.train", mentor: "up.mentor",
   xp_mult: "up.xp", sale: "up.sale", canCap: "up.canCap", cans: "up.cans", sSpeed: "up.sSpeed", mSpeed: "up.mSpeed", travel: "up.travel",
   synS: "up.synS", synR: "up.synR", spilled: "spill.out", gleaned: "spill.in", max_spill_pct: "spill.max", idleWhy: "why",
-  bases: "crew.bases", shed: "crew.shed", slots_used: "crew.slots", crew: "crew.n", avg_lv: "crew.lv", multi_sizes: "crew.M.sizes",
+  bases: "crew.bases", slots_used: "crew.slots", crew: "crew.n", avg_lv: "crew.lv", multi_sizes: "crew.M.sizes",
   buys: "buys", spend: "spend", dug: "dug", view: "view", bank: "sp.bank", d3: "sp.d3", fms: "pf.frame", gms: "pf.game", dms: "pf.draw", frames: "pf.n" };
 const LOG2_CREW = /^(S|R|M|SS|SR|X|XI|CH|G)_(\w+)$/, LOG2_HEAD = ["at", "e", "r", "c", "m", "g", "tr", "old"];
 const log2Empty = (v) => v === 0 || v === "" || v == null || (typeof v === "object" && !Array.isArray(v) && !Object.keys(v).length) || (Array.isArray(v) && !v.length);
