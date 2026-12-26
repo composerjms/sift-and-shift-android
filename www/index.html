@@ -726,7 +726,7 @@ body.phone #officeBtn { max-width: 120px; overflow: hidden; text-overflow: ellip
 body.phone #autoBtn { flex: none; }
 body.phone .wrap { height: 100dvh; max-width: none; display: flex; flex-direction: column; gap: 8px; padding: calc(8px + env(safe-area-inset-top, 0px)) 10px 0; box-sizing: border-box; overflow: hidden; }
 body.phone header.top { gap: 8px; flex: none; }
-body.phone .brand, body.phone #offBankChip, body.phone #speedSeg, body.phone #pctBtn, body.phone #crewVisBtn, body.phone #autoSetBtn, body.phone #musicBtn, body.phone #ttBtn, body.phone #mgBtn, body.phone .dps { display: none !important; }
+body.phone .brand, body.phone #offBankChip, body.phone #attnChip, body.phone #speedSeg, body.phone #pctBtn, body.phone #crewVisBtn, body.phone #autoSetBtn, body.phone #musicBtn, body.phone #ttBtn, body.phone #mgBtn, body.phone .dps { display: none !important; }
 body.phone .controls { flex-wrap: nowrap; gap: 6px; width: 100%; }
 body.phone .controls .btn { min-height: 40px; padding: 0 10px; white-space: nowrap; }
 body.phone #menuBtn { margin-left: auto; }
@@ -1074,6 +1074,8 @@ table.kvt td.n { text-align: left; }
 .of-start .btn { margin-left: auto; border-color: var(--gold); color: var(--gold); font-weight: 600; }
 #officeBtn.glow { border-color: var(--gold); color: var(--gold); }
 .offask { position: fixed; left: 50%; top: 18%; transform: translateX(-50%); z-index: 60; width: min(460px, calc(100% - 32px)); display: grid; gap: 8px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--gold); border-radius: 10px; box-shadow: 0 10px 40px rgba(0,0,0,.5); font-size: 13px; }
+#attnChip { align-self: center; margin-left: 6px; padding: 2px 8px; border: 1px solid #5fd16b; border-radius: 999px; color: #5fd16b; font-family: var(--f-mono); font-size: 0.75rem; white-space: nowrap; }
+#attnChip.away { border-color: var(--muted); color: var(--muted); }
 #offBankChip { align-self: center; margin-left: 6px; padding: 2px 8px; border: 1px solid var(--gold); border-radius: 999px; color: var(--gold); font-family: var(--f-mono); font-size: 0.75rem; white-space: nowrap; }
 .st-sub { margin-bottom: 10px; }
 .st-sub button[aria-selected="true"] { background: var(--accent, #3a6); color: #08130b; }
@@ -1111,7 +1113,7 @@ table.kvt td.n { text-align: left; }
       <span class="sub" id="subLine">The Moon · map n is n² layers deep</span>
     </div>
     <div class="controls">
-      <select id="phSpeed" class="ph-only ph-speed" aria-label="Game speed"></select><div class="seg" id="speedSeg" role="group" aria-label="Game speed"></div><span class="chip" id="offBankChip" hidden title="Game time banked while you were away. It plays out on top of your speed until it's used up; pausing pauses it too."></span>
+      <select id="phSpeed" class="ph-only ph-speed" aria-label="Game speed"></select><div class="seg" id="speedSeg" role="group" aria-label="Game speed"></div><span class="chip" id="offBankChip" hidden title="Game time banked while you were away. It plays out on top of your speed until it's used up; pausing pauses it too."></span><span class="chip" id="attnChip" hidden title="Check in and out (Admin, with Play at a person's pace): whether the simulated player is at the game or away, and how long until that changes. Counted in game time at 1×, so it runs faster at higher speeds. Gone once Steve has handed every job over."></span>
       <button class="btn" id="pauseBtn" title="Space bar pauses and resumes too">Pause</button>
       <button class="btn" id="pctBtn" aria-pressed="false">Show %</button><button class="btn" id="crewVisBtn" aria-pressed="false" title="Hide the crew and just watch the board change">Hide crew</button>
       <button class="btn" id="autoBtn" aria-pressed="false" title="Autoplay plays for you at Auto speed: as fast as this computer comfortably runs. Off: you play by hand at 1×.">Autoplay off</button>
@@ -5448,6 +5450,7 @@ function statTables(hud) {   // hud: the full-screen view, which shows the contr
   const srow = (k, v, note) => `<tr class="kvh"><th colspan="2" scope="rowgroup">${k}</th></tr><tr class="kvd"><td class="n" title="${String(v || "").replace(/<[^>]*>/g, "").replace(/"/g, "&quot;")}">${v}</td><td class="sub" title="${String(note || "").replace(/<[^>]*>/g, "").replace(/"/g, "&quot;")}">${note || ""}</td></tr>`;   // Dec 6 (James): a heading line, then value and note, every row the same height
   const gameRows = ((row) => `<table class="st kvt kvs no-steady"><colgroup><col style="width:9.5em"><col></colgroup>` + (
     row("Game speed", `×${gameRate().toFixed(2)}`, `${speed}× button × ${achSpeed().toFixed(2)} · ${achCount()} achievements (${achEverN()} ever)`) +
+    (attnState() ? row("Check in and out", attnState().text, `left in this part · ${attnCfg().on} min playing, ${attnCfg().off} away, counted at 1×`) : "") +
     row("Next auto purchase", nextBuyText()[0], nextBuyText()[1]) +
     (!hud && contractStatus() ? row("Contract", "", escHtml(contractStatus().text)) : "") +
     row("Crew efficiency", `×${statMult().toFixed(2)}`, `×${BAL.contractStat} per contract signed (speed, travel, tanks)`) +
@@ -9205,7 +9208,7 @@ function phUpdate() {
   { const cur = map0on ? "off" : (V3.on ? "3d" : "2d"); document.querySelectorAll("#phView button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === cur))); }
   try { document.getElementById("phSite").textContent = `${capFirst(siteName(S.contract.n))} · ${W}×${H}`; } catch (e) {}
   const chip = document.getElementById("cChip"), ct = document.getElementById("cChipText"), mg = document.getElementById("mgBtn"), bank = document.getElementById("mgBank");
-  const bits = [], ob = document.getElementById("offBankChip"); if (ob && !ob.hidden && ob.textContent) bits.push(ob.textContent);
+  const bits = [], ob = document.getElementById("offBankChip"), ac = document.getElementById("attnChip"); if (ob && !ob.hidden && ob.textContent) bits.push(ob.textContent); if (ac && !ac.hidden && ac.textContent) bits.push(ac.textContent);
   if (chip && !chip.hidden && ct.textContent) bits.push(ct.textContent);
   if (mg && !mg.hidden && bank && bank.textContent) bits.push("Break room " + bank.textContent);
   document.getElementById("phMapInfo").textContent = bits.join(" · ");
@@ -13137,6 +13140,17 @@ function offBankTick() {   // the speed bar's readout of banked time
   const b = (S && S.offBank) || 0; el.hidden = !(b > 1);
   if (!(b > 1) || !inGame) { const a = document.getElementById("offAsk"); if (a) a.hidden = true; }
   if (b > 1) el.textContent = `Offline ${fmtHMS(b)} · +${BAL.offlineSpeed - 1}×`;
+  attnTick();
+}
+function attnTick() {   // Dec 25 (James): the check-in-and-out cycle, as a chip: "I'm playing 15:43" / "I'm away 3:20" (time left in this part)
+  const el = document.getElementById("attnChip"); if (!el) return;
+  const st = attnState(); el.hidden = !st; if (!st) return;
+  if (el.textContent !== st.text) el.textContent = st.text; el.classList.toggle("away", st.away);
+}
+function attnState() {   // null once there's nothing to show (switch off, everything handed over, the Office between runs, the Final Dig)
+  const a = attnCfg(); if (!(a && a.off && inGame && S && !S.fd && !(S.office && S.office.between) && handPacing() && !AUTO_SCHED.every(([k]) => automatedNow(k)))) return null;
+  const cyc = (a.on + a.off) * 60, pos = attnT % cyc, away = pos >= a.on * 60, left = away ? cyc - pos : a.on * 60 - pos;
+  return { away, left, text: `${away ? "I'm away" : "I'm playing"} ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, "0")}` };
 }
 // ---- the screen ----
 // Dec 10 (James): the hallway, the top floor: the five doors, then the Corner Office, opening left to right. The doors are free (plot) and
