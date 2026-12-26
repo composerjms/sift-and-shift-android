@@ -1947,7 +1947,7 @@ function automatedNow(cat) { try { const p = (S.office && S.office.promos) || 0,
   return AUTO_SCHED.some(([k, fp, fc]) => k === cat && (fp === "n" ? (lifeClicks()[k] || 0) >= fc : (p > fp || (p === fp && c >= (fc || 0))))); } catch (e) { return false; } }
 function CLICK(cat, n = 1) { try { if (!S) return; const auto = automatedNow(cat); try { const L = lifeClicks(); L[cat] = (L[cat] || 0) + n; } catch (e) {} const c = auto ? (S.clicksAuto || (S.clicksAuto = {})) : (S.clicks || (S.clicks = {})); c[cat] = (c[cat] || 0) + n; if (!auto) handBook(cat); } catch (e) {} }
 // Dec 15 (James): "Play at a person's pace" (admin testing switch). Autoplay's clicks that the schedule hasn't automated yet go through
-// one hand, like a player with one mouse: 3–4 s of real time (at 1×) after a click of the same kind as the one before, 5–6 s after a
+// one hand, like a player with one mouse: 3–4 real seconds (whatever the game speed) after a click of the same kind as the one before, 5–6 s after a
 // switch to another kind. Kinds that are waiting take turns (whoever has waited longest goes next); automated kinds act at once.
 // The Office between promotions and the Final Dig aren't paced. Layout moves and closing a summary aren't held back, but they still keep the hand busy.
 const paceOn = () => admGet("pace") === "1";
@@ -1969,16 +1969,16 @@ function HAND(kind) {   // may autoplay make this click now?
   if (autoplay && !userAct && !autoOK(kind)) return false;
   if (!handPacing() || automatedNow(kind)) return true;
   if (attnAway()) return false;   // the player has stepped away
-  if (handAt > S.gameTime + 600) handAt = S.gameTime;   // a loaded save or a new game
+  const nowR = performance.now(); if (handAt > nowR + 60000) handAt = nowR;   // Dec 25 (James): real time, like a player (it was game time at 1×)
   const w = handWant[kind] || (handWant[kind] = { since: handTick, ask: handTick }); w.ask = handTick;
-  if (S.gameTime < handAt) return false;
+  if (nowR < handAt) return false;
   for (const k in handWant) { const o = handWant[k]; if (k !== kind && o.ask >= handTick - 1 && o.since < w.since) return false; }
   delete handWant[kind]; return true;
 }
 function handBook(kind) {   // a paced click just happened: the hand is busy for a moment
   if (!handPacing()) return;
   const real = kind === handKind ? 3 + Math.random() : 5 + Math.random();
-  handAt = Math.max(handAt, S.gameTime) + real * Math.max(1, achSpeed()); handKind = kind;
+  handAt = Math.max(handAt, performance.now()) + real * 1000; handKind = kind;   // Dec 25 (James): real seconds, whatever the game speed
 }
 // Dec 19 (James): habit counters, for suggesting each automation box's settings from how it was played (shadow autoplay, prototyped
 // after the casual run). Only choices made before that kind is automated count, whoever made them (the player, or the paced autoplay
