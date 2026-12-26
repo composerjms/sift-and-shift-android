@@ -13305,7 +13305,7 @@ const two = (x) => String(x).padStart(2, "0");
 const logDay = (d = new Date()) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
 const supName = () => ((S && S.sup) || "").trim() || "Supervisor";
 const supSlug = () => supName().replace(/[^A-Za-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 24) || "Supervisor";
-const logPromo = () => (S && S.office && S.office.promos) || 0;
+const logPromo = () => S && S.fd ? 99 : (S && S.office && S.office.promos) || 0;   // Dec 25 (James): the Final Dig logs as promotion 99, apart from the real ones
 // Nov 19: one file per slot, supervisor, promotion and day (slot1-James-p6-2026-11-19.log)
 const logFile = (slot = curSlot, day = logDay()) => `slot${slot}-${supSlug()}-p${logPromo()}-${day}.log`;
 // Dec 23 (James): log v2. The map line is grouped instead of ~110 flat fields: t (times), sp (speed), b (board), k (contract),
@@ -13351,7 +13351,7 @@ function logEv(e, o) {
   if (S.trial) base.tr = S.trial.id;
   if (key !== logHeadKey) {   // the first line this session writes to this file (or for this run): where things stand
     logHeadKey = key;
-    logBuf.push([name, JSON.stringify(Object.assign({}, base, { e: "day", v: LOG_V, lv: LOG_LV, slot: curSlot, sup: supName(), promo: (S.office && S.office.promos) || 0, from: S.branchOf || undefined, best: Math.max((S.office && S.office.best) || 0, S.trial ? 0 : (S.contract ? S.contract.n : 0)), autoplay: !!autoplay, canFirst: !!(S.auto && S.auto.canFirst), play: Math.round(S.playTime || 0) }))]);
+    logBuf.push([name, JSON.stringify(Object.assign({}, base, { e: "day", v: LOG_V, lv: LOG_LV, slot: curSlot, sup: supName(), promo: logPromo(), from: S.branchOf || undefined, best: Math.max((S.office && S.office.best) || 0, S.trial ? 0 : (S.contract ? S.contract.n : 0)), autoplay: !!autoplay, canFirst: !!(S.auto && S.auto.canFirst), play: Math.round(S.playTime || 0) }))]);
   }
   const ev = Object.assign(base, o || {});
   logBuf.push([name, JSON.stringify(e === "map" ? logMap2(ev) : ev)]);
