@@ -12018,46 +12018,23 @@ function showTitle(mode = "main", slot = 0) {
   }
   if (mode === "auto") {   // Dec 22 (James): one choice for everyone (admin mode is switched on later, inside the save); each automation box opens with its own settings as it unlocks
     const pick = autoDefaults(); let lastSup = ""; try { lastSup = localStorage.getItem("siftshift-sup") || ""; } catch (e) {} newSup = lastSup;
+    let old = null; try { const o = store.read(slot); if (o && o.state && o.state.auto) old = JSON.parse(JSON.stringify(o.state)); } catch (e) {}   // Dec 26 (James): the game this replaces, for "keep its settings"
+    if (old && old.sup) newSup = old.sup;
     body.innerHTML = `<h2>Slot ${slot}: a new game</h2>
       <label class="t-sup">Supervisor name <input id="tSup" maxlength="24" placeholder="Supervisor" value="${escHtml(newSup)}"> <span class="note">Plane Estates puts it on your log files.</span></label>
-      <label class="t-sup"><input type="checkbox" id="tAutoWhen" checked> Activate autoplay when possible</label>
+      <label class="t-sup"><input type="checkbox" id="tAutoWhen"${!old || (old.autoplayOn ?? true) ? " checked" : ""}> Activate autoplay when possible</label>
+      ${old ? `<label class="t-sup"><input type="checkbox" id="tKeep" checked> Keep the settings from the game in this slot</label><p class="note">Every autoplay setting and your Personal plan, crew targets, the 2D or 3D view, the Break room's speed and autoplay${old.office && old.office.admOn ? ", and Admin with its testing switches" : ""}. Untick to start from the defaults.</p>` : ""}
       <p class="note">You start out doing everything yourself. As you go, Steve hands parts of the job over to the site's AI, one at a time, and each one asks how you'd like it run. With this ticked, each part runs itself the moment it's handed over; you can switch autoplay on or off any time.</p>
       <div class="foot-btns"><button class="btn" id="tStartP">Start</button><button class="btn" id="tBack">Back</button></div>`;
     body.querySelector("#tBack").onclick = () => showTitle("new");
     body.querySelector("#tSup").oninput = (e) => { newSup = e.target.value; };
-    body.querySelector("#tStartP").onclick = () => titleStart(slot, body.querySelector("#tAutoWhen").checked, pick);
+    body.querySelector("#tStartP").onclick = () => {
+      const keep = old && body.querySelector("#tKeep") && body.querySelector("#tKeep").checked, auto = body.querySelector("#tAutoWhen").checked;
+      if (!keep) return titleStart(slot, auto, pick);
+      const O = old.office || {};
+      titleStart(slot, auto, old.auto, { target: old.target, view: old.view, mg: old.mg, admOn: !!O.admOn, adm: O.adm ? JSON.parse(JSON.stringify(O.adm)) : null });
+    };
     return;
-  }
-  if (mode === "auto") {   // new game: play it yourself, or let autoplay run it (with its settings)
-    const pick = autoDefaults();
-    let oldSet = null; try { const o = store.read(slot); if (o && o.state && o.state.auto) { oldSet = JSON.parse(JSON.stringify(o.state)); oldSet.wasAuto = o.state.autoplayOn ?? (o.meta && o.meta.autoplay) ?? true; } } catch (e) {}
-    let lastSup = ""; try { lastSup = localStorage.getItem("siftshift-sup") || ""; } catch (e) {}
-    newSup = (oldSet && oldSet.sup) || lastSup;
-    body.innerHTML = `<h2>Slot ${slot}: how do you want to play?</h2>
-      <label class="t-sup">Supervisor name <input id="tSup" maxlength="24" placeholder="Supervisor" value="${escHtml(newSup)}"> <span class="note">Plane Estates puts it on your log files.</span></label>
-      <div class="t-main"><button class="btn" id="tSelf">Play it myself</button><button class="btn" id="tAutoOn">Use autoplay</button>${oldSet ? `<button class="btn" id="tSame" title="Autoplay on or off, every autoplay setting, your Personal plan, crew targets, the view, and the Break room's speed, autoplay and loadout">Use the same settings as this game</button>` : ""}</div>
-      <div class="t-auto" id="tAutoSet" hidden>
-        <p class="note">Autoplay buys upgrades, hires crew, spends level points and signs contracts for you. These defaults play like a sensible person; you can change them any time under Autoplay setup.</p>
-        ${Object.entries(AUTO_OPTS).map(([k, o]) => `<label>${o.label}<select data-ap="${k}">${o.opts.map(([v, txt]) => `<option value="${v}">${txt}</option>`).join("")}</select><span class="info">${o.info}</span></label>`).join("")}
-        <label>Personal settings<select id="tPreset"><option value="">Built-in defaults (every weight 5)</option>${PRESETS.map((x, k) => x ? `<option value="${k}">Set ${k + 1}: ${escHtml(x.name)}</option>` : "").join("")}</select><span class="info">${PRESETS.some(Boolean) ? "Start Personal autoplay from one of your saved sets (Autoplay setup → Personal autoplay → Your defaults). Used when Autoplay style is Personal; you can change it any time." : "No saved sets yet: save some under Autoplay setup → Personal autoplay → Your defaults, and they'll show up here."}</span></label>
-        <div class="foot-btns"><button class="btn" id="tStartAuto">Start with autoplay</button></div>
-      </div>
-      <div class="foot-btns"><button class="btn" id="tBack">Back</button></div>`;
-    body.querySelector("#tBack").onclick = () => showTitle("new");
-    body.querySelector("#tSup").oninput = (e) => { newSup = e.target.value; };
-    body.querySelector("#tSelf").onclick = () => titleStart(slot, false, pick);
-    const same = body.querySelector("#tSame");
-    if (same) same.onclick = () => {   // v7: a fresh run with the overwritten game's settings (handy for testing)
-      const o = oldSet;
-      titleStart(slot, !!o.wasAuto, o.auto, { target: o.target, view: o.view, mg: o.mg });
-    };
-    body.querySelector("#tAutoOn").onclick = () => { body.querySelector("#tAutoSet").hidden = false; body.querySelector("#tAutoOn").disabled = true; };
-    body.querySelectorAll("[data-ap]").forEach(sel => { sel.value = pick[sel.dataset.ap]; sel.onchange = () => { pick[sel.dataset.ap] = sel.value; }; });
-    body.querySelector("#tStartAuto").onclick = () => {
-      const k = body.querySelector("#tPreset").value;
-      if (k !== "" && PRESETS[+k]) pick.personal = clonePersonal(PRESETS[+k].P); else delete pick.personal;
-      titleStart(slot, true, pick);
-    };
   }
 }
 /* V11.1 (Dec 2): a new game started after another game has been played this session goes through a fresh page load first, so
@@ -12071,11 +12048,12 @@ function titleStart(slot, auto, settings, same) {
   newGameNow(slot, auto, settings, same);
 }
 function newGameNow(slot, auto, settings, same) {
-  startNew(slot, auto, settings);
+  startNew(slot, auto, settings, same);
   if (!same) return;
   if (same.target) S.target = same.target;
   if (same.view) { S.view = same.view; setView3D(same.view !== "2d"); }
   if (same.mg) { const G = MG.state(); for (const k of ["speed", "auto"]) if (same.mg[k] !== undefined) G[k] = same.mg[k]; }   // Nov 16: the loadout no longer carries over, so autoplay fills a fresh one as attachments unlock
+  try { admApply(); applyApSpeed(true); syncAutoBtn(); } catch (e) {}
   save(); toast("New game started with the same settings as the one it replaced.");
 }
 // 2D or 3D board. The choice is saved with the game; new games start in 3D.
@@ -12140,9 +12118,10 @@ function resetRuntime() {
   cellKey.fill(""); rateAcc = 0; rateWin = 0; totalRate = 0; paceSecs = 0; mapMaxSpill = 0;
 }
 let newSup = "";
-function startNew(slot, auto, settings) {
+function startNew(slot, auto, settings, same) {
   curSlot = slot; inGame = true; try { themeApply(); } catch (e) {}
   S = newState(); S.auto = Object.assign(autoDefaults(), settings); S.autoplayOn = auto; S.ach = achNew(); S.runId = newRid(); S.logMoved = 1;
+  if (same && same.admOn) { const O = officeS(); O.admOn = true; if (same.adm) O.adm = same.adm; }   // Dec 26 (James): Admin and its testing switches carry over too, before the first run starts (so a first-contract cap counts)
   S.sup = String(newSup || "").trim().slice(0, 24); try { if (S.sup) localStorage.setItem("siftshift-sup", S.sup); } catch (e) {}
   resetRuntime(); freshRun(); report("start");
   autoplay = auto; syncAutoBtn(); logEv("new", { autoplay: !!auto });
