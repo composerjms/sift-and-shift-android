@@ -255,6 +255,7 @@ body.watching.still .watch-exit { opacity: 0; pointer-events: none; }
 .why-card { max-width: min(520px, 92vw); } .abx-card { max-width: min(620px, 94vw); } .abx-steve { font-family: var(--mono, monospace); color: var(--accent, #9fd3ff); } .abx-row { display: grid; gap: 4px; margin: 10px 0; } .abx-set { margin: 8px 0; } .why-card h3 { margin: 0 0 8px; } .why-card p { margin: 0 0 12px; line-height: 1.45; }
 .sugdef { font-size: 0.8em; color: var(--gold, #e8c15a); opacity: 0.85; margin-left: 6px; white-space: nowrap; }
 #gHead [data-tk] { cursor: default; }
+.csum > *, .abx-row > * { min-width: 0; } .csum select { max-width: 100%; } .abx-row select { width: 100%; text-overflow: ellipsis; }   /* Dec 26 (James): a long option no longer widens the card past the screen */
 .csum-wrap { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; background: rgba(6, 8, 10, 0.72); padding: 16px; }
 .csum { width: min(760px, 100%); max-height: calc(100vh / var(--z, 1) - 32px); overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--gold); border-radius: 10px; padding: 18px 20px; display: grid; gap: 14px; }
 .csum h2 { margin: 0; font-family: var(--f-display); letter-spacing: 0.05em; text-transform: uppercase; font-size: 1.2rem; }
