@@ -5070,7 +5070,7 @@ function runAutoplay0() {
     if (pm && pm !== "manual" && otOk && promoReady() && !mgOpen) {
       if (summaryOpen) closeContractSummary(); promote(); return; } }   // v8: autoplay takes the promotion (testing)
   if (!S.trial && AP("mg") === "auto" && S.mg && S.mg.unlocked && S.mg.bank >= mgAtN() && !mgOpen && HAND("breaks")) mgAutoBreak();
-  if (!S.trial && (AP("mg") === "seen" || AP("mg") === "batch") && S.mg && S.mg.unlocked && S.mg.bank >= mgAtN() && !mgOpen && HAND("breaks")) { const was = watching; if (was && typeof window.setWatch === "function") window.setWatch(false); MG.watchBreak(was, pdPerBreak() > 0); }
+  if (!S.trial && (AP("mg") === "seen" || AP("mg") === "batch") && S.mg && S.mg.unlocked && S.mg.bank >= mgAtN() && !mgOpen && HAND("breaks")) { const was = watching; if (was && typeof window.setWatch === "function") window.setWatch(false, true); MG.watchBreak(was, pdPerBreak() > 0); }
   // research: re-pair towers and tracks every few game seconds, as towers' cells run dry
   if (resAuto() && anyLab() && S.gameTime - (S.resPairAt || 0) > 3) { S.resPairAt = S.gameTime; resAutoFocus(); }
   // new contract: once it's available and this map has run 10% longer than the last one, before Mop-up starts
@@ -9001,12 +9001,12 @@ function wire() {
     });
     applyZoom(); }
   // watch mode: the board alone, full screen; Esc, the exit button or leaving full screen ends it
-  const setWatch = window.setWatch = (on) => {   // also used by autoplay's on-screen breaks
+  const setWatch = window.setWatch = (on, keepFs) => {   // also used by autoplay's on-screen breaks (keepFs: stay full screen for the break, so coming back doesn't flick the screen mode twice)
     if (watching === on) return;
-    watching = on; document.body.classList.toggle("watching", on);
+    watching = on; document.body.classList.toggle("watching", on); window.fsKept = !on && !!keepFs && !!document.fullscreenElement;
     document.getElementById("watchHud").hidden = !on; document.getElementById("watchExit").hidden = !on;
-    if (on) { const el = document.documentElement; if (el.requestFullscreen) el.requestFullscreen().catch(() => {}); poke(); renderReadout(); }
-    else { document.body.classList.remove("still"); if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); }
+    if (on) { const el = document.documentElement; if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen().catch(() => {}); poke(); renderReadout(); }
+    else { document.body.classList.remove("still"); if (!window.fsKept && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); }
     if (!V3.on) cellKey.fill("");   // redraw the 2D board at its new size
   };
   let stillTimer = 0;
@@ -9016,7 +9016,7 @@ function wire() {
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && watching) setWatch(false); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && mgOpen) { e.stopPropagation(); MG.close(); } }, true);
   document.getElementById("mgBtn").addEventListener("click", () => { if (watching) setWatch(false); MG.open(); });
-  document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && watching) setWatch(false); });
+  document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) { window.fsKept = false; if (watching) setWatch(false); } });
   document.addEventListener("mousemove", poke); document.addEventListener("touchstart", poke, { passive: true });   /* Dec 11: a tap brings the controls back on the phone */
   document.getElementById("camSeg").addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b || !V3.ready) return;
@@ -9876,6 +9876,7 @@ function close() {   // back to work: a run still going ends here
   pendingStart = false;
   if (R && !R.ended) { R.dead = true; R.cool = 0; endRun(); }
   open = false; mgOpen = false; document.getElementById("mgRoom").hidden = true;
+  if (window.fsKept && !watching && typeof window.setWatch === "function") setTimeout(() => { if (window.fsKept && !watching && !mgOpen) window.setWatch(true); }, 0);   // Dec 31 (James): a watched break that ends early goes back to the full-screen board too
 }
 function frame(real) {   // called by the game's frame loop while the room is open (the main game is paused)
   if (!open) return;
