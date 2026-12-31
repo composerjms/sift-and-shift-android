@@ -12068,7 +12068,7 @@ function setView3D(on, tell) {
   V3.on = on; v3b.setAttribute("aria-pressed", V3.on); v3b.textContent = V3.on ? "2D view" : "3D view";
   document.getElementById("view3d").hidden = !V3.on; document.getElementById("view3dNote").hidden = !V3.on; document.getElementById("view2dNote").hidden = V3.on; document.getElementById("camSeg").hidden = !V3.on;
     document.getElementById("board").style.visibility = V3.on ? "hidden" : ""; document.getElementById("overlay").style.visibility = V3.on ? "hidden" : "";
-    document.querySelector(".board-col").classList.toggle("is3d", V3.on); fitLayout();
+    document.querySelector(".board-col").classList.toggle("is3d", V3.on); fitLayout(); try { syncViewSeg(); } catch (e) {}   // Dec 31 (James): the Map Off/2D/3D buttons follow every view change (a load, a trial), not just clicks
     if (!V3.on) document.getElementById("baseBox").hidden = true;
     if (V3.on) { init3D(); V3.colKey = []; requestAnimationFrame(sync3DSize); } else { cellKey.fill(""); }
 }
