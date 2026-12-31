@@ -77,9 +77,14 @@ function gzipOldLogs() {
 }
 ipcMain.on("quit", () => app.quit());
 
+// Dec 31 (James): open maximized by default; if the window was left as a normal window, reopen it at that size
+const winFile = () => path.join(app.getPath("userData"), "window.json");
+function readWin() { try { return JSON.parse(fs.readFileSync(winFile(), "utf8")); } catch (err) { return null; } }
 function createWindow() {
+  const last = readWin(), b = last && last.bounds;
   const win = new BrowserWindow({
-    width: 1500, height: 950, minWidth: 900, minHeight: 600,
+    width: b ? b.width : 1500, height: b ? b.height : 950, x: b ? b.x : undefined, y: b ? b.y : undefined, minWidth: 900, minHeight: 600,
+    show: false,
     backgroundColor: "#14171c",
     title: "Sift & Shift",
     icon: path.join(__dirname, "icon.ico"),   // Dec 1: the Meaner Gleaner (the .exe carries it too)
@@ -91,6 +96,8 @@ function createWindow() {
       backgroundThrottling: false,   // keep running while minimized
     },
   });
+  win.once("ready-to-show", () => { if (!last || last.maximized !== false) win.maximize(); win.show(); });
+  win.on("close", () => { try { fs.writeFileSync(winFile(), JSON.stringify({ maximized: win.isMaximized() || win.isFullScreen(), bounds: win.getNormalBounds() })); } catch (err) {} });
   win.loadFile(gamePath());
   win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: "deny" }; });
 }

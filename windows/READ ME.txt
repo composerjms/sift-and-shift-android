@@ -22,6 +22,10 @@ one per save slot per day:
 The Stats tab has an "Open logs folder" button. Milestone save codes go into the saves folder
 as slot1-after-c40.txt.
 
+WINDOW SIZE
+The app opens maximized. If you close it as a normal (not maximized) window, it reopens at that size and
+place instead; maximize it again before closing to go back to opening maximized.
+
 RUNNING OVERNIGHT
 The game keeps running while the window is minimized. To run unattended, set your power plan so
 the laptop doesn't go to sleep (Settings > System > Power), and keep it plugged in.
