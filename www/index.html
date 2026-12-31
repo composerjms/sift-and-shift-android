@@ -12109,6 +12109,7 @@ function enterGame() {
   hadGame = true; admApply();
   document.getElementById("titleScreen").hidden = true;
   setView3D(S.view !== "2d");   // the last view this game was in (3D for a new game)
+  for (const ms of [300, 1500]) setTimeout(() => { try { window.dispatchEvent(new Event("resize")); } catch (e) {} }, ms);   // Dec 31 (James): re-fit once the window has settled (closed in full screen, reopened in a window)
   inGame = true; setPaused(startPausedPref()); save();
   { const si = document.getElementById("supInput"); if (si) si.value = S.sup || ""; }
   if (paused) toast("Paused. Press Space or Resume when you're ready.");
