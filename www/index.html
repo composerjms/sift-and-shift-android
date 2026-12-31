@@ -9008,6 +9008,7 @@ function wire() {
     if (on) { const el = document.documentElement; if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen().catch(() => {}); poke(); renderReadout(); }
     else { document.body.classList.remove("still"); if (!window.fsKept && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); }
     if (!V3.on) cellKey.fill("");   // redraw the 2D board at its new size
+    requestAnimationFrame(() => { try { window.dispatchEvent(new Event("resize")); } catch (e) {} });   // Dec 31: staying full screen through a break means no real window resize, so re-fit the layout as one would
   };
   let stillTimer = 0;
   const poke = () => { document.body.classList.remove("still"); clearTimeout(stillTimer); if (watching) stillTimer = setTimeout(() => document.body.classList.add("still"), 2500); };   // hide the cursor and exit button when the mouse rests
