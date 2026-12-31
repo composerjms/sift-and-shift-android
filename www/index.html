@@ -1969,9 +1969,13 @@ const autoOK = (kind) => adminMode() || automatedNow(kind);
 function HAND(kind) {   // may autoplay make this click now?
   if (autoplay && !userAct && !autoOK(kind)) return false;
   if (!handPacing() || automatedNow(kind)) return true;
+  const nowR = performance.now();
+  let w = handWant[kind]; if (w && w.ask < handTick - 1) w = null;   // it had stopped asking: a fresh wait
+  if (!w) w = handWant[kind] = { since: handTick, ask: handTick, sinceR: nowR }; w.ask = handTick;
+  { const a = attnCfg(), lim = Math.max(10, a && a.off ? (a.on + a.off) * 60 : 0) * 1000 + 60000;   // Dec 31 (James): contract 22 of p4 hired nobody for 3h22m: never let a waiting click wait longer than a whole check-in cycle
+    if (nowR - w.sinceR > lim) { if (!w.told) { w.told = 1; logEv("handstuck", { kind, waitS: Math.round((nowR - w.sinceR) / 1000), away: attnAway() ? 1 : 0, attnT: Math.round(attnT), busyS: Math.round((handAt - nowR) / 1000), paused: paused ? 1 : 0, others: Object.keys(handWant).filter(k => k !== kind).join(",") }); } delete handWant[kind]; handAt = nowR; return true; } }
   if (attnAway()) return false;   // the player has stepped away
-  const nowR = performance.now(); if (handAt > nowR + 60000) handAt = nowR;   // Dec 25 (James): real time, like a player (it was game time at 1×)
-  const w = handWant[kind] || (handWant[kind] = { since: handTick, ask: handTick }); w.ask = handTick;
+  if (handAt > nowR + 60000) handAt = nowR;   // Dec 25 (James): real time, like a player (it was game time at 1×)
   if (nowR < handAt) return false;
   for (const k in handWant) { const o = handWant[k]; if (k !== kind && o.ask >= handTick - 1 && o.since < w.since) return false; }
   delete handWant[kind]; return true;
@@ -4102,6 +4106,7 @@ function logMap(time) {
     M_sweep: pct(mapAcc.multi, "sweep"), M_rake: pct(mapAcc.multi, "rake"), M_travel: pct(mapAcc.multi, "travel"), M_idle: pct(mapAcc.multi, "idle"),
     buys: Object.entries(buys).map(([k, v]) => v > 1 ? `${k} x${v}` : k).join("; "),
     spend: Object.fromEntries(Object.entries(mapSpend).map(([k, v]) => [k, { n: v.n, cost: Math.round(v.cost) }])),   // v9: grouped buys (see buyGroup)
+    hand: handPacing() ? (() => { const nowR = performance.now(), ws = Object.entries(handWant).filter(([k, o]) => o.ask >= handTick - 1); return { away: attnAway() ? 1 : 0, cyc: Math.round(attnT), wait: ws.length ? Object.fromEntries(ws.map(([k, o]) => [k, Math.round((nowR - (o.sinceR || nowR)) / 1000)])) : undefined }; })() : undefined,   // Dec 31: the simulated player's state (away?, check-in clock, what's waiting and for how many real seconds)
     view: viewNow(),   // Dec 23: off, 2d or 3d, +full in full screen
     bank: S.offBank > 0 ? Math.round(S.offBank) : 0,
     ...(() => { const r = pmTake(); return { fms: r.fms, gms: r.gms, dms: r.dms, frames: r.fr }; })(),   // Dec 25: frame averages over the map
