@@ -8040,7 +8040,8 @@ function renderReadout(force) {
       chip.classList.toggle("go", !!cs.go); wc.textContent = cs.text;
     } }
   if (watching) {
-    document.getElementById("watchMap").textContent = "Map " + S.map;
+    { const wm = document.getElementById("watchMap"), rm = document.getElementById("rMap"), t = "Map " + (rm && rm.textContent ? rm.textContent : S.map);   // Dec 31 (James): the full promotion-contract-map, as in the readout
+      if (wm.textContent !== t) { wm.textContent = t; wm.title = (rm && rm.title) || "Promotion – contract – map"; } }
     const nowMs = performance.now();
     if (nowMs - hudAt > 500) { hudAt = nowMs; renderWatchStats(); }   // twice a second is plenty
   }
